@@ -87,6 +87,7 @@ jobs:
           if [[ "${{ matrix.mode }}" == "locked" ]]; then
             pip install poetry
             poetry install --with dev --extras studio
+            echo "$(poetry env info --path)/bin" >> "$GITHUB_PATH"
           else
             if [[ "${{ matrix.python-version }}" == "3.13" ]]; then sklearn='scikit-learn>=1.5,<2'; elif [[ "${{ matrix.python-version }}" == "3.14" ]]; then sklearn='scikit-learn>=1.7,<2'; else sklearn='scikit-learn>=1.4,<2'; fi
             uv pip install --system --only-binary :all: --resolution ${{ matrix.mode == 'minimum' && 'lowest-direct' || 'highest' }} -e '.[studio]' 'pytest>=8.2,<9' 'pytest-cov>=5,<6' "$sklearn"
