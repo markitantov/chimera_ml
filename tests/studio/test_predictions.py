@@ -1,4 +1,4 @@
-from chimera_ml.studio.predictions import build_prediction_overview, extract_timeline
+from chimera_ml.studio.predictions import build_prediction_overview, extract_timeline, render_prediction_overview
 from chimera_ml.studio.timeline import build_timeline_html
 
 
@@ -64,3 +64,17 @@ def test_timeline_excludes_service_numeric_fields() -> None:
     )
     assert "emotion.happy" in timeline["fusion"]
     assert all("duration" not in key and "num_" not in key for key in timeline["fusion"])
+
+
+def test_prediction_overview_renders_classification_and_regression_cards() -> None:
+    markup = render_prediction_overview(
+        {
+            "emotion": {"label": "happy", "probabilities": {"happy": 0.8, "sad": 0.2}},
+            "age": {"value": 32.5},
+            "text": "hello",
+        }
+    )
+    assert "happy" in markup
+    assert "0.8000" in markup
+    assert "32.5" in markup
+    assert "hello" in markup

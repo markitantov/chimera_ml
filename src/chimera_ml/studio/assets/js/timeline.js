@@ -77,4 +77,66 @@
         }
       };
       roots.forEach(bindRoot);
+
+      const currentRoot = document.querySelector('#studio-current-segment');
+      const bindCurrentPanel = (root) => {
+        if (!root) return;
+        const currentPanel = root.querySelector('[data-studio-current-panel]');
+        if (!currentPanel) return;
+        const state = root.__chimeraStudioSync || (root.__chimeraStudioSync = {});
+        const update = () => {
+          const video = videoRoot.querySelector('video');
+          if (!video) return;
+          const time = Math.max(0, Math.min(Number.isFinite(video.duration) ? video.duration : Infinity, Number(video.currentTime || 0)));
+          let segments = [];
+          let samples = [];
+          try {
+            segments = JSON.parse(currentPanel.dataset.studioSegments || '[]');
+            samples = JSON.parse(currentPanel.dataset.studioXai || '[]');
+          } catch (error) {
+            return;
+          }
+          const matching = segments.filter((item) => time >= item.start && time <= item.end);
+          const xaiMatching = samples.filter((item) => time >= item.start && time <= item.end);
+          const timeLabel = currentPanel.querySelector('[data-studio-current-time]');
+          const predictionBox = currentPanel.querySelector('[data-studio-current-predictions]');
+          const xaiBox = currentPanel.querySelector('[data-studio-current-xai]');
+          if (timeLabel) timeLabel.textContent = `Video time: ${time.toFixed(2)} s`;
+          if (predictionBox) predictionBox.textContent = matching.length
+            ? matching.map((item) => `${item.source} / ${item.output}: ${item.value ?? 'null'} (${item.start}–${item.end} s)`).join('\n')
+            : 'No prediction interval at the current time.';
+          if (xaiBox) {
+            if (!xaiMatching.length) {
+              xaiBox.textContent = samples.length ? 'No XAI sample at the current time.' : 'Temporal XAI is not linked to explicit sample intervals.';
+            } else {
+              xaiBox.textContent = xaiMatching.map((sample) => {
+                const baseline = sample.baseline.map((item) => `${item[0]}=${item[1] ?? 'null'}`).join(', ');
+                const modalities = sample.modalities.map((item) => {
+                  const delta = item.delta.map((entry) => `${entry[0]}=${entry[1] >= 0 ? '+' : ''}${entry[1] ?? 'null'}`).join(', ');
+                  return `${item.name}: ${item.status}${item.reason ? ` (${item.reason})` : ''}; delta ${delta}`;
+                }).join(' | ');
+                return `Sample ${sample.sample_id} [${sample.start}–${sample.end} s]; baseline ${baseline}; ${modalities}`;
+              }).join('\n');
+            }
+          }
+        };
+        const video = videoRoot.querySelector('video');
+        if (state.video !== video || state.panel !== currentPanel) {
+          state.video?.removeEventListener('timeupdate', state.update);
+          state.video?.removeEventListener('seeking', state.update);
+          state.video = video;
+          state.panel = currentPanel;
+          state.update = update;
+          video?.addEventListener('timeupdate', update);
+          video?.addEventListener('seeking', update);
+        }
+        update();
+        if (!state.observer) {
+          state.observer = new MutationObserver(() => {
+            if (root.querySelector('[data-studio-current-panel]') !== state.panel) bindCurrentPanel(root);
+          });
+          state.observer.observe(root, {childList: true, subtree: true});
+        }
+      };
+      bindCurrentPanel(currentRoot);
     }

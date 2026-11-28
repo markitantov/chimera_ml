@@ -9,7 +9,7 @@ from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.core.types import ModelOutput
 from chimera_ml.studio.inference import run_inference
 from chimera_ml.studio.timeline import build_xai_timeline_html
-from chimera_ml.studio.xai import extract_xai_timeline, render_xai_overview
+from chimera_ml.studio.xai import extract_xai_timeline, render_current_segment, render_xai_overview
 
 
 def test_xai_overview_preserves_statuses_nulls_and_signed_deltas() -> None:
@@ -125,3 +125,22 @@ def test_xai_overview_handles_all_zero_deltas() -> None:
     )
     assert "width:0.00%" in markup
     assert "nan" not in markup.lower()
+
+
+def test_current_segment_markup_keeps_explicit_xai_sample_ids() -> None:
+    markup = render_current_segment(
+        {
+            "samples": [
+                {
+                    "sample_id": "segment-2",
+                    "baseline": {"score": 0.4},
+                    "modalities": {"audio": {"status": "evaluated", "delta": {"score": -0.2}}},
+                }
+            ]
+        },
+        {"fusion": {"score": [{"start": 2.0, "end": 3.0, "value": 0.6}]}},
+        {"audio": {"score": [{"start": 2.0, "end": 3.0, "value": -0.2, "sample_id": "segment-2"}]}},
+    )
+    assert "segment-2" in markup
+    assert "data-studio-current-panel" in markup
+    assert "Temporal XAI" not in markup

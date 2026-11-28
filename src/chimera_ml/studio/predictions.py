@@ -3,6 +3,8 @@
 from collections.abc import Iterable
 from typing import Any
 
+from .timeline import render_template
+
 
 def build_prediction_overview(predictions: Any) -> Any:
     """Build a task-agnostic, display-friendly view of prediction outputs."""
@@ -108,3 +110,46 @@ def numeric_outputs(
                 yield from numeric_outputs(value, output)
         elif isinstance(value, (int, float)) and not isinstance(value, bool):
             yield output, float(value), probability
+
+
+def render_prediction_overview(predictions: Any) -> str:
+    """Render task-agnostic prediction cards while preserving the raw JSON view."""
+    cards: list[dict[str, Any]] = []
+
+    def collect(value: Any, prefix: str = "") -> None:
+        if isinstance(value, dict):
+            if isinstance(value.get("probabilities"), dict):
+                cards.append(
+                    {
+                        "name": prefix or "output",
+                        "kind": "classification",
+                        "label": value.get("label", value.get("class")),
+                        "probabilities": [
+                            {"name": str(name), "value": float(probability)}
+                            for name, probability in value["probabilities"].items()
+                            if isinstance(probability, (int, float)) and not isinstance(probability, bool)
+                        ],
+                    }
+                )
+                return
+            if "value" in value and isinstance(value["value"], (int, float)) and not isinstance(value["value"], bool):
+                cards.append({"name": prefix or "output", "kind": "regression", "value": value["value"]})
+                return
+            for key, item in value.items():
+                if key in {"segments", "windows", "timeline"}:
+                    continue
+                collect(item, f"{prefix}.{key}" if prefix else str(key))
+            return
+        if isinstance(value, (str, int, float)) and not isinstance(value, bool):
+            cards.append(
+                {
+                    "name": prefix or "result",
+                    "kind": "text" if isinstance(value, str) else "value",
+                    "value": value,
+                }
+            )
+
+    collect(predictions)
+    if not cards:
+        return '<div class="studio-empty-overview">No final predictions available.</div>'
+    return render_template("prediction_overview.html", {"cards": cards})

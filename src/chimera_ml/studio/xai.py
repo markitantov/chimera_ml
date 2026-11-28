@@ -121,3 +121,63 @@ def extract_xai_timeline(xai: Any, artifacts: Any, predictions: Any) -> dict[str
                     {"start": bounds[0], "end": bounds[1], "value": value, "sample_id": sample_id}
                 )
     return result
+
+
+def render_current_segment(xai: Any, timeline: Any, xai_timeline: Any) -> str:
+    """Render a browser-updated current segment panel from explicit intervals."""
+    segments = []
+    if isinstance(timeline, dict):
+        for source, outputs in timeline.items():
+            for output, points in outputs.items():
+                for point in points:
+                    segments.append(
+                        {
+                            "source": str(source),
+                            "output": str(output),
+                            "start": point["start"],
+                            "end": point["end"],
+                            "value": point.get("value"),
+                        }
+                    )
+    samples: dict[str, dict[str, Any]] = {}
+    if isinstance(xai, dict) and isinstance(xai.get("samples"), list):
+        for sample in xai["samples"]:
+            if not isinstance(sample, dict):
+                continue
+            sample_id = str(sample.get("sample_id", ""))
+            samples[sample_id] = {
+                "sample_id": sample_id,
+                "baseline": list(iter_xai_values(sample.get("baseline"))),
+                "modalities": [
+                    {
+                        "name": str(modality),
+                        "status": explanation.get("status", "unknown"),
+                        "reason": explanation.get("reason"),
+                        "delta": list(iter_xai_values(explanation.get("delta"))),
+                    }
+                    for modality, explanation in sample.get("modalities", {}).items()
+                    if isinstance(explanation, dict)
+                ],
+            }
+    sample_ranges: dict[str, tuple[float, float]] = {}
+    if isinstance(xai_timeline, dict):
+        for outputs in xai_timeline.values():
+            for points in outputs.values():
+                for point in points:
+                    sample_id = str(point.get("sample_id", ""))
+                    sample_ranges[sample_id] = (point["start"], point["end"])
+    xai_samples = [
+        {**sample, "start": sample_ranges[sample_id][0], "end": sample_ranges[sample_id][1]}
+        for sample_id, sample in samples.items()
+        if sample_id in sample_ranges
+    ]
+    import json
+
+    return render_template(
+        "current_segment.html",
+        {
+            "segments_json": json.dumps(segments, separators=(",", ":")),
+            "xai_json": json.dumps(xai_samples, separators=(",", ":")),
+            "has_xai": bool(xai_samples),
+        },
+    )
