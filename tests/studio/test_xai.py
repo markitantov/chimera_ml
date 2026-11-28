@@ -164,3 +164,21 @@ def test_current_segment_uses_ranges_for_unsupported_xai_samples() -> None:
     assert "segment-unsupported" in markup
     assert "unsupported" in markup
     assert "null" in markup
+
+
+def test_xai_temporal_ranges_are_deduplicated_across_sources() -> None:
+    xai = {
+        "samples": [
+            {
+                "sample_id": "same",
+                "start_sec": 1.0,
+                "end_sec": 2.0,
+                "modalities": {"audio": {"status": "evaluated", "delta": 0.2}},
+            }
+        ]
+    }
+    source = {"segments": [{"sample_id": "same", "start_sec": 1.0, "end_sec": 2.0}]}
+
+    timeline = extract_xai_timeline(xai, source, source)
+
+    assert len(timeline["audio"]["value"]) == 1

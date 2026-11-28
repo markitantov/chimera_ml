@@ -1,0 +1,63 @@
+{
+  "input": "examples/oragen/samples/m_21.mp4",
+  "predictions": {
+    "gender": {
+      "label": "male",
+      "class_index": 1,
+      "probabilities": {
+        "female": 0.014642,
+        "male": 0.985357
+      }
+    },
+    "age": {
+      "value": 22.146267
+    },
+    "num_windows": 2,
+    "windows": [
+      {
+        "index": 0,
+        "start_sec": 0.0,
+        "end_sec": 4.0,
+        "gender_probs": {
+          "female": 0.02632,
+          "male": 0.97368
+        },
+        "gender_pred_index": 1,
+        "gender_pred_label": "male",
+        "age_pred": 21.975971,
+        "num_faces": 4,
+        "num_frames": 4
+      },
+      {
+        "index": 1,
+        "start_sec": 2.0,
+        "end_sec": 4.16,
+        "gender_probs": {
+          "female": 0.002965,
+          "male": 0.997035
+        },
+        "gender_pred_index": 1,
+        "gender_pred_label": "male",
+        "age_pred": 22.316563,
+        "num_faces": 3,
+        "num_frames": 4
+      }
+    ],
+    "debug": {
+      "speech_segments_sec": [
+        {
+          "start_sec": 0.226,
+          "end_sec": 2.782
+        },
+        {
+          "start_sec": 2.946,
+          "end_sec": 4.16
+        }
+      ],
+      "selected_face_track": {
+        "mode": "best_face_per_frame",
+        "num_faces": 5
+      }
+    }
+  }
+}

@@ -79,7 +79,10 @@ def collect_temporal_records(value: Any, result: dict[str, list[tuple[float, flo
         start = value.get("start_sec", value.get("start", value.get("time_sec", value.get("timestamp"))))
         end = value.get("end_sec", value.get("end", start))
         if sample_id is not None and isinstance(start, (int, float)) and isinstance(end, (int, float)):
-            result.setdefault(str(sample_id), []).append((float(start), float(end)))
+            time_range = (float(start), float(end))
+            sample_ranges = result.setdefault(str(sample_id), [])
+            if time_range not in sample_ranges:
+                sample_ranges.append(time_range)
         for item in value.values():
             collect_temporal_records(item, result)
     elif isinstance(value, list):
@@ -103,7 +106,10 @@ def extract_xai_sample_ranges(xai: Any, artifacts: Any, predictions: Any) -> dic
             start = sample.get("start_sec", sample.get("start", sample.get("time_sec")))
             end = sample.get("end_sec", sample.get("end", start))
             if sample_id is not None and isinstance(start, (int, float)) and isinstance(end, (int, float)):
-                ranges.setdefault(str(sample_id), []).append((float(start), float(end)))
+                time_range = (float(start), float(end))
+                sample_ranges = ranges.setdefault(str(sample_id), [])
+                if time_range not in sample_ranges:
+                    sample_ranges.append(time_range)
     return ranges
 
 
@@ -171,7 +177,10 @@ def render_current_segment(xai: Any, timeline: Any, xai_timeline: Any, sample_ra
         for outputs in xai_timeline.values():
             for points in outputs.values():
                 for point in points:
-                    ranges.setdefault(str(point.get("sample_id", "")), []).append((point["start"], point["end"]))
+                    sample_ranges = ranges.setdefault(str(point.get("sample_id", "")), [])
+                    time_range = (point["start"], point["end"])
+                    if time_range not in sample_ranges:
+                        sample_ranges.append(time_range)
     xai_samples = []
     for sample_id, sample_list in samples.items():
         for sample in sample_list:
