@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 from typing import Any
 
-from .timeline import render_template
+from .timeline import humanize_output, render_template
 
 
 def build_prediction_overview(predictions: Any) -> Any:
@@ -13,11 +13,13 @@ def build_prediction_overview(predictions: Any) -> Any:
         for key, value in predictions.items():
             if key in {"segments", "windows", "timeline"}:
                 continue
+
             if isinstance(value, dict) and "probabilities" in value:
                 item = {"probabilities": value["probabilities"]}
                 for field in ("label", "class", "class_index", "value"):
                     if field in value:
                         item[field] = value[field]
+
                 overview[str(key)] = item
             elif isinstance(value, (dict, list)):
                 nested = build_prediction_overview(value)
@@ -25,9 +27,12 @@ def build_prediction_overview(predictions: Any) -> Any:
                     overview[str(key)] = nested
             else:
                 overview[str(key)] = value
+
         return overview
+
     if isinstance(predictions, list):
         return [build_prediction_overview(item) for item in predictions]
+
     return predictions
 
 
@@ -43,11 +48,14 @@ def extract_timeline(artifacts: Any, predictions: Any) -> dict[str, dict[str, li
         for key in ("timeline", "temporal_predictions", "modality_predictions", "fusion_predictions"):
             if key in artifacts:
                 sources.extend(iter_sources(key, artifacts[key]))
+
     if isinstance(predictions, dict):
         if isinstance(predictions.get("segments"), list):
             sources.append(("fusion", predictions["segments"]))
+
         if isinstance(predictions.get("windows"), list):
             sources.append(("fusion", predictions["windows"]))
+
         for key, value in predictions.items():
             if key not in {"segments", "windows"} and isinstance(value, list):
                 sources.append((str(key), value))
@@ -57,17 +65,21 @@ def extract_timeline(artifacts: Any, predictions: Any) -> dict[str, dict[str, li
         for record in records if isinstance(records, list) else []:
             if not isinstance(record, dict):
                 continue
+
             start = record.get("start_sec", record.get("start"))
             end = record.get("end_sec", record.get("end"))
             if start is None:
                 start = record.get("time_sec", record.get("timestamp"))
                 end = start
+
             if not isinstance(start, (int, float)) or not isinstance(end, (int, float)):
                 continue
+
             for output, value, probability in numeric_outputs(record):
                 result.setdefault(source_name, {}).setdefault(output, []).append(
                     {"start": float(start), "end": float(end), "value": float(value), "probability": probability}
                 )
+
     return result
 
 
@@ -110,6 +122,7 @@ def numeric_outputs(
             or key.endswith("_index")
         ):
             continue
+
         output = f"{prefix}.{key}" if prefix else str(key)
         if isinstance(value, dict):
             if isinstance(value.get("probabilities"), dict):
@@ -129,7 +142,7 @@ def render_prediction_overview(predictions: Any) -> str:
             if isinstance(value.get("probabilities"), dict):
                 cards.append(
                     {
-                        "name": prefix or "output",
+                        "name": humanize_output(prefix or "output"),
                         "kind": "classification",
                         "label": value.get("label", value.get("class")),
                         "probabilities": [
@@ -140,18 +153,49 @@ def render_prediction_overview(predictions: Any) -> str:
                     }
                 )
                 return
+
             if "value" in value and isinstance(value["value"], (int, float)) and not isinstance(value["value"], bool):
-                cards.append({"name": prefix or "output", "kind": "regression", "value": value["value"]})
+                cards.append(
+                    {
+                        "name": humanize_output(prefix or "output"),
+                        "kind": "regression",
+                        "value": value["value"],
+                        "unit": value.get("unit", ""),
+                    }
+                )
                 return
+
             for key, item in value.items():
-                if key in {"segments", "windows", "timeline"}:
+                if (
+                    key
+                    in {
+                        "segments",
+                        "windows",
+                        "timeline",
+                        "debug",
+                        "metadata",
+                        "sample_id",
+                        "input",
+                        "artifacts",
+                        "duration_sec",
+                        "index",
+                        "class_index",
+                        "unit",
+                        "units",
+                    }
+                    or key.startswith(("num_", "has_"))
+                    or key.endswith("_index")
+                ):
                     continue
+
                 collect(item, f"{prefix}.{key}" if prefix else str(key))
+
             return
+
         if isinstance(value, (str, int, float)) and not isinstance(value, bool):
             cards.append(
                 {
-                    "name": prefix or "result",
+                    "name": humanize_output(prefix or "result"),
                     "kind": "text" if isinstance(value, str) else "value",
                     "value": value,
                 }
@@ -160,4 +204,5 @@ def render_prediction_overview(predictions: Any) -> str:
     collect(predictions)
     if not cards:
         return '<div class="studio-empty-overview">No final predictions available.</div>'
+
     return render_template("prediction_overview.html", {"cards": cards})

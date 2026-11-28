@@ -1,6 +1,7 @@
 <section class="studio-current-segment" data-studio-current-panel data-studio-segments='{{ segments_json }}' data-studio-xai='{{ xai_json }}'>
-<h2>Current segment</h2>
-<p class="studio-current-time" data-studio-current-time>No segment selected.</p>
-<div data-studio-current-predictions><p class="studio-muted">Move the video to a prediction interval.</p></div>
-<div data-studio-current-xai>{% if has_xai %}<p class="studio-muted">Move the video to an XAI-linked interval.</p>{% else %}<p class="studio-muted">Temporal XAI is not linked to explicit sample intervals.</p>{% endif %}</div>
+  <div class="studio-section-heading"><div><span class="studio-eyebrow">SEGMENT INSPECTOR</span><h2>Current segment</h2></div><output class="studio-current-time" data-studio-current-time>0.00 s</output></div>
+  <div class="studio-segment-grid">
+    <div><label class="studio-field-label">Prediction window <select data-studio-window aria-label="Prediction window"></select></label><div data-studio-current-predictions><p class="studio-muted">Move the video to a prediction interval.</p></div></div>
+    <div><label class="studio-field-label">XAI sample <select data-studio-sample aria-label="XAI sample"></select></label><div data-studio-current-xai>{% if has_xai %}<p class="studio-muted">Select an output above to inspect its baseline and signed delta.</p>{% else %}<p class="studio-muted">Temporal XAI is not linked to explicit sample intervals.</p>{% endif %}</div></div>
+  </div>
 </section>

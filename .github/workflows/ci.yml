@@ -132,3 +132,39 @@ jobs:
           python -c "import mlflow, pyarrow; print(\"python=\", __import__(\"sys\").version); print(\"mlflow=\", mlflow.__version__); print(\"pyarrow=\", pyarrow.__version__)"
       - name: MLflow tests
         run: pytest -q tests/logging tests/training/test_trainer_smoke.py
+
+  studio-browser:
+    name: Studio visual acceptance
+    runs-on: ubuntu-latest
+    env:
+      STUDIO_BROWSER_TESTS: "1"
+      STUDIO_SCREENSHOTS: artifacts/studio-screenshots
+      NO_PROXY: localhost,127.0.0.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Studio and browser tooling
+        run: |
+          pip install poetry
+          poetry install --with dev --extras studio
+          poetry run pip install playwright
+          poetry run playwright install --with-deps chromium
+      - name: Capture original interface from the acceptance baseline
+        run: |
+          mkdir -p /tmp/studio-baseline
+          git archive 1f3eb68cf4aba50c3bc82d24ad297f150f2a6b93 src/chimera_ml | tar -x -C /tmp/studio-baseline
+          STUDIO_BASELINE=1 PYTHONPATH=/tmp/studio-baseline/src poetry run pytest tests/studio/test_browser.py -q
+      - name: Verify redesigned interface and synchronization
+        run: poetry run pytest tests/studio/test_browser.py -q
+      - name: Upload before and after browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-visual-acceptance
+          path: artifacts/studio-screenshots
+          retention-days: 30
+          if-no-files-found: error

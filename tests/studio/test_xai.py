@@ -52,7 +52,7 @@ def test_xai_timeline_requires_explicit_sample_id_mapping() -> None:
     assert 'data-start="0.0"' in markup
     assert "data-studio-xai-zero" in markup
     assert "data-studio-xai-cursor" in markup
-    assert "time (s)" in markup or ">2<" in markup
+    assert "Time (s)" in markup
 
 
 def test_xai_without_temporal_link_has_overview_only() -> None:

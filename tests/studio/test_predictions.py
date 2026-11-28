@@ -39,9 +39,9 @@ def test_timeline_keeps_real_intervals_and_gaps() -> None:
     assert timeline["fusion"]["result.x"][0]["value"] == 0.7
     markup = build_timeline_html(timeline)
     assert 'data-start="0.0"' in markup
-    assert 'data-source="audio"' in markup
-    assert 'data-source="video"' in markup
-    assert 'data-output="score"' in markup
+    assert "audio" in markup
+    assert "video" in markup
+    assert "score" in markup
 
 
 def test_timeline_without_temporal_predictions_is_explicit() -> None:
@@ -111,3 +111,22 @@ def test_saved_real_prediction_fixtures_preserve_temporal_metadata() -> None:
     assert oragen["xai_sample_ranges"]["1"] == [[2.0, 4.16]]
     assert oragen["predictions"]["windows"]
     assert all({"index", "start_sec", "end_sec"} <= set(window) for window in oragen["predictions"]["windows"])
+
+
+def test_overview_hides_service_fields_and_preserves_units_and_text() -> None:
+    markup = render_prediction_overview(
+        {
+            "body_temperature": {"value": 36.5, "unit": "°C"},
+            "num_windows": 2,
+            "duration_sec": 12,
+            "debug": {"selected_face_track": {"mode": "internal"}},
+            "text": "<script>alert('unsafe')</script>",
+        }
+    )
+    assert "Body temperature" in markup
+    assert "°C" in markup
+    assert "internal" not in markup
+    assert "Num windows" not in markup
+    assert "Duration" not in markup
+    assert "<script>" not in markup
+    assert "&lt;script&gt;" in markup

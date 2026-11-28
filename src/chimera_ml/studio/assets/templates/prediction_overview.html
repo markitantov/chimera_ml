@@ -1,18 +1,20 @@
 <div class="studio-overview-grid">
 {% for card in cards %}
-<article class="studio-overview-card">
+<article class="studio-overview-card studio-card-{{ card.kind }}">
   <h3>{{ card.name }}</h3>
   {% if card.kind == "classification" %}
-    {% if card.label is not none %}<p class="studio-result-label">{{ card.label }}</p>{% endif %}
+    {% set winner = (card.probabilities | selectattr("name", "equalto", card.label) | first) if card.label is not none else (card.probabilities | sort(attribute="value", reverse=true) | first) %}
+    <div class="studio-result-head"><p class="studio-result-label">{{ card.label if card.label is not none else (winner.name if winner else 'Unavailable') }}</p>{% if winner %}<span class="studio-confidence">{{ "%.1f"|format(winner.value * 100) }}<small>%</small></span>{% endif %}</div>
     <div class="studio-probabilities">
-    {% for item in card.probabilities %}
-      <div class="studio-probability-row"><span>{{ item.name }}</span><span class="studio-probability-track"><span style="width:{{ (item.value * 100)|round(2) }}%"></span></span><strong>{{ "%.4f"|format(item.value) }}</strong></div>
+    {% for item in card.probabilities | sort(attribute="value", reverse=true) %}
+      <div class="studio-probability-row"><span>{{ item.name }}</span><span class="studio-probability-track"><span style="width:{{ (item.value * 100)|round(2) }}%"></span></span><span class="studio-number" title="{{ '%.4f'|format(item.value) }}">{{ "%.1f"|format(item.value * 100) }}%</span></div>
     {% endfor %}
     </div>
-  {% elif card.kind == "regression" %}
-    <p class="studio-result-value">{{ card.value }}</p>
+  {% elif card.kind == "regression" or card.kind == "value" %}
+    <p class="studio-result-value" title="{{ card.value }}">{{ "%.3f"|format(card.value) }}{% if card.unit %} <small>{{ card.unit }}</small>{% endif %}</p>
+    {% if not card.unit %}<p class="studio-muted">Unit not provided</p>{% endif %}
   {% else %}
-    <p class="studio-result-value">{{ card.value }}</p>
+    <p class="studio-result-text">{{ card.value }}</p>
   {% endif %}
 </article>
 {% endfor %}
