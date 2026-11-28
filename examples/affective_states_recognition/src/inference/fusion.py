@@ -89,6 +89,7 @@ class FusionStep:
                 segment_predictions.append(
                     {
                         "index": int(item["index"]),
+                        "sample_id": str(item["index"]),
                         "start_sec": round(float(item["start_sec"]), 6),
                         "end_sec": round(float(item["end_sec"]), 6),
                         "duration_sec": round(float(item["duration_sec"]), 6),

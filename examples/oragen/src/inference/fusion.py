@@ -57,6 +57,7 @@ class FusionStep:
                 predictions.append(
                     {
                         "index": int(item["index"]),
+                        "sample_id": str(item["index"]),
                         "start_sec": round(float(item["start_sec"]), 6),
                         "end_sec": round(float(item["end_sec"]), 6),
                         "gender_probs": {
