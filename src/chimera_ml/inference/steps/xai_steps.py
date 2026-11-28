@@ -50,12 +50,9 @@ def intervene_batch(batch: Batch, modality: str, policy: str) -> Batch:
         return changed
 
     values = changed.inputs[modality]
-    if values.ndim == 2:
-        mask_shape = (values.shape[0],)
-    elif values.ndim == 3:
-        mask_shape = (values.shape[0], values.shape[1])
-    else:
-        raise ValueError(f"Expected [B, D] or [B, T, D], got {tuple(values.shape)}.")
+    if values.ndim < 2:
+        raise ValueError(f"Expected a batch-aligned tensor with at least 2 dimensions, got {tuple(values.shape)}.")
+    mask_shape = tuple(values.shape[:-1])
 
     changed_mask = False
     for masks in mask_maps:

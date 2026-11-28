@@ -32,8 +32,15 @@ steps:
       gender_class_names: ["female", "male"]
       age_scale: 100.0
 
-  - name: "fusion_step"
+  - name: "xai_step"
+    after: ["extract_features_step"]
+    params:
+      ablation_policy: "mask"
+      modalities: ["audio", "image"]
+      step:
+        name: "fusion_step"
 
   - name: "aggregate_windows_step"
+    after: ["xai_step"]
 
   - name: "print_json_predictions_step"

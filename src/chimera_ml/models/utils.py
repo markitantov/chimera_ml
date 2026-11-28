@@ -12,6 +12,8 @@ def get_modality_mask(batch: Batch, name: str, values: torch.Tensor) -> torch.Te
     dedicated = batch.get_masks(f"{name}_temporal_mask")
     if dedicated is not None:
         result = torch.as_tensor(dedicated, device=values.device).bool()
+        if result.ndim >= 2 and result.shape[0] == batch_size:
+            result = result.reshape(batch_size, -1)
         if result.shape != (batch_size, time_steps):
             raise ValueError(f"Temporal mask for '{name}' must have shape {(batch_size, time_steps)}.")
         return result
@@ -45,10 +47,10 @@ def normalize_sequence(values: torch.Tensor) -> torch.Tensor:
     if values.ndim == 2:
         return values[:, None, :]
 
-    if values.ndim == 3:
-        return values
+    if values.ndim >= 3:
+        return values.reshape(values.shape[0], -1, values.shape[-1])
 
-    raise ValueError(f"Expected [B, D] or [B, T, D], got {tuple(values.shape)}.")
+    raise ValueError(f"Expected a batch-aligned tensor with at least 2 dimensions, got {tuple(values.shape)}.")
 
 
 def get_modality_validity(batch: Batch, name: str) -> torch.Tensor:

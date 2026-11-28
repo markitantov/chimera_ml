@@ -298,6 +298,20 @@ class AVModelV3(BaseModel):
 
     def get_agender_features(self, batch: Batch) -> ModelOutput:
         a, v = batch.inputs["audio"], batch.inputs["image"]
+        for name, values in (("audio", a), ("image", v)):
+            mask = batch.get_masks(f"{name}_mask")
+            if mask is None:
+                mask = batch.get_masks(f"{name}_temporal_mask")
+            if mask is not None:
+                mask = torch.as_tensor(mask, device=values.device, dtype=values.dtype)
+                while mask.ndim < values.ndim:
+                    mask = mask.unsqueeze(-1)
+                if mask.shape != values.shape:
+                    mask = mask.reshape(values.shape[0], *values.shape[1:-1], 1)
+                if name == "audio":
+                    a = values * mask
+                else:
+                    v = values * mask
         bs = a.shape[0]
         if self.features_type == FeaturesType.EARLY:
             v = v.reshape(bs, 4, -1).permute(0, 2, 1)

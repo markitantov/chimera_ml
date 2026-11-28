@@ -53,11 +53,9 @@ def test_get_modality_mask_rejects_invalid_shapes():
         )
 
 
-def test_normalize_sequence_converts_vectors_and_rejects_other_ranks():
+def test_normalize_sequence_flattens_multidimensional_sequences():
     assert normalize_sequence(torch.ones(2, 4)).shape == (2, 1, 4)
-
-    with pytest.raises(ValueError, match="Expected \[B, D\] or \[B, T, D\]"):
-        normalize_sequence(torch.ones(2, 3, 4, 5))
+    assert normalize_sequence(torch.ones(2, 3, 4, 5)).shape == (2, 12, 5)
 
 
 def test_prepare_projected_features_projects_present_modalities():

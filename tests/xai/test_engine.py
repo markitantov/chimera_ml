@@ -288,3 +288,10 @@ def test_xai_step_accepts_nested_registered_callback_step(tmp_path: Path) -> Non
 def test_model_without_intervention_validator_is_supported() -> None:
     artifact = explain_batch(MaskedSumModel().eval(), make_batch(), modalities=("audio",))
     assert artifact["samples"][0]["modalities"]["audio"]["status"] == "evaluated"
+
+
+def test_mask_intervention_supports_multidimensional_inputs() -> None:
+    batch = Batch({"image": torch.ones(2, 4, 13, 8)}, None)
+    changed = intervene_batch(batch, "image", "mask")
+    assert changed.get_masks("image_mask").shape == (2, 4, 13)
+    assert batch.get_masks("image_mask") is None
