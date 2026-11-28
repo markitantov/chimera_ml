@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -7,6 +8,7 @@ from inference.utils import resolve_checkpoint_path
 
 from chimera_ml.core.batch import Batch
 from chimera_ml.core.registry import INFERENCE_STEPS
+from chimera_ml.core.types import ModelOutput
 from chimera_ml.inference import InferenceContext
 
 
@@ -16,6 +18,7 @@ class FusionStep:
     gender_class_names: list[str] = field(default_factory=lambda: ["female", "male"])
     age_scale: float = 100.0
     _model: Any = field(default=None, init=False, repr=False)
+    on_prediction: Callable[[Any, Batch, ModelOutput], None] | None = field(default=None, init=False, repr=False)
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
         self.age_scale = float(ctx.get_artifact("age_scale"))
@@ -33,11 +36,17 @@ class FusionStep:
                     "image": torch.stack([torch.as_tensor(item["image"], dtype=torch.float32) for item in batch_items]),
                 },
                 targets=None,
+                meta={"sample_ids": [str(item["index"]) for item in batch_items]},
             )
             batch.inputs = {key: value.to(torch.device(ctx.device)) for key, value in batch.inputs.items()}
 
             with torch.no_grad():
-                outputs = model(batch).preds.detach().cpu()
+                model_output = model(batch)
+
+                if self.on_prediction is not None:
+                    self.on_prediction(model, batch, model_output)
+
+                outputs = model_output.preds.detach().cpu()
 
             gender_logits = outputs[:, : len(self.gender_class_names)]
             gender_probs = torch.softmax(gender_logits, dim=-1)

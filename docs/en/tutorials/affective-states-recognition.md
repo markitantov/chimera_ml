@@ -149,8 +149,9 @@ object. Training outputs and inference output are separate workflows.
 
 ## XAI and limitations
 
-The example FusionStep performs its own model call and does not expose the
-on_prediction callback required by xai_step. XAI is therefore not enabled for
-this example. Use the generic XAI and custom inference-step guides when
-implementing a separate compatible step. External data, model weights, media
+The FusionStep exposes `on_prediction`, and the inference configuration wraps
+it with the existing `xai_step` using mask interventions for audio/video/text
+features. The `xai` artifact contains baseline scores and signed modality
+deltas; this is sensitivity analysis, not causal importance. See the generic
+XAI guide for the artifact contract. External data, model weights, media
 decoding, network access, and writable cache space remain prerequisites.

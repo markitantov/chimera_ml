@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -7,6 +8,7 @@ from inference.utils import resolve_checkpoint_path
 
 from chimera_ml.core.batch import Batch
 from chimera_ml.core.registry import INFERENCE_STEPS
+from chimera_ml.core.types import ModelOutput
 from chimera_ml.inference import InferenceContext
 
 
@@ -19,6 +21,7 @@ class FusionStep:
 
     sentiment_class_names: list[str] = field(default_factory=lambda: ["negative", "neutral", "positive"])
     _model: Any = field(default=None, init=False, repr=False)
+    on_prediction: Callable[[Any, Batch, ModelOutput], None] | None = field(default=None, init=False, repr=False)
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
         features = list(ctx.get_artifact("features", []))
@@ -57,12 +60,18 @@ class FusionStep:
                     ),
                 },
                 targets=None,
+                meta={"sample_ids": [str(item["index"]) for item in batch_items]},
             )
 
             batch.inputs = {key: value.to(torch.device(ctx.device)) for key, value in batch.inputs.items()}
 
             with torch.no_grad():
-                logits_batch = model(batch).preds.detach().cpu()
+                model_output = model(batch)
+
+                if self.on_prediction is not None:
+                    self.on_prediction(model, batch, model_output)
+
+                logits_batch = model_output.preds.detach().cpu()
 
             num_emotions = len(self.emotion_class_names)
             for item, logits in zip(batch_items, logits_batch, strict=True):

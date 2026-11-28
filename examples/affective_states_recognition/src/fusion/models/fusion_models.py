@@ -73,6 +73,22 @@ class LabelEncoderMeanSimpleFusion(BaseModel):
 
     def forward(self, batch: Batch) -> ModelOutput:
         a_in, v_in, t_in = batch.inputs["a_features"], batch.inputs["v_features"], batch.inputs["t_features"]
+        for name, values in (("a_features", a_in), ("v_features", v_in), ("t_features", t_in)):
+            mask = batch.get_masks(f"{name}_mask")
+            if mask is not None:
+                mask = torch.as_tensor(mask, device=values.device, dtype=values.dtype)
+                while mask.ndim < values.ndim:
+                    mask = mask.unsqueeze(-1)
+
+                if mask.shape != values.shape:
+                    mask = mask.expand_as(values)
+
+                if name == "a_features":
+                    a_in = values * mask
+                elif name == "v_features":
+                    v_in = values * mask
+                else:
+                    t_in = values * mask
         a = self.a_downsampler(a_in)
         v = self.v_downsampler(v_in)
         t = self.t_downsampler(t_in)

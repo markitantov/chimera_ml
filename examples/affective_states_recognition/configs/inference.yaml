@@ -53,14 +53,19 @@ steps:
       video_target_fps: 10
       text_max_length: 48
 
-  - name: "fusion_step"
+  - name: "xai_step"
     after: ["extract_features_step"]
     params:
-      emotion_class_names: ["neutral", "happy", "sad", "anger", "surprise", "disgust", "fear"]
-      sentiment_class_names: ["negative", "neutral", "positive"]
+      ablation_policy: "mask"
+      modalities: ["a_features", "v_features", "t_features"]
+      step:
+        name: "fusion_step"
+        params:
+          emotion_class_names: ["neutral", "happy", "sad", "anger", "surprise", "disgust", "fear"]
+          sentiment_class_names: ["negative", "neutral", "positive"]
 
   - name: "write_json_predictions_step"
-    after: ["fusion_step"]
+    after: ["xai_step"]
     params:
       output_path: "prediction.json"
 

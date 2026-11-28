@@ -36,7 +36,7 @@ jobs:
         run: poetry run pip check
 
       - name: Show resolved runtime versions
-        run: poetry run python -c "import mlflow, numpy, torch; print(\"python=\", __import__(\"sys\").version); print(\"torch=\", torch.__version__); print(\"numpy=\", numpy.__version__); print(\"mlflow=\", mlflow.__version__)"
+        run: poetry run python -c "import mlflow, numpy, torch, pyarrow; print(\"python=\", __import__(\"sys\").version); print(\"torch=\", torch.__version__); print(\"numpy=\", numpy.__version__); print(\"mlflow=\", mlflow.__version__); print(\"pyarrow=\", pyarrow.__version__)"
 
       - name: Poetry Check
         run: poetry check
@@ -72,7 +72,7 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.12", "3.13", "3.14"]
-        mode: ["minimum", "latest"]
+        mode: ["minimum", "locked", "latest"]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -84,8 +84,13 @@ jobs:
         uses: astral-sh/setup-uv@v6
       - name: Install direct dependencies
         run: |
-          if [[ "${{ matrix.python-version }}" == "3.13" ]]; then sklearn='scikit-learn>=1.5,<2'; elif [[ "${{ matrix.python-version }}" == "3.14" ]]; then sklearn='scikit-learn>=1.7,<2'; else sklearn='scikit-learn>=1.4,<2'; fi
-          uv pip install --system --only-binary :all: --resolution ${{ matrix.mode == 'minimum' && 'lowest-direct' || 'highest' }} -e '.[studio]' 'pytest>=8.2,<9' 'pytest-cov>=5,<6' "$sklearn"
+          if [[ "${{ matrix.mode }}" == "locked" ]]; then
+            pip install poetry
+            poetry install --with dev --extras studio
+          else
+            if [[ "${{ matrix.python-version }}" == "3.13" ]]; then sklearn='scikit-learn>=1.5,<2'; elif [[ "${{ matrix.python-version }}" == "3.14" ]]; then sklearn='scikit-learn>=1.7,<2'; else sklearn='scikit-learn>=1.4,<2'; fi
+            uv pip install --system --only-binary :all: --resolution ${{ matrix.mode == 'minimum' && 'lowest-direct' || 'highest' }} -e '.[studio]' 'pytest>=8.2,<9' 'pytest-cov>=5,<6' "$sklearn"
+          fi
       - name: Verify core-only installation
         run: |
           python -m venv /tmp/chimera-core
@@ -95,8 +100,34 @@ jobs:
       - name: Dependency check
         run: python -m pip check
       - name: Show resolved runtime versions
-        run: python -c "import mlflow, numpy, torch; print(\"python=\", __import__(\"sys\").version); print(\"torch=\", torch.__version__); print(\"numpy=\", numpy.__version__); print(\"mlflow=\", mlflow.__version__)"
+        run: python -c "import mlflow, numpy, torch, pyarrow; print(\"python=\", __import__(\"sys\").version); print(\"torch=\", torch.__version__); print(\"numpy=\", numpy.__version__); print(\"mlflow=\", mlflow.__version__); print(\"pyarrow=\", pyarrow.__version__)"
       - name: Pytest
         run: pytest -q
       - name: Studio CLI
         run: chimera-ml studio --help
+
+  mlflow-3-compatibility:
+    name: MLflow 3 / Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+      - name: Install core with MLflow 3
+        run: |
+          uv pip install --system --only-binary :all: -e . 'mlflow>=3,<4' 'pytest>=8.2,<9'
+      - name: Check dependencies and versions
+        run: |
+          python -m pip check
+          python -c "import mlflow, pyarrow; print(\"python=\", __import__(\"sys\").version); print(\"mlflow=\", mlflow.__version__); print(\"pyarrow=\", pyarrow.__version__)"
+      - name: MLflow tests
+        run: pytest -q tests/logging tests/training/test_trainer_smoke.py
