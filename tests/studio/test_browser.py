@@ -84,12 +84,26 @@ def browser_page(workspace):
         page.route(
             "**/*", lambda route: route.continue_() if route.request.url.startswith(workspace[0]) else route.abort()
         )
+        failed_requests = []
+        page.on("requestfailed", lambda request: failed_requests.append(request.url))
         errors = []
         page.on("pageerror", lambda error: errors.append(error.stack))
         page.goto(workspace[0])
         page.get_by_role("button", name="Run inference", exact=True).wait_for()
         yield page
-        assert errors == []
+        # Gradio 6.15 eagerly loads its optional video trimmer from unpkg.
+        # Keep it blocked: timeline rendering, playback, and seeking must work offline.
+        trimmer_errors = [
+            error
+            for error in errors
+            if error.startswith("TypeError: Failed to fetch\n")
+            and f"{workspace[0]}assets/Video-" in error.splitlines()[1]
+            and f"{workspace[0]}assets/VideoPreview-" in error
+        ]
+        assert len(trimmer_errors) <= failed_requests.count(
+            "https://unpkg.com/@ffmpeg/core@0.12.4/dist/esm/ffmpeg-core.js"
+        )
+        assert [error for error in errors if error not in trimmer_errors] == []
         browser.close()
 
 
@@ -111,6 +125,7 @@ def replay_result(page, workspace, name):
         page.locator("#studio-video").get_by_role("button", name="Clear", exact=True).click()
 
     page.locator('#studio-video input[type="file"]').set_input_files(workspace[1][name]["input"])
+    page.wait_for_function("document.querySelector('#studio-video video')?.readyState >= 2")
     page.get_by_role("button", name="Run inference", exact=True).click()
     page.locator("#studio-status").filter(has_text="Inference complete").wait_for(timeout=60000)
     if not BASELINE:
