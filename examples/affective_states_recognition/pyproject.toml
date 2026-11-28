@@ -31,11 +31,11 @@ dependencies = [
 Paper = "https://doi.org/10.1016/j.inffus.2026.104207"
 
 [project.entry-points."chimera_ml.plugins"]
-affective_states_recognition = "chimera_plugin:register"
+affective_states_recognition = "affective_states_recognition_plugin:register"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
-py-modules = ["chimera_plugin", "train", "utils"]
+py-modules = ["affective_states_recognition_plugin", "train", "utils"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

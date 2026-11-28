@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 from chimera_ml.studio.predictions import build_prediction_overview, extract_timeline, render_prediction_overview
 from chimera_ml.studio.timeline import build_timeline_html
 
@@ -91,3 +94,20 @@ def test_timeline_excludes_index_metadata_fields() -> None:
     )
     assert "gender_probs.male" in timeline["gender"]
     assert all("gender_pred_index" not in output for output in timeline["gender"])
+
+
+def test_saved_real_prediction_fixtures_preserve_temporal_metadata() -> None:
+    fixture_root = Path(__file__).parent / "fixtures" / "real"
+    affective = json.loads((fixture_root / "affective_states_prediction.json").read_text(encoding="utf-8"))
+    oragen = json.loads((fixture_root / "oragen_prediction.json").read_text(encoding="utf-8"))
+
+    assert affective["xai"]["ablation_policy"] == "mask"
+    assert affective["xai"]["samples"][0]["sample_id"] == "0"
+    assert affective["xai_sample_ranges"]["0"] == [[0.0, 6.014]]
+    assert affective["predictions"]["segments"]
+    assert all({"index", "start_sec", "end_sec"} <= set(segment) for segment in affective["predictions"]["segments"])
+    assert oragen["xai"]["modalities"] == ["audio", "image"]
+    assert len(oragen["xai"]["samples"]) == 2
+    assert oragen["xai_sample_ranges"]["1"] == [[2.0, 4.16]]
+    assert oragen["predictions"]["windows"]
+    assert all({"index", "start_sec", "end_sec"} <= set(window) for window in oragen["predictions"]["windows"])

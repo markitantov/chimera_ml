@@ -3,7 +3,7 @@ import json
 import pytest
 
 from chimera_ml.studio.app import create_demo, timeline_sync_js
-from chimera_ml.studio.timeline import build_timeline_html
+from chimera_ml.studio.timeline import build_timeline_html, build_xai_timeline_html
 
 
 def test_create_demo_registers_browser_sync() -> None:
@@ -45,3 +45,9 @@ def test_timeline_sync_tears_down_by_reusing_single_observer() -> None:
     assert "data-studio-source]:checked" in script
     assert "Math.min(limit, target)" in script
     assert "data-studio-axis-output" in script
+
+
+def test_xai_timeline_emits_valid_svg_viewbox() -> None:
+    markup = build_xai_timeline_html({"audio": {"score": [{"start": 0.0, "end": 1.0, "value": 0.2}]}})
+
+    assert 'viewBox="0 0 960 360"' in markup
