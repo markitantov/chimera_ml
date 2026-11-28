@@ -144,3 +144,23 @@ def test_current_segment_markup_keeps_explicit_xai_sample_ids() -> None:
     assert "segment-2" in markup
     assert "data-studio-current-panel" in markup
     assert "Temporal XAI" not in markup
+
+
+def test_current_segment_uses_ranges_for_unsupported_xai_samples() -> None:
+    markup = render_current_segment(
+        {
+            "samples": [
+                {
+                    "sample_id": "segment-unsupported",
+                    "baseline": {"score": 0.4},
+                    "modalities": {"video": {"status": "unsupported", "reason": "4D input", "delta": None}},
+                }
+            ]
+        },
+        {},
+        {},
+        {"segment-unsupported": [(1.0, 2.0)]},
+    )
+    assert "segment-unsupported" in markup
+    assert "unsupported" in markup
+    assert "null" in markup

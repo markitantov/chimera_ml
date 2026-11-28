@@ -12,7 +12,7 @@ from chimera_ml.inference import (
 )
 
 from .predictions import build_prediction_overview, extract_timeline
-from .xai import extract_xai_timeline
+from .xai import extract_xai_sample_ranges, extract_xai_timeline
 
 
 def discover_inference_configs(search_root: str | Path = "examples") -> list[str]:
@@ -78,6 +78,7 @@ def run_inference(
         "timeline": extract_timeline(artifacts, predictions),
         "xai": artifacts.get("xai") if isinstance(artifacts, dict) else None,
         "xai_timeline": extract_xai_timeline(artifacts.get("xai"), artifacts, predictions),
+        "xai_sample_ranges": extract_xai_sample_ranges(artifacts.get("xai"), artifacts, predictions),
         "timeline_duration": duration_sec,
         "work_dir": str(work_dir),
     }

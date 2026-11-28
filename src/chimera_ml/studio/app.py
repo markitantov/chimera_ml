@@ -70,7 +70,12 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             build_timeline_html(result["timeline"], result.get("timeline_duration")),
             render_xai_overview(result.get("xai")),
             build_xai_timeline_html(result["xai_timeline"], 0.0, timeline_end),
-            render_current_segment(result.get("xai"), result["timeline"], result["xai_timeline"]),
+            render_current_segment(
+                result.get("xai"),
+                result["timeline"],
+                result["xai_timeline"],
+                result.get("xai_sample_ranges"),
+            ),
             json.dumps(result["artifacts"], indent=2, ensure_ascii=False),
             "",
             "✅ Inference complete",
@@ -111,7 +116,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             artifacts = gr.Code(label="Raw inference artifacts", language="json")
             errors = gr.Textbox(label="Diagnostics and errors", interactive=False)
 
-        run_button.click(
+        run_button.click(lambda: "⏳ Running inference…", outputs=status).then(
             execute,
             inputs=[video, config, device],
             outputs=[

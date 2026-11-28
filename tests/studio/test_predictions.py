@@ -78,3 +78,16 @@ def test_prediction_overview_renders_classification_and_regression_cards() -> No
     assert "0.8000" in markup
     assert "32.5" in markup
     assert "hello" in markup
+
+
+def test_timeline_excludes_index_metadata_fields() -> None:
+    timeline = extract_timeline(
+        {
+            "modality_predictions": {
+                "gender": [{"start_sec": 0, "end_sec": 1, "gender_probs": {"male": 0.7}, "gender_pred_index": 1}]
+            }
+        },
+        {},
+    )
+    assert "gender_probs.male" in timeline["gender"]
+    assert all("gender_pred_index" not in output for output in timeline["gender"])

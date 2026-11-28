@@ -112,7 +112,7 @@
               xaiBox.textContent = xaiMatching.map((sample) => {
                 const baseline = sample.baseline.map((item) => `${item[0]}=${item[1] ?? 'null'}`).join(', ');
                 const modalities = sample.modalities.map((item) => {
-                  const delta = item.delta.map((entry) => `${entry[0]}=${entry[1] >= 0 ? '+' : ''}${entry[1] ?? 'null'}`).join(', ');
+                  const delta = item.delta.map((entry) => `${entry[0]}=${entry[1] != null && entry[1] >= 0 ? '+' : ''}${entry[1] ?? 'null'}`).join(', ');
                   return `${item.name}: ${item.status}${item.reason ? ` (${item.reason})` : ''}; delta ${delta}`;
                 }).join(' | ');
                 return `Sample ${sample.sample_id} [${sample.start}–${sample.end} s]; baseline ${baseline}; ${modalities}`;

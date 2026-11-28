@@ -84,23 +84,31 @@ def numeric_outputs(
     record: dict[str, Any], prefix: str = "", probability: bool = False
 ) -> Iterable[tuple[str, float, bool]]:
     for key, value in record.items():
-        if key in {
-            "start",
-            "end",
-            "start_sec",
-            "end_sec",
-            "time_sec",
-            "timestamp",
-            "index",
-            "weight",
-            "duration_sec",
-            "speech_duration_sec",
-            "num_windows",
-            "num_faces",
-            "num_frames",
-            "source_frame_index",
-            "class_index",
-        } or key.startswith("has_"):
+        if (
+            key
+            in {
+                "start",
+                "end",
+                "start_sec",
+                "end_sec",
+                "time_sec",
+                "timestamp",
+                "index",
+                "weight",
+                "duration_sec",
+                "speech_duration_sec",
+                "num_windows",
+                "num_faces",
+                "num_frames",
+                "source_frame_index",
+                "class_index",
+                "sample_id",
+                "id",
+                "window_id",
+            }
+            or key.startswith("has_")
+            or key.endswith("_index")
+        ):
             continue
         output = f"{prefix}.{key}" if prefix else str(key)
         if isinstance(value, dict):
