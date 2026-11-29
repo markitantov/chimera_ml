@@ -7,6 +7,7 @@ import os
 import subprocess
 import time
 from pathlib import Path
+from threading import Event
 
 import pytest
 
@@ -109,9 +110,16 @@ def workspace(tmp_path_factory):
     )
     results["silent"] = {**copy.deepcopy(results["oragen"]), "input": str(silent)}
     calls = []
+    delayed = {"started": Event(), "release": Event(), "finished": Event()}
+    results["delayed"] = copy.deepcopy(results["oragen"])
 
     def replay(input_path, config_path, *, device):
         calls.append(config_path)
+        if config_path == "delayed":
+            delayed["started"].set()
+            delayed["release"].wait(timeout=20)
+            delayed["finished"].set()
+
         result = copy.deepcopy(results[config_path])
         result["artifacts"] = {"xai": result["xai"]}
         return result
@@ -127,7 +135,7 @@ def workspace(tmp_path_factory):
             css=load_studio_css(),
             head=load_studio_head(),
         )
-        yield url, results, calls
+        yield url, results, calls, delayed
     finally:
         demo.close()
         app.run_inference = previous
@@ -443,3 +451,43 @@ def test_long_media_many_overlaps_performance(browser_page, workspace):
         )
     )
     assert len(workspace[2]) == calls
+
+
+@pytest.mark.parametrize("change", ["video", "config"])
+def test_inflight_completion_cannot_restore_stale_results(browser_page, workspace, change):
+    page = browser_page
+    replay_result(page, workspace, "oragen")
+    selector = page.get_by_label("Inference configuration", exact=True)
+    selector.click()
+    page.get_by_role("option", name="delayed", exact=True).click()
+    page.locator("#studio-status").filter(has_text="Ready").wait_for()
+    assert "years" not in page.locator("#studio-overview").inner_text()
+    control = workspace[3]
+    for event in control.values():
+        event.clear()
+
+    page.get_by_role("button", name="Run inference", exact=True).click()
+    page.locator("#studio-status").filter(has_text="Running inference").wait_for()
+    assert control["started"].wait(timeout=5)
+    try:
+        if change == "video":
+            page.locator("#studio-video").get_by_role("button", name="Clear", exact=True).click()
+            page.locator("#studio-status").filter(has_text="Waiting for input").wait_for()
+            page.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["affective_states"]["input"])
+        else:
+            selector.click()
+            page.get_by_role("option", name="affective_states", exact=True).click()
+
+        page.locator("#studio-status").filter(has_text="Ready").wait_for()
+    finally:
+        control["release"].set()
+
+    assert control["finished"].wait(timeout=5)
+    page.wait_for_timeout(1000)
+    assert page.locator("#studio-status").inner_text() == "Ready"
+    assert "years" not in page.locator("#studio-overview").inner_text()
+    data = page.locator("[data-studio-workspace]").evaluate("e => JSON.parse(e.dataset.studioWorkspace)")
+    assert data["predictions"] == []
+    assert data["xai"] == []
+    assert page.get_by_role("button", name="Run inference", exact=True).is_enabled()
+    replay_result(page, workspace, "affective_states")

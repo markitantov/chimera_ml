@@ -11,7 +11,8 @@ from chimera_ml.studio.timeline import build_timeline_html, build_xai_timeline_h
 def test_create_demo_registers_browser_sync() -> None:
     pytest.importorskip("gradio")
     demo = create_demo(config_paths=["example.yaml"])
-    serialized = json.dumps(demo.get_config_file())
+    # State includes a server-side cleanup callback in the unfiltered config.
+    serialized = json.dumps(demo.get_config_file(), default=str)
     assert "studio-timeline" in serialized
     assert "currentTime" in serialized
     assert "timeupdate" in timeline_sync_js()

@@ -1,6 +1,7 @@
 """Gradio application for Chimera ML Studio."""
 
 import json
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -50,33 +51,86 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
 
     choices = config_paths or discover_inference_configs(search_root)
 
-    def execute(
-        input_path: str | None, config_path: str | None, device: str
-    ) -> tuple[Any, Any, str, str, str, str, str]:
-        if not input_path:
-            return None, None, "", "", "", "Select a video before starting inference.", "Waiting for input"
+    empty_waveform = {"peaks": [], "status": "Upload a video to inspect its audio track."}
 
-        if not config_path:
-            return None, None, "", "", "", "Select an inference YAML configuration.", "Select a configuration"
+    def reset(input_path: str | None, config_path: str | None, session: dict[str, Any]) -> tuple[Any, ...]:
+        session["revision"] += 1
+        revision = session["revision"]
+        session["selection"] = (input_path, config_path)
+        if input_path != session["waveform_path"]:
+            session["waveform"] = empty_waveform
+            waveform = extract_waveform(input_path) if input_path else empty_waveform
+            if revision != session["revision"]:
+                return (gr.skip(),) * 8
 
-        try:
-            result = run_inference(input_path, config_path, device=device)
-            workspace_html = render_workspace(result, extract_waveform(input_path))
-        except Exception as exc:
-            message = f"{type(exc).__name__}: {exc}"
-            return None, None, "", "", "", message, "Failed — see technical data"
+            session["waveform"] = waveform
+            session["waveform_path"] = input_path
 
         return (
-            render_prediction_overview(result["predictions"]),
-            result["predictions"],
-            workspace_html,
-            render_xai_overview(result.get("xai")),
-            json.dumps(result["artifacts"], indent=2, ensure_ascii=False),
+            render_prediction_overview(None),
+            None,
+            render_workspace({}, session["waveform"]),
+            render_xai_overview(None),
             "",
-            "Inference complete",
+            "",
+            "Ready" if input_path else "Waiting for input",
+            gr.update(interactive=True),
         )
 
+    def execute(
+        input_path: str | None, config_path: str | None, device: str, session: dict[str, Any]
+    ) -> Iterator[tuple[Any, ...]]:
+        revision = session["revision"]
+        if (input_path, config_path) != session["selection"]:
+            yield (gr.skip(),) * 8
+            return
+
+        if not input_path or not config_path:
+            message = (
+                "Select a video before starting inference."
+                if not input_path
+                else "Select an inference YAML configuration."
+            )
+            yield (*((gr.skip(),) * 5), message, "Waiting for input", gr.update(interactive=True))
+            return
+
+        yield (*((gr.skip(),) * 6), "Running inference…", gr.update(interactive=False))
+        try:
+            result = run_inference(input_path, config_path, device=device)
+            outputs = (
+                render_prediction_overview(result["predictions"]),
+                result["predictions"],
+                render_workspace(result, session["waveform"]),
+                render_xai_overview(result.get("xai")),
+                json.dumps(result["artifacts"], indent=2, ensure_ascii=False),
+                "",
+                "Inference complete",
+                gr.update(interactive=True),
+            )
+        except Exception as exc:
+            outputs = (
+                render_prediction_overview(None),
+                None,
+                render_workspace({}, session["waveform"]),
+                render_xai_overview(None),
+                "",
+                f"{type(exc).__name__}: {exc}",
+                "Failed — see technical data",
+                gr.update(interactive=True),
+            )
+
+        # A reset mutates this session's state even while inference is running.
+        yield outputs if revision == session["revision"] else (gr.skip(),) * 8
+
     with gr.Blocks(title="Chimera ML Studio", fill_width=True) as demo:
+        session = gr.State(
+            {
+                "revision": 0,
+                "selection": (None, choices[0] if choices else None),
+                "waveform": empty_waveform,
+                "waveform_path": None,
+            }
+        )
         gr.HTML(render_template("header.html", {}))
         with gr.Row(elem_classes="studio-topbar"):
             config = gr.Dropdown(
@@ -102,38 +156,17 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             value=render_workspace({}, {"peaks": [], "status": "Upload a video to inspect its audio track."}),
             elem_id="studio-workspace",
         )
-        video.change(
-            lambda path: render_workspace(
-                {},
-                extract_waveform(path)
-                if path
-                else {"peaks": [], "status": "Upload a video to inspect its audio track."},
-            ),
-            inputs=[video],
-            outputs=[timeline],
-        )
-
         with gr.Accordion("Technical data & full XAI artifact", open=False):
             xai_overview = gr.HTML(value=render_xai_overview(None), elem_id="studio-xai-overview")
             raw_predictions = gr.JSON(label="Raw predictions")
             artifacts = gr.Code(label="Raw inference artifacts", language="json")
             errors = gr.Textbox(label="Diagnostics and errors", interactive=False)
 
-        run_button.click(
-            lambda: ("Running inference…", gr.update(interactive=False)), outputs=[status, run_button]
-        ).then(
-            execute,
-            inputs=[video, config, device],
-            outputs=[
-                overview,
-                raw_predictions,
-                timeline,
-                xai_overview,
-                artifacts,
-                errors,
-                status,
-            ],
-        ).then(lambda: gr.update(interactive=True), outputs=run_button)
+        outputs = [overview, raw_predictions, timeline, xai_overview, artifacts, errors, status, run_button]
+        for source in (video, config):
+            source.change(reset, inputs=[video, config, session], outputs=outputs, queue=False, show_progress="hidden")
+
+        run_button.click(execute, inputs=[video, config, device, session], outputs=outputs, show_progress="hidden")
         demo.load(None, js=timeline_sync_js())
 
     return demo

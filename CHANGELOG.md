@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Changed
 
+- Reset every Studio result on video/configuration changes, discard stale inference completions, and reuse the current video waveform within each session.
+
 - Isolated Affective States Recognition and ORAGEN Python packages and inference step keys so both plugins can run in one process. Older example YAMLs require the documented step-name prefixes.
 
 - Extended the declared Python support range through Python 3.14 and added Jinja2 to the optional Studio dependency set.
