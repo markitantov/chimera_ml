@@ -10,7 +10,8 @@
       }
     },
     "age": {
-      "value": 22.146267
+      "value": 22.146267,
+      "unit": "years"
     },
     "num_windows": 2,
     "windows": [
@@ -59,6 +60,26 @@
       "selected_face_track": {
         "mode": "best_face_per_frame",
         "num_faces": 5
+      }
+    },
+    "output_metadata": {
+      "gender_probs.female": {
+        "task": "Gender",
+        "label": "Female",
+        "unit": "probability",
+        "semantics": "probability"
+      },
+      "gender_probs.male": {
+        "task": "Gender",
+        "label": "Male",
+        "unit": "probability",
+        "semantics": "probability"
+      },
+      "age_pred": {
+        "task": "Age",
+        "label": "Age",
+        "unit": "years",
+        "semantics": "regression"
       }
     }
   },
@@ -139,7 +160,27 @@
           "age": -1.2473129034042358
         }
       }
-    ]
+    ],
+    "output_metadata": {
+      "0": {
+        "task": "Gender",
+        "label": "Female",
+        "unit": "logits",
+        "semantics": "logit"
+      },
+      "1": {
+        "task": "Gender",
+        "label": "Male",
+        "unit": "logits",
+        "semantics": "logit"
+      },
+      "2": {
+        "task": "Age",
+        "label": "Age · before sigmoid × 100",
+        "unit": "pre-sigmoid age score",
+        "semantics": "pre_sigmoid_regression"
+      }
+    }
   },
   "xai_timeline": {
     "audio": {

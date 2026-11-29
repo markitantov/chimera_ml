@@ -98,3 +98,26 @@ def test_conflicting_raw_prediction_ids_fail_instead_of_silent_merge():
     }
     with pytest.raises(ValueError, match="Conflicting prediction"):
         prepare_workspace(result, {})
+
+
+def test_real_metadata_matches_example_output_order_and_preserves_numeric_results():
+    import yaml
+
+    root = Path(__file__).parents[2]
+    for example, fixture in [("affective_states_recognition", "affective_states"), ("oragen", "oragen")]:
+        config = yaml.safe_load((root / "examples" / example / "configs/inference.yaml").read_text())
+        params = next(step["params"] for step in config["steps"] if step["name"] == "xai_step")
+        result = json.loads((Path(__file__).parent / f"fixtures/real/{fixture}_prediction.json").read_text())
+        assert result["xai"]["output_metadata"] == params["output_metadata"]
+        metadata = params["output_metadata"]
+        if example == "oragen":
+            assert [metadata[str(i)]["task"] for i in range(3)] == ["Gender", "Gender", "Age"]
+            assert [metadata[str(i)]["label"] for i in range(2)] == ["Female", "Male"]
+            assert metadata["2"]["unit"] == "pre-sigmoid age score"
+            assert result["predictions"]["age"]["unit"] == "years"
+        else:
+            names = params["step"]["params"]
+            assert [metadata[str(i)]["label"].lower() for i in range(10)] == names["emotion_class_names"] + names[
+                "sentiment_class_names"
+            ]
+            assert all(item["unit"] == "logits" for item in metadata.values())

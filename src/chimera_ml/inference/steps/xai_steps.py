@@ -316,6 +316,7 @@ class XAIStep:
     score_fn: ScoreFunction | None = None
     output_mask: str | Callable[[nn.Module, ModelOutput], torch.Tensor] | None = None
     ablation_policy: str = "remove"
+    output_metadata: dict[str, dict[str, str]] | None = None
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
         callback = getattr(self.step, "on_prediction", None)
@@ -367,6 +368,7 @@ class XAIStep:
                 "ablation_policy": self.ablation_policy,
                 "modalities": used_modalities,
                 "samples": samples,
+                **({"output_metadata": deepcopy(self.output_metadata)} if self.output_metadata is not None else {}),
             },
         )
         return result

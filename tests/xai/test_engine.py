@@ -277,12 +277,16 @@ def test_xai_step_accepts_nested_registered_callback_step(tmp_path: Path) -> Non
             "name": "xai_step",
             "params": {
                 "step": {"name": key, "params": {"model": model, "batches": [make_batch()]}},
+                "output_metadata": {"0": {"task": "Regression", "label": "Sum", "unit": "model units"}},
             },
         }
     )
 
     result = wrapped.run(InferenceContext(tmp_path, tmp_path, "cpu", {}))
     assert result.get_artifact("xai")["samples"]
+    assert result.get_artifact("xai")["output_metadata"]["0"]["label"] == "Sum"
+    wrapped.output_metadata["0"]["label"] = "Changed"
+    assert result.get_artifact("xai")["output_metadata"]["0"]["label"] == "Sum"
 
 
 def test_model_without_intervention_validator_is_supported() -> None:

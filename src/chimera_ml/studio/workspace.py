@@ -91,7 +91,7 @@ def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[
         identity = sample.get("sample_id")
         for modality, explanation in sample.get("modalities", {}).items():
             deltas = dict(iter_xai_values(explanation.get("delta")))
-            for output in baseline.keys() | (deltas.keys() - {"value"}):
+            for output in sorted(baseline.keys() | (deltas.keys() - {"value"})):
                 meta = metadata.get(output, {})
                 unit = meta.get("unit", "model units · unspecified")
                 policy = explanation.get(

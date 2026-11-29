@@ -137,7 +137,19 @@ class AggregateWindowsStep:
                 "class_index": predicted_index,
                 "probabilities": mean_gender_probs,
             },
-            "age": {"value": mean_age},
+            "age": {"value": mean_age, "unit": "years"},
+            "output_metadata": {
+                **{
+                    f"gender_probs.{name}": {
+                        "task": "Gender",
+                        "label": name.capitalize(),
+                        "unit": "probability",
+                        "semantics": "probability",
+                    }
+                    for name in gender_class_names
+                },
+                "age_pred": {"task": "Age", "label": "Age", "unit": "years", "semantics": "regression"},
+            },
             "num_windows": len(window_predictions),
         }
 

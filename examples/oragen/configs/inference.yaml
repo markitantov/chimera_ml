@@ -36,6 +36,10 @@ steps:
     after: ["extract_features_step"]
     params:
       ablation_policy: "mask"
+      output_metadata:
+        "0": {task: "Gender", label: "Female", unit: "logits", semantics: "logit"}
+        "1": {task: "Gender", label: "Male", unit: "logits", semantics: "logit"}
+        "2": {task: "Age", label: "Age · before sigmoid × 100", unit: "pre-sigmoid age score", semantics: "pre_sigmoid_regression"}
       modalities: ["audio", "image"]
       step:
         name: "fusion_step"

@@ -152,7 +152,69 @@
           ]
         }
       }
-    ]
+    ],
+    "output_metadata": {
+      "0": {
+        "task": "Emotion",
+        "label": "Neutral",
+        "unit": "logits",
+        "semantics": "logit"
+      },
+      "1": {
+        "task": "Emotion",
+        "label": "Happy",
+        "unit": "logits",
+        "semantics": "logit"
+      },
+      "2": {
+        "task": "Emotion",
+        "label": "Sad",
+        "unit": "logits",
+        "semantics": "logit"
+      },
+      "3": {
+        "task": "Emotion",
+        "label": "Anger",
+        "unit": "logits",
+        "semantics": "logit"
+      },
+      "4": {
+        "task": "Emotion",
+        "label": "Surprise",
+        "unit": "logits",
+        "semantics": "logit"
+      },
+      "5": {
+        "task": "Emotion",
+        "label": "Disgust",
+        "unit": "logits",
+        "semantics": "logit"
+      },
+      "6": {
+        "task": "Emotion",
+        "label": "Fear",
+        "unit": "logits",
+        "semantics": "logit"
+      },
+      "7": {
+        "task": "Sentiment",
+        "label": "Negative",
+        "unit": "logits",
+        "semantics": "logit"
+      },
+      "8": {
+        "task": "Sentiment",
+        "label": "Neutral",
+        "unit": "logits",
+        "semantics": "logit"
+      },
+      "9": {
+        "task": "Sentiment",
+        "label": "Positive",
+        "unit": "logits",
+        "semantics": "logit"
+      }
+    }
   },
   "xai_timeline": {
     "a_features": {
