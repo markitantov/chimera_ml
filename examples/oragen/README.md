@@ -33,9 +33,9 @@ Registered components:
 - metrics: `age_mae_metric`, `age_pcc_metric`,
   `gender_prf_macro_metric`, `mask_uar_metric`
 - callback: `grouping_callback`
-- inference steps: `extract_audio_step`, `vad_step`, `face_detection_step`,
-  `build_windows_step`, `extract_features_step`, `fusion_step`,
-  `aggregate_windows_step`
+- inference steps: `oragen_extract_audio_step`, `oragen_vad_step`, `oragen_face_detection_step`,
+  `oragen_build_windows_step`, `oragen_extract_features_step`, `oragen_fusion_step`,
+  `oragen_aggregate_windows_step`
 - built-in inference output steps used by the config:
   `print_json_predictions_step`, `write_json_predictions_step`
 
@@ -143,12 +143,12 @@ artifact before downstream steps run:
       image: "https://huggingface.co/markitantov/ORAGEN/resolve/main/image_model.pt"
       fusion: "https://huggingface.co/markitantov/ORAGEN/resolve/main/multimodal_model.pt"
 
-- name: "extract_features_step"
+- name: "oragen_extract_features_step"
   params:
     audio_checkpoint_key: "audio"
     image_checkpoint_key: "image"
 
-- name: "fusion_step"
+- name: "oragen_fusion_step"
   params:
     checkpoint_key: "fusion"
 ```
@@ -268,3 +268,13 @@ BibTeX:
   url = {https://doi.org/10.1016/j.eswa.2025.127473}
 }
 ```
+
+## Package isolation
+
+The Python package is `chimera_oragen`. Both example plugins can be installed
+in the same environment. Example-owned inference registry keys now start with
+`oragen_`; use the updated `configs/inference.yaml` or add that prefix
+to the example step names and `after` references in older custom YAML files,
+including the nested fusion step inside `xai_step`. Built-in steps such as
+`xai_step` and model registry keys are unchanged. Reinstall an older editable
+installation after updating the source tree.

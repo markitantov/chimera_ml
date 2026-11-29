@@ -31,11 +31,11 @@ Homepage = "https://smil-spcras.github.io/ORAGEN/"
 Paper = "https://doi.org/10.1016/j.eswa.2025.127473"
 
 [project.entry-points."chimera_ml.plugins"]
-oragen = "oragen_plugin:register"
+oragen = "chimera_oragen.oragen_plugin:register"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
-py-modules = ["oragen_plugin", "train", "utils"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+include = ["chimera_oragen*"]

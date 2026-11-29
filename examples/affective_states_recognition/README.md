@@ -125,3 +125,13 @@ BibTeX:
   url     = {https://doi.org/10.1016/j.inffus.2026.104207}
 }
 ```
+
+## Package isolation
+
+The Python package is `chimera_affective_states_recognition`. Both example plugins can be installed
+in the same environment. Example-owned inference registry keys now start with
+`affective_states_recognition_`; use the updated `configs/inference.yaml` or add that prefix
+to the example step names and `after` references in older custom YAML files,
+including the nested fusion step inside `xai_step`. Built-in steps such as
+`xai_step` and model registry keys are unchanged. Reinstall an older editable
+installation after updating the source tree.
