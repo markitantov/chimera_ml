@@ -61,6 +61,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
 
         try:
             result = run_inference(input_path, config_path, device=device)
+            workspace_html = render_workspace(result, extract_waveform(input_path))
         except Exception as exc:
             message = f"{type(exc).__name__}: {exc}"
             return None, None, "", "", "", message, "Failed — see technical data"
@@ -68,7 +69,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         return (
             render_prediction_overview(result["predictions"]),
             result["predictions"],
-            render_workspace(result, extract_waveform(input_path)),
+            workspace_html,
             render_xai_overview(result.get("xai")),
             json.dumps(result["artifacts"], indent=2, ensure_ascii=False),
             "",

@@ -1,53 +1,113 @@
-"""Opt-in Playwright acceptance using saved inference artifacts, never models."""
+"""Opt-in Playwright acceptance with real media and recorded model artifacts."""
 
 import copy
 import json
+import math
 import os
+import subprocess
+import time
 from pathlib import Path
 
 import pytest
 
 pytestmark = pytest.mark.skipif(os.environ.get("STUDIO_BROWSER_TESTS") != "1", reason="Opt-in browser acceptance")
-BASELINE = os.environ.get("STUDIO_BASELINE") == "1"
 
 
 @pytest.fixture(scope="module")
-def workspace():
+def workspace(tmp_path_factory):
     import chimera_ml.studio.app as app
-    from chimera_ml.studio.timeline import load_studio_css
+    from chimera_ml.studio.timeline import load_studio_css, load_studio_head
 
     fixture_root = Path(__file__).parent / "fixtures" / "real"
     results = {
         name: json.loads((fixture_root / f"{name}_prediction.json").read_text())
         for name in ("affective_states", "oragen")
     }
-    results["long_text"] = copy.deepcopy(results["affective_states"])
-    results["long_text"]["predictions"]["text"] = "A long transcript with punctuation & <safe text>. " * 50
-    results["intervals"] = copy.deepcopy(results["oragen"])
-    results["intervals"]["timeline"] = {
-        "fusion": {
-            "temperature": [
-                {"start": 0, "end": 1, "value": -4, "unit": "°C"},
-                {"start": 2, "end": 3, "value": None, "unit": "°C"},
-                {"start": 3.5, "end": 3.5, "value": 12, "unit": "°C"},
-            ]
-        }
+    results["edge_cases"] = copy.deepcopy(results["oragen"])
+    edge = results["edge_cases"]
+    edge["predictions"] = {
+        "text": "A long transcript & <safe text>. " * 80,
+        "windows": [
+            {"sample_id": "0", "start": 0, "end": 1, "temperature": -4},
+            {"sample_id": "1", "start": 2, "end": 3, "temperature": None},
+            {"sample_id": "point", "start": 3.5, "end": 3.5, "temperature": 12},
+        ],
+        "output_metadata": {
+            "temperature": {"task": "Temperature", "label": "Temperature", "unit": "°C", "semantics": "regression"}
+        },
     }
-    results["intervals"]["timeline"]["audio"] = {"temperature": [{"start": 0, "end": 4, "value": 999}]}
-    results["intervals"]["xai"]["output_metadata"] = {
-        "0": {"task": "Classification", "label": "Class A", "unit": "logit"},
-        "1": {"task": "Classification", "label": "Class B", "unit": "logit"},
-        "2": {"task": "Regression", "label": "Normalized value", "unit": "normalized model units"},
-    }
-    results["intervals"]["xai"]["samples"][0]["modalities"]["audio"] = {
+    edge["xai"]["samples"][0]["modalities"]["audio"] = {
         "status": "unsupported",
         "reason": "Input unavailable",
         "delta": None,
     }
-    for points in results["intervals"]["xai_timeline"]["audio"].values():
-        for point in points:
-            point["value"] = None
+    edge["xai"]["samples"][1]["modalities"]["audio"] = {
+        "status": "already_missing",
+        "reason": "No input",
+        "delta": None,
+    }
+    edge["xai_sample_ranges"] = {"0": [[0, 1]], "1": [[2, 3]]}
+    temp = tmp_path_factory.mktemp("studio-browser")
+    long_video = temp / "repeated-source-120s.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-stream_loop",
+            "-1",
+            "-i",
+            results["oragen"]["input"],
+            "-t",
+            "120",
+            "-vf",
+            "scale=160:-2",
+            "-r",
+            "10",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-c:a",
+            "aac",
+            str(long_video),
+        ],
+        check=True,
+    )
+    results["synthetic_stress"] = {
+        "input": str(long_video),
+        "predictions": {"windows": []},
+        "xai": {
+            "ablation_policy": "mask",
+            "output_metadata": {"0": {"task": "Synthetic stress", "label": "Test score", "unit": "test units"}},
+            "samples": [],
+        },
+    }
+    for index in range(2000):
+        start = index / 20
+        results["synthetic_stress"]["predictions"]["windows"].append(
+            {"sample_id": str(index), "start": start, "end": start + 2, "score": math.sin(index / 50) * 5}
+        )
+        results["synthetic_stress"]["xai"]["samples"].append(
+            {
+                "sample_id": str(index),
+                "baseline": [index / 100],
+                "modalities": {
+                    "audio": {"status": "evaluated", "delta": [math.sin(index / 50)]},
+                    "video": {
+                        "status": "unsupported" if index % 13 == 0 else "evaluated",
+                        "reason": "Test missing input" if index % 13 == 0 else None,
+                        "delta": None if index % 13 == 0 else [-0.5],
+                    },
+                },
+            }
+        )
 
+    silent = temp / "silent.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", results["oragen"]["input"], "-c:v", "copy", "-an", str(silent)], check=True
+    )
+    results["silent"] = {**copy.deepcopy(results["oragen"]), "input": str(silent)}
     calls = []
 
     def replay(input_path, config_path, *, device):
@@ -59,14 +119,14 @@ def workspace():
     previous = app.run_inference
     app.run_inference = replay
     demo = app.create_demo(list(results))
-    kwargs = {"css": load_studio_css()}
-    if not BASELINE:
-        from chimera_ml.studio.timeline import load_studio_head
-
-        kwargs["head"] = load_studio_head()
-
     try:
-        _, url, _ = demo.launch(server_name="127.0.0.1", prevent_thread_lock=True, quiet=True, **kwargs)
+        _, url, _ = demo.launch(
+            server_name="127.0.0.1",
+            prevent_thread_lock=True,
+            quiet=True,
+            css=load_studio_css(),
+            head=load_studio_head(),
+        )
         yield url, results, calls
     finally:
         demo.close()
@@ -78,21 +138,19 @@ def browser_page(workspace):
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as playwright:
-        executable = os.environ.get("STUDIO_CHROME")
-        browser = playwright.chromium.launch(executable_path=executable, args=["--no-sandbox"])
+        browser = playwright.chromium.launch(executable_path=os.environ.get("STUDIO_CHROME"), args=["--no-sandbox"])
         page = browser.new_page(viewport={"width": 1440, "height": 1100}, reduced_motion="reduce")
         page.route(
             "**/*", lambda route: route.continue_() if route.request.url.startswith(workspace[0]) else route.abort()
         )
-        failed_requests = []
+        failed_requests, errors = [], []
         page.on("requestfailed", lambda request: failed_requests.append(request.url))
-        errors = []
         page.on("pageerror", lambda error: errors.append(error.stack))
         page.goto(workspace[0])
         page.get_by_role("button", name="Run inference", exact=True).wait_for()
         yield page
-        # Gradio 6.15 eagerly loads its optional video trimmer from unpkg.
-        # Keep it blocked: timeline rendering, playback, and seeking must work offline.
+        # Gradio 6.15 eagerly requests its optional trimmer from unpkg, even when
+        # unused. No network is allowed; only that confirmed upstream error is exempt.
         trimmer_errors = [
             error
             for error in errors
@@ -108,159 +166,280 @@ def browser_page(workspace):
 
 
 def capture(page, name):
-    """Save full-page browser images for local review and CI artifact upload."""
-    folder = Path(os.environ.get("STUDIO_SCREENSHOTS", "artifacts/studio-screenshots"))
-    folder = folder / ("before" if BASELINE else "after")
+    """Store actual browser images for visual review and CI artifacts."""
+    folder = Path(os.environ.get("STUDIO_SCREENSHOTS", "artifacts/studio-screenshots")) / "unified"
     folder.mkdir(parents=True, exist_ok=True)
-    page.wait_for_timeout(350)
+    page.wait_for_timeout(250)
     page.screenshot(path=str(folder / f"{name}.png"), full_page=True, animations="disabled")
 
 
 def replay_result(page, workspace, name):
-    """Exercise the real Gradio upload and event chain with recorded results."""
+    """Upload real media and invoke the existing Gradio event chain once."""
     selector = page.get_by_label("Inference configuration", exact=True)
-    selector.fill(name)
+    selector.click()
     page.get_by_role("option", name=name, exact=True).click()
     if page.locator("#studio-video video").count():
         page.locator("#studio-video").get_by_role("button", name="Clear", exact=True).click()
+        page.wait_for_function(
+            "JSON.parse(document.querySelector('[data-studio-workspace]').dataset.studioWorkspace)"
+            ".waveform.peaks.length === 0"
+        )
 
     page.locator('#studio-video input[type="file"]').set_input_files(workspace[1][name]["input"])
     page.wait_for_function("document.querySelector('#studio-video video')?.readyState >= 2")
+    page.wait_for_function(
+        "JSON.parse(document.querySelector('[data-studio-workspace]').dataset.studioWorkspace).waveform.duration > 0"
+    )
     page.get_by_role("button", name="Run inference", exact=True).click()
     page.locator("#studio-status").filter(has_text="Inference complete").wait_for(timeout=60000)
-    if not BASELINE:
-        page.wait_for_function("document.querySelectorAll('.js-plotly-plot').length === 2")
-        page.wait_for_function("document.querySelector('[data-studio-sample]').options.length > 0")
+    page.wait_for_function(
+        "document.querySelectorAll('.js-plotly-plot').length === 3 && "
+        "JSON.parse(document.querySelector('[data-studio-workspace]').dataset.studioWorkspace).predictions.length > 0"
+    )
+    page.wait_for_timeout(300)
 
-    page.wait_for_timeout(400)
+
+def assert_aligned(page):
+    """Verify absolute cursor pixels and identical ranges across all three tracks."""
+    page.wait_for_function("""() => {
+      const plots = [...document.querySelectorAll('[data-studio-plot]')];
+      const positions = plots.map(p => p.parentElement.querySelector('.studio-playhead').getBoundingClientRect().left);
+      const ranges = plots.map(p => p._fullLayout.xaxis.range.join(':'));
+      return Math.max(...positions) - Math.min(...positions) < 1 && new Set(ranges).size === 1;
+    }""")
 
 
 @pytest.mark.parametrize("name", ["affective_states", "oragen"])
-def test_real_fixture_visuals_and_video_sync(browser_page, workspace, name):
+def test_real_media_modes_navigation_and_semantics(browser_page, workspace, name):
     page = browser_page
-    for width, theme in [(1440, "light"), (390, "light"), (1440, "dark"), (390, "dark")]:
-        page.set_viewport_size({"width": width, "height": 1100 if width > 400 else 844})
-        page.evaluate(
-            "dark => {document.documentElement.classList.toggle('dark', dark);"
-            "document.body.classList.toggle('dark', dark)}",
-            theme == "dark",
-        )
-        capture(page, f"empty-{name}-{width}-{theme}")
-
-    page.set_viewport_size({"width": 1440, "height": 1100})
-    page.evaluate("document.documentElement.classList.remove('dark');document.body.classList.remove('dark')")
+    capture(page, f"{name}-empty")
     replay_result(page, workspace, name)
-    calls_before = len(workspace[2])
-    if not BASELINE:
-        page.wait_for_function("document.querySelector('[data-studio-sample]').value !== ''")
-        page.locator("#studio-video video").evaluate("v => {v.currentTime = 2.5}")
-        page.wait_for_function("document.querySelector('[data-studio-current-time]').textContent === '2.50 s'")
-        for chart in page.locator("[data-studio-chart]").all():
-            assert chart.evaluate(
-                "e => Math.abs(parseFloat(e.querySelector('.studio-playhead').style.left) - "
-                "(e.querySelector('[data-studio-plot]')._fullLayout.xaxis._offset + "
-                "e.querySelector('[data-studio-plot]')._fullLayout.xaxis.d2p(2.5))) < 1"
-            )
-
-        assert "Baseline" in page.locator("[data-studio-current-xai]").inner_text()
-        if name == "oragen":
-            assert page.locator("[data-studio-sample] option").count() == 2
-            page.locator("[data-studio-sample]").select_option("1")
-            assert "Sample 1" in page.locator("[data-studio-sample] option:checked").inner_text()
-            page.locator("[data-studio-output]").select_option("age_pred|value")
-            page.wait_for_function("document.querySelector('#studio-timeline [data-studio-plot]').data.length === 1")
-            assert "Probability" not in page.locator("#studio-timeline .ytitle").text_content()
-            capture(page, "oragen-regression")
-            page.locator("[data-studio-output]").select_option("gender_probs|probability")
-        else:
-            page.locator("[data-studio-output]").select_option("sentiment|probability")
-            page.wait_for_function("document.querySelector('#studio-timeline [data-studio-plot]').data.length === 3")
-            page.locator("[data-studio-output]").select_option("emotion|probability")
-
-        for chart_id in ("studio-timeline", "studio-xai-timeline"):
-            plot = page.locator(f"#{chart_id} [data-studio-plot]")
-            plot.scroll_into_view_if_needed()
-            point = plot.evaluate("e => ({x:e._fullLayout.xaxis._offset + e._fullLayout.xaxis.d2p(1.25), y:120})")
-            plot.click(position=point)
-            page.wait_for_function("Math.abs(document.querySelector('#studio-video video').currentTime - 1.25) < .1")
-            assert not page.locator(f"#{chart_id} .studio-playhead").is_hidden()
-
-        page.evaluate(
-            "Plotly.relayout(document.querySelector('#studio-timeline [data-studio-plot]'), {'xaxis.range': [1, 3]})"
-        )
+    calls = len(workspace[2])
+    assert page.locator("[data-studio-mode]").input_value() == "aggregated"
+    assert page.locator("#studio-video video").evaluate(
+        "v => Math.abs(v.duration-JSON.parse("
+        "document.querySelector('[data-studio-workspace]').dataset.studioWorkspace).waveform.duration) < .1"
+    )
+    assert page.locator("#studio-waveform [data-studio-plot]").evaluate("p => p.data[0].x.length > 0")
+    page.locator("#studio-video video").evaluate("v => {v.currentTime = 2.5}")
+    page.wait_for_function("document.querySelector('[data-studio-current-time]').textContent === '2.50 s'")
+    assert_aligned(page)
+    if name == "oragen":
+        assert "98.5%" in page.locator("[data-studio-current-predictions]").inner_text()
+        assert "2 active" in page.locator("[data-studio-current-predictions]").inner_text()
+        page.locator("[data-studio-output]").select_option("1")
         page.wait_for_function(
-            "document.querySelector('#studio-xai-timeline [data-studio-plot]').layout.xaxis.range[0] === 1"
+            "document.querySelector('[data-studio-current-predictions]').textContent.includes('22.146 years')"
         )
-        page.evaluate(
-            "Plotly.relayout(document.querySelector('#studio-xai-timeline [data-studio-plot]'), "
-            "{'xaxis.autorange': true})"
-        )
-        page.wait_for_function(
-            "document.querySelector('#studio-timeline [data-studio-plot]').layout.xaxis.range[0] === 0"
-        )
-        legend = page.locator("#studio-timeline .legendtoggle").first
-        legend.click()
-        page.wait_for_function(
-            "document.querySelector('#studio-timeline [data-studio-plot]').data[0].visible === 'legendonly'"
-        )
-        legend.click()
+        assert "years" in page.locator("#studio-overview").inner_text()
+        page.locator("[data-studio-xai-task]").select_option("Gender")
         page.locator("[data-studio-xai-output]").select_option("1")
+        page.wait_for_function("document.querySelector('[data-studio-current-xai]').textContent.includes('+1.36')")
+        capture(page, "oragen-aggregated-overlap")
+        page.locator("[data-studio-xai-task]").select_option("Age")
         page.wait_for_function(
-            "document.querySelector('#studio-xai-timeline [data-studio-plot]').data[0].y[0] !== null"
+            "document.querySelector('#studio-xai-timeline .ytitle').textContent.includes('pre-sigmoid')"
         )
-        plot = page.locator("#studio-xai-timeline [data-studio-plot]")
-        point = plot.evaluate(
-            "e=>({x:e._fullLayout.xaxis._offset+e._fullLayout.xaxis.d2p(e.data[0].x[0]),y:e._fullLayout.yaxis._offset+e._fullLayout.yaxis.d2p(e.data[0].y[0])})"
-        )
-        plot.hover(position=point)
-        page.locator("#studio-xai-timeline .hovertext").first.wait_for()
-        capture(page, f"{name}-tooltip")
-        page.mouse.move(0, 0)
+        assert "years" not in page.locator("#studio-xai-timeline .ytitle").text_content()
+    else:
+        assert page.locator("[data-studio-xai-task] option").all_text_contents() == ["Emotion", "Sentiment"]
+        page.locator("[data-studio-xai-task]").select_option("Sentiment")
+        assert "Negative" in page.locator("[data-studio-xai-output]").inner_text()
+        page.locator("[data-studio-output]").select_option("1")
+        page.wait_for_function("document.querySelector('#studio-timeline [data-studio-plot]').data.length === 3")
 
+    page.locator("[data-studio-mode]").select_option("raw")
+    page.wait_for_function("!document.querySelector('[data-studio-window]').closest('label').hidden")
+    if name == "oragen":
+        page.locator("[data-studio-window]").select_option("id:1")
+        assert page.locator("[data-studio-sample]").input_value() == "id:1"
+        assert "22.317 years" in page.locator("[data-studio-current-predictions]").inner_text()
+        page.locator("[data-studio-sample]").select_option("id:0")
+        assert page.locator("[data-studio-window]").input_value() == "id:0"
+
+    capture(page, f"{name}-raw-windows")
+    page.locator("[data-studio-mode]").select_option("aggregated")
+    for chart_id in ("studio-waveform", "studio-timeline", "studio-xai-timeline"):
+        plot = page.locator(f"#{chart_id} [data-studio-plot]")
+        plot.scroll_into_view_if_needed()
+        point = plot.evaluate(
+            "p => ({x:p._fullLayout.xaxis._offset+p._fullLayout.xaxis.d2p(1.25), y:p._fullLayout.yaxis._offset+20})"
+        )
+        plot.click(position=point)
+        page.wait_for_function("Math.abs(document.querySelector('#studio-video video').currentTime - 1.25) < .05")
+        assert_aligned(page)
+
+    page.locator("[data-studio-follow]").uncheck()
+    before = page.locator("#studio-video video").evaluate("v => v.currentTime")
+    plot = page.locator("#studio-timeline [data-studio-plot]")
+    plot.scroll_into_view_if_needed()
+    bounds = plot.bounding_box()
+    points = plot.evaluate("p => [.5,1.5].map(t => p._fullLayout.xaxis._offset+p._fullLayout.xaxis.d2p(t))")
+    page.mouse.move(bounds["x"] + points[0], bounds["y"] + 120)
+    page.mouse.down()
+    page.mouse.move(bounds["x"] + points[1], bounds["y"] + 170, steps=8)
+    page.mouse.up()
+    page.wait_for_function(
+        "document.querySelector('#studio-timeline [data-studio-plot]')._fullLayout.xaxis.range[0] > .4"
+    )
+    assert page.locator("#studio-video video").evaluate("v => v.currentTime") == before
+    page.evaluate(
+        "Plotly.relayout(document.querySelector('#studio-waveform [data-studio-plot]'), {'xaxis.range':[1,3]})"
+    )
+    page.wait_for_function(
+        "document.querySelector('#studio-xai-timeline [data-studio-plot]')._fullLayout.xaxis.range[0] === 1"
+    )
+    assert_aligned(page)
+    assert page.locator("#studio-video video").evaluate("v => v.currentTime") == before
+    capture(page, f"{name}-zoomed")
+    page.locator("[data-studio-drag]").select_option("pan")
+    plot.scroll_into_view_if_needed()
+    bounds = plot.bounding_box()
+    page.mouse.move(bounds["x"] + 300, bounds["y"] + 120)
+    page.mouse.down()
+    page.mouse.move(bounds["x"] + 360, bounds["y"] + 120, steps=8)
+    page.mouse.up()
+    page.wait_for_function(
+        "document.querySelector('#studio-timeline [data-studio-plot]')._fullLayout.xaxis.range[0] < 1"
+    )
+    assert page.locator("#studio-video video").evaluate("v => v.currentTime") == before
+    page.locator("[data-studio-drag]").select_option("zoom")
+    page.locator("[data-studio-pan]").evaluate("e => {e.value=.5;e.dispatchEvent(new Event('input'))}")
+    page.wait_for_timeout(150)
+    assert_aligned(page)
+    assert page.locator("#studio-video video").evaluate("v => v.currentTime") == before
+    page.locator("[data-studio-reset]").click()
+    page.locator('[data-studio-zoom="in"]').click()
+    page.wait_for_function(
+        "document.querySelector('#studio-timeline [data-studio-plot]')._fullLayout.xaxis.range[0] > 0"
+    )
+    page.locator('[data-studio-zoom="out"]').click()
+    page.locator("[data-studio-reset]").click()
+    page.locator("[data-studio-seek]").fill("2.5")
+    page.locator("[data-studio-go]").click()
+    page.wait_for_function("document.querySelector('[data-studio-current-time]').textContent === '2.50 s'")
+    page.locator("[data-studio-playhead]").evaluate("e => {e.value=1;e.dispatchEvent(new Event('input'))}")
+    page.wait_for_function("document.querySelector('[data-studio-current-time]').textContent === '1.00 s'")
+    page.evaluate(
+        "Plotly.relayout(document.querySelector('#studio-timeline [data-studio-plot]'), {'xaxis.range':[0,1]})"
+    )
+    page.locator("#studio-video video").evaluate("v => {v.currentTime=3}")
+    page.wait_for_timeout(200)
+    assert page.locator("#studio-timeline [data-studio-plot]").evaluate("p => p._fullLayout.xaxis.range") == [0, 1]
+    page.locator("[data-studio-follow]").check()
+    page.locator("#studio-video video").evaluate("v => {v.currentTime=3.2}")
+    page.wait_for_function(
+        "document.querySelector('#studio-timeline [data-studio-plot]')._fullLayout.xaxis.range[0] > 2"
+    )
+    assert_aligned(page)
+    page.locator("#studio-video video").evaluate("v => {v.currentTime=.5;v.muted=true;return v.play()}")
+    page.wait_for_function("document.querySelector('#studio-video video').currentTime > .8")
+    page.locator("#studio-video video").evaluate("v => v.pause()")
+    assert_aligned(page)
+    page.locator("[data-studio-reset]").click()
+    legend = page.locator("#studio-xai-timeline .legendtoggle").first
+    legend.click()
+    page.wait_for_function(
+        "document.querySelector('#studio-xai-timeline [data-studio-plot]').data[0].visible === 'legendonly'"
+    )
+    legend.click()
     for width, theme in [(1440, "light"), (390, "light"), (1440, "dark"), (390, "dark")]:
         page.set_viewport_size({"width": width, "height": 1100 if width > 400 else 844})
-        if not BASELINE:
-            button = page.locator("[data-studio-theme]")
-            if button.inner_text() == ("Dark theme" if theme == "dark" else "Light theme"):
-                button.click()
+        button = page.locator("[data-studio-theme]")
+        if button.inner_text() == ("Dark theme" if theme == "dark" else "Light theme"):
+            button.click()
 
-            page.wait_for_timeout(250)
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-            for plot in page.locator("[data-studio-plot]").all():
-                assert plot.evaluate(
-                    "e => e.querySelector('.legend').getBoundingClientRect().bottom <= "
-                    "e.getBoundingClientRect().top + e._fullLayout.yaxis._offset + 1"
-                )
-        else:
-            page.evaluate(
-                "dark => {document.documentElement.classList.toggle('dark', dark);"
-                "document.body.classList.toggle('dark', dark)}",
-                theme == "dark",
+        page.wait_for_timeout(250)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert_aligned(page)
+        for plot in page.locator("#studio-timeline [data-studio-plot], #studio-xai-timeline [data-studio-plot]").all():
+            assert plot.evaluate(
+                "p => p.querySelector('.legend').getBoundingClientRect().bottom <= "
+                "p.getBoundingClientRect().top+p._fullLayout.yaxis._offset+1"
             )
+
+        if name == "affective_states":
+            assert page.locator("#studio-timeline [data-studio-plot]").evaluate("p => p._fullLayout.yaxis.range") == [
+                0,
+                1,
+            ]
 
         capture(page, f"{name}-{width}-{theme}")
 
-    assert len(workspace[2]) == calls_before
+    assert len(workspace[2]) == calls
 
 
-@pytest.mark.skipif(BASELINE, reason="Redesign edge-case acceptance")
-def test_long_text_missing_values_points_and_repeated_results(browser_page, workspace):
+def test_missing_points_repeated_inference_and_replaced_media(browser_page, workspace):
     page = browser_page
-    replay_result(page, workspace, "long_text")
-    assert "<safe text>" in page.locator(".studio-result-text").inner_text()
+    replay_result(page, workspace, "edge_cases")
     page.set_viewport_size({"width": 390, "height": 844})
+    assert "<safe text>" in page.locator("#studio-overview").inner_text()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-    capture(page, "long-text-mobile")
-    replay_result(page, workspace, "intervals")
-    plot = page.locator("#studio-timeline [data-studio-plot]")
-    assert plot.evaluate("e => e.data[0].x") == [0, 1, None, 3.5, 3.5, None]
-    assert plot.evaluate("e => e.data[0].y") == [-4, -4, None, 12, 12, None]
-    assert "°C" in plot.locator(".ytitle").text_content()
-    page.locator("#studio-video video").evaluate("v => {v.currentTime=2;v.dispatchEvent(new Event('timeupdate'))}")
-    assert "Unavailable" in page.locator("[data-studio-current-predictions]").inner_text()
-    page.locator("[data-studio-xai-task]").select_option("Regression")
-    assert page.locator("[data-studio-xai-output]").input_value() == "2"
-    assert "normalized model units" in page.locator("#studio-xai-timeline .ytitle").text_content()
-    assert "Baseline" in page.locator("[data-studio-current-xai]").inner_text()
-    assert "Input unavailable" in page.locator("[data-studio-current-xai]").inner_text()
-    capture(page, "intervals-mobile")
+    page.locator("#studio-video video").evaluate("v => {v.currentTime=.5}")
+    page.wait_for_function(
+        "document.querySelector('[data-studio-current-xai]').textContent.includes('Input unavailable')"
+    )
+    page.locator("#studio-video video").evaluate("v => {v.currentTime=2.5}")
+    page.wait_for_function(
+        "document.querySelector('[data-studio-current-predictions]').textContent.includes('Unavailable')"
+    )
+    assert "Already missing" in page.locator("[data-studio-current-xai]").inner_text()
+    page.locator("#studio-video video").evaluate("v => {v.currentTime=3.5}")
+    page.wait_for_function("document.querySelector('[data-studio-current-predictions]').textContent.includes('12 °C')")
+    capture(page, "long-text-points-missing-mobile")
+    calls = len(workspace[2])
+    page.get_by_role("button", name="Run inference", exact=True).click()
+    page.wait_for_function("document.querySelector('#studio-status').textContent.includes('Inference complete')")
+    page.wait_for_timeout(700)
+    assert len(workspace[2]) == calls + 1
+    assert page.locator(".js-plotly-plot").count() == 3
+    replay_result(page, workspace, "silent")
+    assert "no audio track" in page.locator("[data-studio-audio-status]").inner_text()
+    assert page.locator("#studio-waveform [data-studio-plot]").evaluate("p => p.data[0].x") == []
+    capture(page, "no-audio-mobile")
+    replay_result(page, workspace, "affective_states")
+    assert page.locator("#studio-waveform [data-studio-plot]").evaluate("p => p.data[0].x.length > 0")
+    assert page.locator(".js-plotly-plot").count() == 3
+
+
+def test_long_media_many_overlaps_performance(browser_page, workspace):
+    page = browser_page
+    started = time.perf_counter()
+    replay_result(page, workspace, "synthetic_stress")
+    render_seconds = time.perf_counter() - started
+    calls = len(workspace[2])
+    assert render_seconds < 30
+    data = page.locator("[data-studio-workspace]").evaluate("e => JSON.parse(e.dataset.studioWorkspace)")
+    assert len(data["waveform"]["peaks"]) <= 2048
+    assert data["waveform"]["duration"] >= 119
+    assert len(data["predictions"][0]["raw"]) == 2000
+    page.locator("[data-studio-follow]").uncheck()
+    started = time.perf_counter()
+    page.evaluate(
+        "Plotly.relayout(document.querySelector('#studio-timeline [data-studio-plot]'), {'xaxis.range':[50,55]})"
+    )
+    page.wait_for_function(
+        "document.querySelector('#studio-waveform [data-studio-plot]')._fullLayout.xaxis.range[0] === 50"
+    )
+    pan_seconds = time.perf_counter() - started
+    assert pan_seconds < 3
+    page.locator("[data-studio-seek]").fill("51")
+    page.locator("[data-studio-go]").click()
+    page.wait_for_function("document.querySelector('[data-studio-current-time]').textContent === '51.00 s'")
+    assert "40 active" in page.locator("[data-studio-current-predictions]").inner_text()
+    assert_aligned(page)
+    capture(page, "synthetic-stress-2000-windows-120s")
+    folder = Path(os.environ.get("STUDIO_SCREENSHOTS", "artifacts/studio-screenshots"))
+    (folder / "performance.json").write_text(
+        json.dumps(
+            {
+                "windows": 2000,
+                "media_seconds": 120,
+                "upload_prepare_render_seconds": render_seconds,
+                "synchronized_pan_seconds": pan_seconds,
+                "waveform_peaks": len(data["waveform"]["peaks"]),
+            },
+            indent=2,
+        )
+    )
+    assert len(workspace[2]) == calls

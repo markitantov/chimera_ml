@@ -153,18 +153,20 @@ jobs:
           poetry install --with dev --extras studio
           poetry run pip install playwright
           poetry run playwright install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
       - name: Capture original interface from the acceptance baseline
         run: |
           mkdir -p /tmp/studio-baseline
-          git archive 1f3eb68cf4aba50c3bc82d24ad297f150f2a6b93 src/chimera_ml | tar -x -C /tmp/studio-baseline
-          STUDIO_BASELINE=1 PYTHONPATH=/tmp/studio-baseline/src poetry run pytest tests/studio/test_browser.py -q
+          git archive c54f096b37d1ec997140ad4072abad5d28d1cb92 src/chimera_ml tests/studio | tar -x -C /tmp/studio-baseline
+          STUDIO_SCREENSHOTS=artifacts/studio-screenshots/baseline-5.4 PYTHONPATH=/tmp/studio-baseline/src poetry run pytest -c pyproject.toml /tmp/studio-baseline/tests/studio/test_browser.py -q
       - name: Verify redesigned interface and synchronization
         run: poetry run pytest tests/studio/test_browser.py -q
       - name: Upload before and after browser screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: studio-visual-acceptance
+          name: studio-unified-timeline-acceptance
           path: artifacts/studio-screenshots
           retention-days: 30
           if-no-files-found: error

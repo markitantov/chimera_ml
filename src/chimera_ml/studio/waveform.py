@@ -35,11 +35,11 @@ def extract_waveform(path: str | Path, *, max_peaks: int = 2048) -> dict[str, An
         streams = metadata.get("streams", [])
         video = next((stream for stream in streams if stream.get("codec_type") == "video"), {})
         audio = next((stream for stream in streams if stream.get("codec_type") == "audio"), None)
-        duration = float(video.get("duration", metadata.get("format", {}).get("duration", 0)))
+        duration = float(metadata.get("format", {}).get("duration", video.get("duration", 0)))
         if audio is None:
             return {**empty, "duration": duration, "status": "This video has no audio track."}
 
-        origin = float(video.get("start_time", metadata.get("format", {}).get("start_time", 0)))
+        origin = float(metadata.get("format", {}).get("start_time", video.get("start_time", 0)))
         offset = float(audio.get("start_time", origin)) - origin
         audio_duration = float(audio.get("duration", duration))
         rate = 8000

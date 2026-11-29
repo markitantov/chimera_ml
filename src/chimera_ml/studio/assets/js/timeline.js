@@ -82,7 +82,7 @@
     const predRecords = (pred?.[state.mode] || []).filter(contains);
     const xaiRecords = Object.values(xai?.modalities || {}).flatMap(item => item[state.mode]).filter(contains);
     const activeIDs = new Set([...predRecords, ...xaiRecords].filter(item => item.sample_id != null).map(item => `id:${item.sample_id}`));
-    if (!activeIDs.has(state.rawID) && !String(state.rawID).startsWith('anonymous:')) state.rawID = activeIDs.values().next().value || null;
+    if (!activeIDs.has(state.rawID) && !String(state.rawID).startsWith('anonymous:')) state.rawID = activeIDs.values().next().value || (predRecords.length ? recordID(predRecords[0], 0) : null);
 
     const windowEntries = predRecords.map((record, index) => [recordID(record, index), `${record.sample_id == null ? 'Unlinked window' : `Sample ${record.sample_id}`} · ${record.start}–${record.end} s`]);
     const sampleEntries = [...new Map(xaiRecords.map((record, index) => [recordID(record, index), `${record.sample_id == null ? 'Unlinked sample' : `Sample ${record.sample_id}`} · ${record.start}–${record.end} s`])).entries()];
@@ -107,7 +107,7 @@
       const baseline = record.baseline?.[xai.output], ablated = record.ablated?.[xai.output];
       const statuses = raw ? [{status: record.status, reason: record.reason}] : record.statuses;
       const details = statuses.map(item => `${pretty(item.status)}${item.reason ? `: ${item.reason}` : ''}`).join('; ');
-      return `<div class="studio-delta-row"><span>${escape(modality(name))}</span><span class="studio-delta-track"><span class="studio-delta-fill" style="left:${value < 0 ? 50 - width : 50}%;width:${width}%;background:${color(name, index)}"></span></span><strong>${value > 0 ? '+' : ''}${number(value, xai.unit === 'probability')}</strong><span class="studio-delta-status">${record.start}–${record.end} s · ${raw ? escape(details) : `${record.valid_count}/${record.active_count} valid samples${details ? ` · ${escape(details)}` : ''}`}<br>Baseline ${number(baseline)} · Ablated ${number(ablated)} ${escape(xai.unit)}</span></div>`;
+      return `<div class="studio-delta-row"><span>${escape(modality(name))}</span><span class="studio-delta-track"><span class="studio-delta-fill" style="left:${value < 0 ? 50 - width : 50}%;width:${width}%;background:${color(name, index)}"></span></span><strong>${value > 0 ? '+' : ''}${number(value, xai.unit === 'probability')}</strong><span class="studio-delta-status">${record.start}–${record.end} s · ${raw ? escape(details) : `${record.valid_count}/${record.active_count} valid samples${details ? ` · ${escape(details)}` : ''}`}<br>Baseline ${number(baseline, xai.unit === 'probability')} · Ablated ${number(ablated, xai.unit === 'probability')} ${escape(xai.unit)}</span></div>`;
     }).join('') : '<p class="studio-muted">No XAI observation at this time for the selected sample.</p>';
   };
   const draw = chart => {
@@ -144,9 +144,9 @@
     const extra = Math.max(0, Math.ceil(entries.length / chart.columns) - 1) * 22;
     const audio = chart.kind === 'audio';
     const height = audio ? 150 : 260 + extra;
-    const layout = {autosize: true, height, margin: {l: 76, r: 20, t: audio ? 12 : 36 + extra, b: 42}, paper_bgcolor: token('surface'), plot_bgcolor: token('surface'), font: {family: 'system-ui, sans-serif', size: 11, color: token('muted')}, xaxis: {range: state.range || [0, state.duration], title: {text: 'Time (s)'}, gridcolor: token('border'), zeroline: false, automargin: false}, yaxis: {title: {text: unit, standoff: 8}, automargin: false, gridcolor: token('border'), zeroline: true, zerolinecolor: token('muted'), ...(probability ? {range: [0, 1], tickformat: '.0%'} : audio ? {range: [-1, 1].map(sign => sign * Math.max(0.0001, ...state.data.waveform.peaks.flatMap(peak => [Math.abs(peak[2]), Math.abs(peak[3])])) * 1.1), fixedrange: true} : {rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})}, showlegend: !audio, legend: {orientation: 'h', x: 0, y: 1.04, yanchor: 'bottom'}, hovermode: 'closest', dragmode: query('drag').value, uirevision: `${state.mode}:${query('output').value}:${query('xai-output').value}`};
+    const layout = {autosize: true, height, margin: {l: 76, r: 20, t: audio ? 12 : 36 + extra, b: 42}, paper_bgcolor: token('surface'), plot_bgcolor: token('surface'), font: {family: 'system-ui, sans-serif', size: 11, color: token('muted')}, xaxis: {range: state.range || [0, state.duration], title: {text: 'Time (s)'}, gridcolor: token('border'), zeroline: false, automargin: false}, yaxis: {title: {text: unit, standoff: 8}, fixedrange: true, automargin: false, gridcolor: token('border'), zeroline: true, zerolinecolor: token('muted'), ...(probability ? {range: [0, 1], tickformat: '.0%'} : audio ? {range: [-1, 1].map(sign => sign * Math.max(0.0001, ...state.data.waveform.peaks.flatMap(peak => [Math.abs(peak[2]), Math.abs(peak[3])])) * 1.1), fixedrange: true} : {rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})}, showlegend: !audio, legend: {orientation: 'h', x: 0, y: 1.04, yanchor: 'bottom'}, hovermode: 'closest', dragmode: query('drag').value, uirevision: `${state.mode}:${query('output').value}:${query('xai-output').value}`};
     chart.plot.style.height = `${height}px`;
-    return Plotly.react(chart.plot, entries, layout, {displayModeBar: false, responsive: true, scrollZoom: false}).then(update);
+    return Plotly.react(chart.plot, entries, layout, {displayModeBar: false, showTips: false, responsive: true, scrollZoom: false}).then(update);
   };
   const redraw = () => {
     query('prediction-caption').textContent = state.mode === 'aggregated' ? 'Exact interval means · shared valid samples for each class distribution · gaps remain missing.' : 'Original windows · select an explicit sample ID in Current segment · gaps remain missing.';
@@ -155,7 +155,7 @@
     state.charts.forEach(draw);
   };
   const updateXai = () => {
-    options(query('xai-output'), state.data.xai.map((item, index) => [index, `${item.label} · ${item.unit} · ${item.policy}`]).filter(([index]) => state.data.xai[index].task === query('xai-task').value));
+    options(query('xai-output'), state.data.xai.map((item, index) => [index, state.data.xai.filter(other => other.output === item.output).length > 1 ? `${item.label} · ${item.unit} · ${item.policy}` : item.label]).filter(([index]) => state.data.xai[index].task === query('xai-task').value));
     redraw();
   };
   const playback = () => {
@@ -203,7 +203,7 @@
     query('follow').checked = true;
     options(query('output'), state.data.predictions.map((item, index) => [index, `${item.label} · ${item.unit === 'probability' ? '%' : item.unit}`]));
     options(query('xai-task'), [...new Set(state.data.xai.map(item => item.task))].map(task => [task, task]));
-    options(query('xai-output'), state.data.xai.map((item, index) => [index, `${item.label} · ${item.unit} · ${item.policy}`]).filter(([index]) => state.data.xai[index].task === query('xai-task').value));
+    options(query('xai-output'), state.data.xai.map((item, index) => [index, state.data.xai.filter(other => other.output === item.output).length > 1 ? `${item.label} · ${item.unit} · ${item.policy}` : item.label]).filter(([index]) => state.data.xai[index].task === query('xai-task').value));
     host.querySelectorAll('[data-studio-plot]').forEach(plot => {
       const chart = {plot, kind: plot.dataset.studioPlot};
       state.charts.push(chart);

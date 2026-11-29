@@ -121,3 +121,61 @@ def test_real_metadata_matches_example_output_order_and_preserves_numeric_result
                 "sentiment_class_names"
             ]
             assert all(item["unit"] == "logits" for item in metadata.values())
+
+
+def test_incompatible_prediction_units_and_semantics_have_separate_groups():
+    workspace = prepare_workspace(
+        {
+            "timeline": {
+                "fusion": {
+                    "value": [
+                        {"start": 0, "end": 2, "value": 10, "unit": "years"},
+                        {"start": 0, "end": 2, "value": 120, "unit": "months"},
+                        {"start": 0, "end": 2, "value": 0.5, "semantics": "probability"},
+                        {"start": 0, "end": 2, "value": 2, "semantics": "logit"},
+                    ]
+                }
+            }
+        },
+        {},
+    )
+    assert len(workspace["predictions"]) == 4
+    assert [group["aggregated"][0]["values"]["value"] for group in workspace["predictions"]] == [10, 120, 0.5, 2]
+
+
+def test_nonfinite_raw_values_become_missing_without_mutating_artifact():
+    from chimera_ml.studio.workspace import render_workspace
+
+    result = {"predictions": {"windows": [{"start": 0, "end": 1, "value": float("inf")}]}}
+    markup = render_workspace(result, {})
+    assert "Infinity" not in markup
+    assert result["predictions"]["windows"][0]["value"] == float("inf")
+
+
+def test_regression_outputs_in_same_task_have_independent_validity():
+    result = {
+        "predictions": {
+            "output_metadata": {name: {"task": "Affect", "unit": "normalized"} for name in ("valence", "arousal")},
+            "windows": [
+                {"sample_id": "a", "start": 0, "end": 1, "valence": 0.8, "arousal": None},
+                {"sample_id": "b", "start": 0, "end": 1, "valence": 0.2, "arousal": 0.4},
+            ],
+        }
+    }
+    groups = prepare_workspace(result, {})["predictions"]
+    assert len(groups) == 2
+    values = {key: value for group in groups for key, value in group["aggregated"][0]["values"].items()}
+    assert values == {"valence": 0.5, "arousal": 0.4}
+
+
+def test_conflicting_partial_records_of_same_id_are_not_combined_into_a_vector():
+    result = {
+        "predictions": {
+            "windows": [
+                {"sample_id": "same", "start": 0, "end": 2, "mood": {"probabilities": {"a": 0.8}}},
+                {"sample_id": "same", "start": 0, "end": 2, "mood": {"probabilities": {"b": 0.2}}},
+            ]
+        }
+    }
+    with pytest.raises(ValueError, match="Conflicting prediction records"):
+        prepare_workspace(result, {})

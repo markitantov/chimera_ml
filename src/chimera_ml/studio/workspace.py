@@ -14,6 +14,17 @@ def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[
     """Prepare semantic groups in Python; JavaScript only selects and renders views."""
     predictions = result.get("predictions") or {}
     prediction_metadata = predictions.get("output_metadata", {}) if isinstance(predictions, dict) else {}
+    identities: dict[str, dict] = {}
+    for record in (
+        [*predictions.get("windows", []), *predictions.get("segments", [])] if isinstance(predictions, dict) else []
+    ):
+        if record.get("sample_id") is not None:
+            identity = str(record["sample_id"])
+            if identity in identities and identities[identity] != record:
+                raise ValueError(f"Conflicting prediction records for sample_id {identity!r}.")
+
+            identities[identity] = record
+
     timeline = extract_timeline({}, predictions)
     if not timeline.get("fusion"):
         timeline = {"fusion": result.get("timeline", {}).get("fusion", {})}
@@ -21,24 +32,26 @@ def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[
     tasks: dict[str, Any] = {}
     for output, points in timeline.get("fusion", {}).items():
         meta = prediction_metadata.get(output, {})
-        probability = meta.get("semantics") == "probability" or any(point.get("probability") for point in points)
-        task = meta.get("task") or (output.rsplit(".", 1)[0] if probability and "." in output else output)
-        unit = meta.get("unit") or (
-            "probability" if probability else next((p["unit"] for p in points if p.get("unit")), "unit unspecified")
-        )
-        key = json.dumps([task, unit, probability])
-        group = tasks.setdefault(
-            key,
-            {
-                "label": humanize_output(task.removesuffix("_probs").removesuffix("_pred")),
-                "unit": unit,
-                "probability": probability,
-                "labels": {},
-                "series": {},
-            },
-        )
-        group["labels"][output] = meta.get("label") or humanize_output(output.split(".")[-1])
-        group["series"][output] = points
+        for point in points:
+            semantics = meta.get("semantics", point.get("semantics"))
+            probability = semantics == "probability" if semantics else bool(point.get("probability"))
+            task = meta.get("task") or (output.rsplit(".", 1)[0] if probability and "." in output else output)
+            unit = point.get("unit") or meta.get("unit") or ("probability" if probability else "unit unspecified")
+            semantics = semantics or ("probability" if probability else "regression")
+            key = json.dumps([task, unit, semantics, None if probability else output])
+            group = tasks.setdefault(
+                key,
+                {
+                    "label": humanize_output(task.removesuffix("_probs").removesuffix("_pred")),
+                    "unit": unit,
+                    "semantics": semantics,
+                    "probability": probability,
+                    "labels": {},
+                    "series": {},
+                },
+            )
+            group["labels"][output] = meta.get("label") or humanize_output(output.split(".")[-1])
+            group["series"].setdefault(output, []).append(point)
 
     groups = []
     for task in tasks.values():
@@ -61,16 +74,17 @@ def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[
                         "values": dict.fromkeys(task["labels"]),
                         "present": [],
                         "unit": task["unit"],
-                        "semantics": "probability" if task["probability"] else "regression",
+                        "semantics": task["semantics"],
                     },
                 )
                 if identity is not None:
                     record["sample_id"] = str(identity)
 
-                if output in record["present"] and record["values"][output] != point.get("value"):
+                value = point.get("value") if finite_number(point.get("value")) else None
+                if output in record["present"] and record["values"][output] != value:
                     raise ValueError(f"Conflicting prediction values for sample_id {identity!r} and output {output!r}.")
 
-                record["values"][output] = point.get("value")
+                record["values"][output] = value
                 record["present"].append(output)
 
         for record in records.values():
@@ -93,7 +107,7 @@ def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[
             deltas = dict(iter_xai_values(explanation.get("delta")))
             for output in sorted(baseline.keys() | (deltas.keys() - {"value"})):
                 meta = metadata.get(output, {})
-                unit = meta.get("unit", "model units · unspecified")
+                unit = explanation.get("unit", sample.get("unit", meta.get("unit", "model units · unspecified")))
                 policy = explanation.get(
                     "ablation_policy", sample.get("ablation_policy", xai.get("ablation_policy", "unknown"))
                 )
@@ -116,8 +130,8 @@ def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[
                 )
                 records = group["modalities"].setdefault(modality, {"raw": []})["raw"]
                 for start, end in ranges.get(str(identity), []):
-                    value = deltas.get(output)
-                    base = baseline.get(output)
+                    value = deltas.get(output) if finite_number(deltas.get(output)) else None
+                    base = baseline.get(output) if finite_number(baseline.get(output)) else None
                     records.append(
                         {
                             "start": start,
@@ -149,12 +163,20 @@ def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[
         *(modality for xai_group in xai_groups.values() for modality in xai_group["modalities"].values()),
     ]:
         group["aggregated"] = aggregate_intervals(group["raw"], boundaries=boundaries)
-        # Preserve raw values and explicit identities, suppress identical repeats only.
-        group["raw"] = [
-            record
-            for index, record in enumerate(group["raw"])
-            if record.get("sample_id") is None or record not in group["raw"][:index]
-        ]
+        # Aggregation has already validated conflicts; retain one raw record per ID.
+        seen_ids: set[str] = set()
+        raw_records = []
+        for record in group["raw"]:
+            identity = record.get("sample_id")
+            if identity is not None:
+                if str(identity) in seen_ids:
+                    continue
+
+                seen_ids.add(str(identity))
+
+            raw_records.append(record)
+
+        group["raw"] = raw_records
 
     return {
         "predictions": groups,

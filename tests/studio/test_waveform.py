@@ -65,3 +65,36 @@ def test_missing_decoder_has_honest_empty_state(monkeypatch):
     waveform = extract_waveform("anything.mp4")
     assert waveform["peaks"] == []
     assert "requires FFmpeg" in waveform["status"]
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="Optional system FFmpeg")
+def test_audio_before_first_video_frame_uses_media_origin(tmp_path: Path):
+    video = tmp_path / "video-starts-later.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=duration=3",
+            "-itsoffset",
+            "1",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=size=32x32:rate=10:duration=2",
+            "-fps_mode",
+            "passthrough",
+            "-c:a",
+            "aac",
+            str(video),
+        ],
+        check=True,
+    )
+    waveform = extract_waveform(video, max_peaks=128)
+    assert waveform["duration"] == pytest.approx(3)
+    assert waveform["offset"] == 0
+    assert waveform["peaks"][0][0] == 0
+    assert waveform["peaks"][-1][1] == pytest.approx(3)

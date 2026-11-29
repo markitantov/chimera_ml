@@ -68,6 +68,7 @@ def aggregate_intervals(
     if any(not finite_number(edge) or edge < 0 for edge in edges):
         raise ValueError("Temporal boundaries must be finite nonnegative seconds.")
 
+    score_fields = [field for field in ("baseline", "ablated") if any(field in record for record in unique)]
     result = []
     active: set[int] = set()
     for position, start in enumerate(edges):
@@ -88,6 +89,7 @@ def aggregate_intervals(
                 if record.get("status", "evaluated") == "evaluated"
                 and all(finite_number(record["values"][key]) for key in keys)
             ]
+            valid_ids = {id(record) for record in valid}
             values = {
                 key: sum(record["values"][key] for record in valid) / len(valid) if valid else None for key in keys
             }
@@ -101,18 +103,17 @@ def aggregate_intervals(
                 "statuses": [
                     {"status": record.get("status", "evaluated"), "reason": record.get("reason")}
                     for record in observations
-                    if record not in valid
+                    if id(record) not in valid_ids
                 ],
                 **{key: deepcopy(unique[0][key]) for key in ("unit", "policy", "semantics") if key in unique[0]},
             }
-            for field in ("baseline", "ablated"):
-                if any(field in record for record in unique):
-                    item[field] = {
-                        key: sum(record[field][key] for record in valid) / len(valid)
-                        if valid and all(finite_number(record.get(field, {}).get(key)) for record in valid)
-                        else None
-                        for key in keys
-                    }
+            for field in score_fields:
+                item[field] = {
+                    key: sum(record[field][key] for record in valid) / len(valid)
+                    if valid and all(finite_number(record.get(field, {}).get(key)) for record in valid)
+                    else None
+                    for key in keys
+                }
 
             result.append(item)
 
