@@ -2,128 +2,165 @@
   const shell = document.querySelector('.gradio-container');
   if (!shell || shell.__chimeraStudioSync) return;
 
-  const state = shell.__chimeraStudioSync = {charts: new Map(), range: null, time: 0};
-  const pretty = (name) => /^\d+$/.test(name) ? `Model output ${name}` : name.split('.').map(
-    (part) => part.replace(/_(probs|prob|pred)$/, '').replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase())
-  ).join(' · ');
-  const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]));
-  const number = (value) => value == null || !Number.isFinite(value) ? 'Unavailable' : Number(value).toLocaleString('en', {maximumFractionDigits: 4});
-  const token = (name) => getComputedStyle(shell).getPropertyValue(`--studio-${name}`).trim();
-  const modality = (name) => ({a_features: 'Audio', audio: 'Audio', v_features: 'Video', video: 'Video', image: 'Image', t_features: 'Text', text: 'Text'}[name] || pretty(name));
-  const color = (name, index = 0) => {
-    const key = {a_features: 'audio', audio: 'audio', v_features: 'video', video: 'video', image: 'video', t_features: 'text-modality', text: 'text-modality'}[name];
-    return token(key || ['audio', 'video', 'text-modality', 'positive', 'danger', 'series-6', 'series-7', 'series-8', 'series-9', 'series-10'][index % 10]);
-  };
-  const signature = (host) => [host.dataset.series, host.dataset.outputMetadata, host.dataset.start, host.dataset.end].join('|');
-  const charts = () => [...state.charts.values()];
-  const seek = (target) => {
-    if (!state.video) return;
+  const state = shell.__chimeraStudioSync = {charts: [], mode: 'aggregated', range: null, time: 0, rawID: null, follow: true, revision: 0};
+  const token = name => getComputedStyle(shell).getPropertyValue(`--studio-${name}`).trim();
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]));
+  const pretty = name => String(name).replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
+  const number = (value, probability = false) => !Number.isFinite(value) ? 'Unavailable' : probability ? `${(value * 100).toFixed(1)}%` : value.toLocaleString('en', {maximumFractionDigits: 3});
+  const modality = name => ({audio: 'Audio', a_features: 'Audio', video: 'Video', image: 'Image', v_features: 'Video', text: 'Text', t_features: 'Text'}[name] || pretty(name));
+  const color = (name, index) => token(({audio: 'audio', a_features: 'audio', video: 'video', image: 'video', v_features: 'video', text: 'text-modality', t_features: 'text-modality'})[name] || ['audio', 'video', 'text-modality', 'positive', 'danger', 'series-6', 'series-7'][index % 7]);
+  const query = name => state.host?.querySelector(`[data-studio-${name}]`);
+  const options = (select, entries, empty = 'No outputs') => {
+    if (!select) return;
 
-    const limit = Number.isFinite(state.video.duration) ? state.video.duration : Math.max(0, ...charts().map((c) => c.end));
-    state.video.currentTime = Math.max(0, Math.min(limit, target));
-    update();
-  };
-  const options = (select, entries, empty) => {
     const signature = JSON.stringify(entries);
     if (select.dataset.options === signature) return;
 
-    const old = select.value;
-    select.replaceChildren(...(entries.length ? entries : [['', empty]]).map(([value, label]) => new Option(label, value)));
-    if (entries.some(([value]) => value === old)) select.value = old;
+    const previous = select.value;
+    select.replaceChildren(...(entries.length ? entries : [['', empty]]).map(([value, label]) => new Option(label, String(value))));
+    if (entries.some(([value]) => String(value) === previous)) select.value = previous;
 
     select.disabled = !entries.length;
     select.dataset.options = signature;
   };
+  const prediction = () => state.data?.predictions[Number(query('output')?.value)];
+  const explanation = () => state.data?.xai[Number(query('xai-output')?.value)];
+  const contains = record => record.start === record.end ? Math.abs(state.time - record.start) < 1e-7 : state.time >= record.start && (state.time < record.end || state.time === record.end && record.end === state.data.final_boundary);
+  const recordID = (record, index) => record.sample_id == null ? `anonymous:${index}` : `id:${record.sample_id}`;
+  const seek = target => {
+    if (!state.video || !Number.isFinite(target)) return;
+
+    const duration = Number.isFinite(state.video.duration) ? state.video.duration : state.duration;
+    state.video.currentTime = Math.max(0, Math.min(duration, target));
+    update();
+  };
+  const setRange = range => {
+    const width = Math.max(0.01, Math.min(state.duration, range[1] - range[0]));
+    const start = Math.max(0, Math.min(state.duration - width, range[0]));
+    state.range = [start, Math.min(state.duration, start + width)];
+    state.relayout = true;
+    const revision = ++state.revision;
+    Promise.all(state.charts.filter(chart => chart.plot._fullLayout).map(chart => Plotly.relayout(chart.plot, {'xaxis.range': state.range}))).finally(() => {
+      if (revision === state.revision) state.relayout = false;
+
+      update();
+    });
+  };
   const update = () => {
+    const previousTime = state.time;
     state.time = Math.max(0, Number(state.video?.currentTime || 0));
-    charts().forEach((chart) => {
+    if (!state.host) return;
+
+    const range = state.range || [0, state.duration];
+    if (state.follow && state.time !== previousTime && !state.relayout && (state.time < range[0] || state.time > range[1])) {
+      const width = range[1] - range[0];
+      setRange([state.time, state.time + width]);
+    }
+
+    state.charts.forEach(chart => {
       const axis = chart.plot._fullLayout?.xaxis;
-      const cursor = chart.host.querySelector('.studio-playhead');
-      if (!axis || !cursor) return;
+      const cursor = chart.plot.parentElement.querySelector('.studio-playhead');
+      if (!axis) return;
 
       const x = axis._offset + axis.d2p(state.time);
       cursor.hidden = x < axis._offset || x > axis._offset + axis._length;
       cursor.style.left = `${x}px`;
       cursor.style.top = `${chart.plot._fullLayout.yaxis._offset}px`;
+      cursor.style.bottom = '42px';
     });
-    const panel = state.panel;
-    if (!panel) return;
+    query('time').textContent = `${state.time.toFixed(2)} s`;
+    query('current-time').textContent = `${state.time.toFixed(2)} s`;
+    query('range').textContent = `${range[0].toFixed(2)}–${range[1].toFixed(2)} s · ${(state.duration / (range[1] - range[0])).toFixed(1)}×`;
+    query('pan').value = state.duration > range[1] - range[0] ? range[0] / (state.duration - (range[1] - range[0])) : 0;
+    query('pan').disabled = range[1] - range[0] >= state.duration;
+    query('playhead').max = state.duration;
+    query('playhead').value = state.time;
+    query('seek').max = state.duration;
+    const pred = prediction(), xai = explanation();
+    const raw = state.mode === 'raw';
+    state.host.querySelectorAll('[data-studio-raw-control]').forEach(element => {element.hidden = !raw;});
+    const predRecords = (pred?.[state.mode] || []).filter(contains);
+    const xaiRecords = Object.values(xai?.modalities || {}).flatMap(item => item[state.mode]).filter(contains);
+    const activeIDs = new Set([...predRecords, ...xaiRecords].filter(item => item.sample_id != null).map(item => `id:${item.sample_id}`));
+    if (!activeIDs.has(state.rawID) && !String(state.rawID).startsWith('anonymous:')) state.rawID = activeIDs.values().next().value || null;
 
-    panel.querySelector('[data-studio-current-time]').textContent = `${state.time.toFixed(2)} s`;
-    const current = (item) => state.time >= item.start && state.time <= item.end;
-    const predictionChart = charts().find((chart) => chart.kind === 'prediction');
-    const selected = predictionChart?.groups[predictionChart.select.value] || [];
-    const segments = state.segments.filter((item) => current(item) && (!predictionChart || selected.some((entry) => entry.output === item.output && entry.source === item.source)));
-    const windows = [...new Set(segments.map((item) => `${item.start}:${item.end}`))];
-    const windowSelect = panel.querySelector('[data-studio-window]');
-    options(windowSelect, windows.map((key) => [key, `${key.split(':').join('–')} s`]), 'No interval at this time');
-    const predictions = segments.filter((item) => `${item.start}:${item.end}` === windowSelect.value);
-    const predictionBox = panel.querySelector('[data-studio-current-predictions]');
-    predictionBox.innerHTML = predictions.length ? predictions.map((item) => `<div class="studio-segment-row"><span>${escape(pretty(item.output))}</span><strong>${number(item.value)}</strong></div>`).join('') : '<p class="studio-muted">No prediction interval at the current time.</p>';
-    const samples = state.samples.filter(current);
-    const sampleSelect = panel.querySelector('[data-studio-sample]');
-    options(sampleSelect, samples.map((sample, index) => [String(index), `Sample ${sample.sample_id} · ${sample.start}–${sample.end} s`]), 'No sample at this time');
-    const sample = samples[Number(sampleSelect.value)];
-    const xaiBox = panel.querySelector('[data-studio-current-xai]');
-    if (!sample) {
-      xaiBox.innerHTML = `<p class="studio-muted">${state.samples.length ? 'No XAI sample at the current time.' : 'Temporal XAI is not linked to explicit sample intervals.'}</p>`;
-      return;
+    const windowEntries = predRecords.map((record, index) => [recordID(record, index), `${record.sample_id == null ? 'Unlinked window' : `Sample ${record.sample_id}`} · ${record.start}–${record.end} s`]);
+    const sampleEntries = [...new Map(xaiRecords.map((record, index) => [recordID(record, index), `${record.sample_id == null ? 'Unlinked sample' : `Sample ${record.sample_id}`} · ${record.start}–${record.end} s`])).entries()];
+    options(query('window'), windowEntries, 'No active window');
+    options(query('sample'), sampleEntries, 'No active sample');
+    for (const select of [query('window'), query('sample')]) {
+      if (state.rawID && [...select.options].some(option => option.value === state.rawID)) select.value = state.rawID;
+      else select.selectedIndex = -1;
     }
 
-    const xaiChart = charts().find((chart) => chart.kind === 'xai');
-    const output = xaiChart?.select.value || sample.baseline[0]?.[0];
-    const outputLabel = xaiChart?.metadata[output]?.label || pretty(output || 'Output');
-    const outputUnit = xaiChart?.metadata[output]?.unit || 'model units';
-    const baseline = sample.baseline.find(([key]) => key === output)?.[1];
-    const scale = Math.max(1e-9, ...sample.modalities.map((item) => Math.abs(item.delta.find(([key]) => key === output)?.[1] || 0)));
-    xaiBox.innerHTML = `<p class="studio-baseline">${escape(outputLabel)} · Baseline <strong>${number(baseline)}</strong> ${escape(outputUnit)}</p>` + sample.modalities.map((item, index) => {
-      const value = item.status === 'evaluated' ? item.delta.find(([key]) => key === output)?.[1] : null;
+    const shown = raw ? predRecords.filter((record, index) => recordID(record, index) === (state.rawID || query('window').value)) : predRecords;
+    query('current-predictions').innerHTML = shown.length ? shown.map(record => {
+      const finite = Object.entries(record.values).filter(([, value]) => Number.isFinite(value));
+      const winner = pred.probability && finite.length ? finite.reduce((a, b) => b[1] > a[1] ? b : a)[0] : null;
+      return `<p class="studio-baseline">${record.start}–${record.end} s${raw ? '' : ` · ${record.active_count} active · ${record.valid_count} valid samples`}${winner ? ` · ${escape(pred.labels[winner])}` : ''}</p>` + Object.entries(record.values).map(([output, value]) => `<div class="studio-segment-row"><span>${escape(pred.labels[output])}</span><strong>${number(value, pred.probability)}${pred.probability ? '' : ` ${escape(pred.unit)}`}</strong></div>`).join('');
+    }).join('') : '<p class="studio-muted">No prediction observation at this time for the selected sample.</p>';
+    query('current-text').textContent = (state.data.texts || []).filter(item => contains({start: item.start_sec ?? item.start, end: item.end_sec ?? item.end})).map(item => item.text || '').filter(Boolean).join('\n');
+    const rows = Object.entries(xai?.modalities || {}).flatMap(([name, item]) => item[state.mode].filter(contains).filter((record, index) => !raw || recordID(record, index) === state.rawID).map(record => ({name, record, value: (!raw || record.status === 'evaluated') ? record.values[xai.output] : null})));
+    const scale = Math.max(1e-9, ...rows.map(row => Math.abs(row.value || 0)));
+    query('current-xai').innerHTML = rows.length ? `<p class="studio-baseline">${escape(xai.label)} · ${escape(xai.unit)} · ${escape(xai.policy)}</p>` + rows.map(({name, record, value}, index) => {
       const width = Number.isFinite(value) ? Math.abs(value) / scale * 48 : 0;
-      return `<div class="studio-delta-row"><span>${escape(modality(item.name))}</span><span class="studio-delta-track"><span class="studio-delta-fill" style="left:${value < 0 ? 50 - width : 50}%;width:${width}%;background:${color(item.name, index)}"></span></span><strong class="studio-number">${value > 0 ? '+' : ''}${number(value)}</strong><span class="studio-delta-status">${escape(pretty(item.status))}${item.reason ? ` · ${escape(item.reason)}` : ''}</span></div>`;
-    }).join('');
+      const baseline = record.baseline?.[xai.output], ablated = record.ablated?.[xai.output];
+      const statuses = raw ? [{status: record.status, reason: record.reason}] : record.statuses;
+      const details = statuses.map(item => `${pretty(item.status)}${item.reason ? `: ${item.reason}` : ''}`).join('; ');
+      return `<div class="studio-delta-row"><span>${escape(modality(name))}</span><span class="studio-delta-track"><span class="studio-delta-fill" style="left:${value < 0 ? 50 - width : 50}%;width:${width}%;background:${color(name, index)}"></span></span><strong>${value > 0 ? '+' : ''}${number(value, xai.unit === 'probability')}</strong><span class="studio-delta-status">${record.start}–${record.end} s · ${raw ? escape(details) : `${record.valid_count}/${record.active_count} valid samples${details ? ` · ${escape(details)}` : ''}`}<br>Baseline ${number(baseline)} · Ablated ${number(ablated)} ${escape(xai.unit)}</span></div>`;
+    }).join('') : '<p class="studio-muted">No XAI observation at this time for the selected sample.</p>';
   };
-  const draw = (chart) => {
-    const entries = chart.groups[chart.select.value];
-    const probability = chart.kind === 'prediction' && entries.some((entry) => entry.probability);
-    const traces = entries.map((entry, index) => {
-      const x = [], y = [], customdata = [];
-      entry.points.forEach((point, windowIndex) => {
-        if (!Number.isFinite(point.value)) return;
+  const draw = chart => {
+    const pred = prediction(), xai = explanation();
+    let entries = [], unit, probability = false;
+    if (chart.kind === 'audio') {
+      const peaks = state.data.waveform.peaks || [];
+      const x = [], y = [];
+      peaks.forEach(([start, end, low, high]) => {x.push((start + end) / 2, (start + end) / 2, null); y.push(low, high, null);});
+      entries = [{x, y, type: 'scatter', mode: 'lines', line: {color: token('audio'), width: 1}, name: 'Audio', hovertemplate: '%{x:.2f} s<br>Amplitude %{y:.3f}<extra>Audio envelope</extra>'}];
+      unit = 'Amplitude';
+      query('audio-status').textContent = state.data.waveform.status || 'No audio available.';
+    } else {
+      const streams = chart.kind === 'prediction' ? Object.keys(pred?.labels || {}).map(output => ({name: pred.labels[output], output, records: pred[state.mode]})) : Object.entries(xai?.modalities || {}).map(([name, item]) => ({name: modality(name), modality: name, output: xai.output, records: item[state.mode]}));
+      probability = chart.kind === 'prediction' && pred?.probability;
+      unit = chart.kind === 'prediction' ? pred?.unit || 'Value' : `Signed delta · ${xai?.unit || 'model units'}`;
+      entries = streams.map((stream, index) => {
+        const x = [], y = [], customdata = [];
+        stream.records.forEach(record => {
+          const value = record.values[stream.output];
+          if (!Number.isFinite(value) || state.mode === 'raw' && record.status && record.status !== 'evaluated') return;
 
-        const detail = [point.start, point.end, escape(point.sample_id ?? `window ${windowIndex + 1}`)];
-        x.push(point.start, point.end, null);
-        y.push(point.value, point.value, null);
-        customdata.push(detail, detail, null);
+          const detail = [record.start, record.end, state.mode === 'raw' ? `Sample ${escape(record.sample_id ?? 'unlinked')}` : `${record.valid_count}/${record.active_count} valid samples`];
+          x.push(record.start); y.push(value); customdata.push(detail);
+          if (record.end !== record.start) {x.push(record.end); y.push(value); customdata.push(detail);}
+
+          x.push(null); y.push(null); customdata.push(null);
+        });
+        return {type: 'scatter', mode: 'lines+markers', x, y, customdata, name: stream.name, connectgaps: false, line: {color: color(stream.modality, index), width: 2.5}, marker: {size: 4}, hovertemplate: `%{customdata[2]}<br>%{customdata[0]:.2f}–%{customdata[1]:.2f} s<br>%{y:${probability ? '.1%' : '.4f'}} ${escape(probability ? '' : unit)}<extra>%{fullData.name}</extra>`};
       });
-      return {
-        type: 'scatter', mode: 'lines+markers', x, y, customdata, connectgaps: false,
-        name: chart.kind === 'xai' ? modality(entry.source) : pretty(entry.output.split('.').at(-1)),
-        line: {color: color(chart.kind === 'xai' ? entry.source : '', index), width: 2.5},
-        marker: {size: 5, symbol: 'circle'},
-        hovertemplate: '%{customdata[2]}<br>%{customdata[0]:.2f}–%{customdata[1]:.2f} s<br>%{y:.4f}<extra>%{fullData.name}</extra>',
-      };
-    });
-    const unit = chart.kind === 'xai' ? `Signed delta · ${chart.metadata[chart.select.value]?.unit || 'model units'}` : probability ? 'Probability' : entries[0]?.points.find((point) => point.unit)?.unit || 'Value · unit unspecified';
-    if (chart.kind === 'xai') {
-      const metadata = chart.metadata[chart.select.value];
-      chart.host.querySelector('.studio-chart-caption').textContent = metadata?.unit
-        ? `Time (s) · Signed delta in ${metadata.unit}. Baseline − masked output; no probability transform.`
-        : 'Time (s) · Original model output units; class names and units are unavailable without output metadata. No probability transform.';
     }
 
-    chart.columns = Math.max(1, Math.floor((chart.plot.clientWidth - 76) / 100));
-    const extra = Math.max(0, Math.ceil(traces.length / chart.columns) - 1) * 20;
-    chart.plot.style.height = `${270 + extra}px`;
-    const layout = {
-      autosize: true, height: 270 + extra, margin: {l: 58, r: 18, t: 34 + extra, b: 48},
-      paper_bgcolor: token('surface'), plot_bgcolor: token('surface'),
-      font: {family: 'Inter, system-ui, sans-serif', size: 11, color: token('muted')},
-      xaxis: {range: state.range || [chart.start, chart.end], title: {text: 'Time (s)', standoff: 8}, gridcolor: token('border'), zeroline: false},
-      yaxis: {title: {text: unit, standoff: 8}, gridcolor: token('border'), zeroline: chart.kind === 'xai', zerolinecolor: token('muted'), zerolinewidth: 1.5, ...(probability ? {range: [0, 1], tickformat: '.0%'} : {rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})},
-      legend: {orientation: 'h', x: 0, y: 1.04, yanchor: 'bottom', font: {size: 11}}, hovermode: 'closest', dragmode: 'zoom',
-      uirevision: chart.select.value,
-    };
-    Plotly.react(chart.plot, traces, layout, {responsive: true, displaylogo: false, showTips: false, scrollZoom: false, modeBarButtonsToRemove: ['select2d', 'lasso2d', 'toImage']}).then(update);
+    chart.columns = Math.max(1, Math.floor((chart.plot.clientWidth - 96) / 110));
+    const extra = Math.max(0, Math.ceil(entries.length / chart.columns) - 1) * 22;
+    const audio = chart.kind === 'audio';
+    const height = audio ? 150 : 260 + extra;
+    const layout = {autosize: true, height, margin: {l: 76, r: 20, t: audio ? 12 : 36 + extra, b: 42}, paper_bgcolor: token('surface'), plot_bgcolor: token('surface'), font: {family: 'system-ui, sans-serif', size: 11, color: token('muted')}, xaxis: {range: state.range || [0, state.duration], title: {text: 'Time (s)'}, gridcolor: token('border'), zeroline: false, automargin: false}, yaxis: {title: {text: unit, standoff: 8}, automargin: false, gridcolor: token('border'), zeroline: true, zerolinecolor: token('muted'), ...(probability ? {range: [0, 1], tickformat: '.0%'} : audio ? {range: [-1, 1].map(sign => sign * Math.max(0.0001, ...state.data.waveform.peaks.flatMap(peak => [Math.abs(peak[2]), Math.abs(peak[3])])) * 1.1), fixedrange: true} : {rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})}, showlegend: !audio, legend: {orientation: 'h', x: 0, y: 1.04, yanchor: 'bottom'}, hovermode: 'closest', dragmode: query('drag').value, uirevision: `${state.mode}:${query('output').value}:${query('xai-output').value}`};
+    chart.plot.style.height = `${height}px`;
+    return Plotly.react(chart.plot, entries, layout, {displayModeBar: false, responsive: true, scrollZoom: false}).then(update);
+  };
+  const redraw = () => {
+    query('prediction-caption').textContent = state.mode === 'aggregated' ? 'Exact interval means · shared valid samples for each class distribution · gaps remain missing.' : 'Original windows · select an explicit sample ID in Current segment · gaps remain missing.';
+    const xai = explanation();
+    query('xai-caption').textContent = `Signed delta = baseline − ablated · ${xai?.unit || 'original model units, unspecified'} · ${xai?.policy || 'unknown policy'} · valid counts are shown per modality. No probability transform.`;
+    state.charts.forEach(draw);
+  };
+  const updateXai = () => {
+    options(query('xai-output'), state.data.xai.map((item, index) => [index, `${item.label} · ${item.unit} · ${item.policy}`]).filter(([index]) => state.data.xai[index].task === query('xai-task').value));
+    redraw();
+  };
+  const playback = () => {
+    update();
+    if (state.video && !state.video.paused) state.frame = requestAnimationFrame(playback);
   };
   const bind = () => {
     const status = shell.querySelector('#studio-status');
@@ -135,115 +172,103 @@
 
     const video = shell.querySelector('#studio-video video');
     if (video !== state.video) {
-      state.video?.removeEventListener('timeupdate', update);
-      state.video?.removeEventListener('seeking', update);
+      for (const event of ['timeupdate', 'seeking', 'loadedmetadata']) state.video?.removeEventListener(event, update);
+
+      state.video?.removeEventListener('play', playback);
+      cancelAnimationFrame(state.frame);
       state.video = video;
-      video?.addEventListener('timeupdate', update);
-      video?.addEventListener('seeking', update);
-      update();
+      for (const event of ['timeupdate', 'seeking', 'loadedmetadata']) video?.addEventListener(event, update);
+
+      video?.addEventListener('play', playback);
     }
 
-    state.charts.forEach((chart, host) => {
-      if (host.isConnected && chart.signature === signature(host)) return;
+    const host = shell.querySelector('[data-studio-workspace]');
+    if (!host || host === state.host && host.dataset.studioWorkspace === state.signature) return;
 
+    state.charts.forEach(chart => {
       chart.resize.disconnect();
       window.removeEventListener('pointerup', chart.pointerUp, true);
       Plotly.purge(chart.plot);
-      state.charts.delete(host);
-      if (!state.charts.size) state.range = null;
     });
-    shell.querySelectorAll('[data-studio-chart]').forEach((host) => {
-      if (state.charts.has(host)) return;
+    state.charts = [];
+    state.host = host;
+    state.signature = host.dataset.studioWorkspace;
+    state.data = JSON.parse(state.signature);
+    state.duration = Math.max(0.01, state.data.duration);
+    state.range = [0, state.duration];
+    state.rawID = null;
+    state.mode = 'aggregated';
+    state.follow = true;
+    query('mode').value = state.mode;
+    query('follow').checked = true;
+    options(query('output'), state.data.predictions.map((item, index) => [index, `${item.label} · ${item.unit === 'probability' ? '%' : item.unit}`]));
+    options(query('xai-task'), [...new Set(state.data.xai.map(item => item.task))].map(task => [task, task]));
+    options(query('xai-output'), state.data.xai.map((item, index) => [index, `${item.label} · ${item.unit} · ${item.policy}`]).filter(([index]) => state.data.xai[index].task === query('xai-task').value));
+    host.querySelectorAll('[data-studio-plot]').forEach(plot => {
+      const chart = {plot, kind: plot.dataset.studioPlot};
+      state.charts.push(chart);
+      draw(chart).then(() => {
+        plot.on('plotly_relayout', event => {
+          if (state.relayout) return;
 
-      if (!window.Plotly) {
-        host.querySelector('[data-studio-plot]').textContent = 'Plotly could not load. Restart Studio with its optional dependencies installed.';
-        return;
-      }
-
-      const chart = {host, signature: signature(host), kind: host.dataset.studioChart, start: Number(host.dataset.start), end: Number(host.dataset.end), groups: {}, plot: host.querySelector('[data-studio-plot]'), metadata: JSON.parse(host.dataset.outputMetadata || '{}'), select: host.querySelector('[data-studio-output], [data-studio-xai-output]')};
-      const data = JSON.parse(host.dataset.series);
-      Object.entries(data).forEach(([source, outputs]) => Object.entries(outputs).forEach(([output, points]) => {
-        const probability = points.some((point) => point.probability) || /prob/.test(output);
-        const task = probability && output.includes('.') ? output.split('.').slice(0, -1).join('.') : output;
-        const key = chart.kind === 'xai' ? output : `${task}|${probability ? 'probability' : 'value'}`;
-        (chart.groups[key] ||= []).push({source, output, points, probability});
-      }));
-      options(chart.select, Object.keys(chart.groups).map((key) => [key, pretty(key.split('|')[0])]), 'No outputs');
-      if (chart.kind === 'xai') {
-        const taskSelect = host.querySelector('[data-studio-xai-task]');
-        const tasks = {};
-        Object.keys(chart.groups).forEach((output) => {
-          const task = chart.metadata[output]?.task || (output.includes('.') ? pretty(output.split('.')[0]) : 'Model outputs');
-          (tasks[task] ||= []).push([output, chart.metadata[output]?.label || pretty(output)]);
+          const range = event['xaxis.range'] || (event['xaxis.range[0]'] != null ? [event['xaxis.range[0]'], event['xaxis.range[1]']] : null);
+          if (event['xaxis.autorange']) setRange([0, state.duration]);
+          else if (range) setRange(range);
         });
-        options(taskSelect, Object.keys(tasks).map((task) => [task, task]), 'No tasks');
-        options(chart.select, tasks[taskSelect.value], 'No outputs');
-        taskSelect.onchange = () => {
-          options(chart.select, tasks[taskSelect.value], 'No outputs');
-          draw(chart);
-        };
-      }
-
-      state.charts.set(host, chart);
-      draw(chart);
-      chart.select.onchange = () => draw(chart);
-      chart.plot.on('plotly_relayout', (event) => {
-        if (state.relayout) return;
-
-        let range = event['xaxis.range'] || (event['xaxis.range[0]'] != null ? [event['xaxis.range[0]'], event['xaxis.range[1]']] : null);
-        if (event['xaxis.autorange']) range = [chart.start, chart.end];
-
-        if (!range) return;
-
-        state.range = range;
-        state.relayout = true;
-        Promise.all(charts().map((other) => Plotly.relayout(other.plot, {'xaxis.range': range}))).finally(() => {state.relayout = false; update();});
-      });
-      chart.plot.tabIndex = 0;
-      chart.plot.addEventListener('keydown', (event) => {
-        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-          event.preventDefault();
-          seek(state.time + (event.key === 'ArrowRight' ? 0.1 : -0.1));
-        }
       });
       let pointer;
-      chart.plot.addEventListener('pointerdown', (event) => {pointer = [event.clientX, event.clientY];}, true);
-      chart.pointerUp = (event) => {
-        const down = pointer;
-        pointer = null;
-        if (!down || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 4 || event.target.closest('.legend, .modebar')) return;
+      plot.onpointerdown = event => {pointer = [event.clientX, event.clientY];};
+      chart.pointerUp = event => {
+        const down = pointer; pointer = null;
+        if (!down || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 4 || event.target.closest('.legend')) return;
 
-        const rect = chart.plot.getBoundingClientRect();
-        const axis = chart.plot._fullLayout.xaxis;
-        const plotLeft = axis._offset;
-        const x = event.clientX - rect.left - plotLeft;
-        const y = event.clientY - rect.top;
-        if (x >= 0 && x <= axis._length && y >= chart.plot._fullLayout.yaxis._offset && y <= rect.height - 48) seek(axis.p2d(x));
+        const rect = plot.getBoundingClientRect(), axis = plot._fullLayout?.xaxis;
+        if (!axis) return;
+
+        const x = event.clientX - rect.left - axis._offset, y = event.clientY - rect.top;
+        if (x >= 0 && x <= axis._length && y >= plot._fullLayout.yaxis._offset && y <= rect.height - 42) seek(axis.p2d(x));
       };
       window.addEventListener('pointerup', chart.pointerUp, true);
+      plot.tabIndex = 0;
+      plot.onkeydown = event => {
+        if (['ArrowLeft', 'ArrowRight'].includes(event.key)) {event.preventDefault(); seek(state.time + (event.key === 'ArrowRight' ? 0.1 : -0.1));}
+      };
       chart.resize = new ResizeObserver(() => {
-        const columns = Math.max(1, Math.floor((chart.plot.clientWidth - 76) / 100));
+        if (!plot._fullLayout) return;
+
+        const columns = Math.max(1, Math.floor((plot.clientWidth - 96) / 110));
         if (columns !== chart.columns) draw(chart);
-        else Plotly.Plots.resize(chart.plot).then(update);
+        else Plotly.Plots.resize(plot).then(update);
       });
-      chart.resize.observe(chart.plot);
+      chart.resize.observe(plot);
     });
-    const panel = shell.querySelector('[data-studio-current-panel]');
-    if (panel !== state.panel || panel?.dataset.studioSegments !== state.segmentSignature || panel?.dataset.studioXai !== state.sampleSignature) {
-      state.segmentSignature = panel?.dataset.studioSegments;
-      state.sampleSignature = panel?.dataset.studioXai;
-      state.panel = panel;
-      state.segments = JSON.parse(panel?.dataset.studioSegments || '[]');
-      state.samples = JSON.parse(panel?.dataset.studioXai || '[]');
-      panel?.querySelectorAll('select').forEach((select) => {select.onchange = update;});
-      update();
-    }
+    query('mode').onchange = event => {state.mode = event.target.value; redraw();};
+    query('output').onchange = redraw;
+    query('xai-task').onchange = updateXai;
+    query('xai-output').onchange = redraw;
+    query('drag').onchange = redraw;
+    query('follow').onchange = event => {state.follow = event.target.checked; update();};
+    query('window').onchange = event => {state.rawID = event.target.value; update();};
+    query('sample').onchange = event => {state.rawID = event.target.value; update();};
+    query('go').onclick = () => seek(Number(query('seek').value));
+    query('seek').onkeydown = event => {if (event.key === 'Enter') seek(Number(event.target.value));};
+    query('playhead').oninput = event => seek(Number(event.target.value));
+    query('pan').oninput = event => {
+      const width = state.range[1] - state.range[0], start = Number(event.target.value) * (state.duration - width);
+      setRange([start, start + width]);
+    };
+    query('reset').onclick = () => setRange([0, state.duration]);
+    host.querySelectorAll('[data-studio-zoom]').forEach(button => {button.onclick = () => {
+      const center = (state.range[0] + state.range[1]) / 2, half = (state.range[1] - state.range[0]) * (button.dataset.studioZoom === 'in' ? 0.25 : 1);
+      setRange([center - half, center + half]);
+    };});
+    redraw();
   };
   const themeButton = shell.querySelector('[data-studio-theme]');
   const applyTheme = () => {
     if (themeButton) themeButton.textContent = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark') ? 'Light theme' : 'Dark theme';
 
-    charts().forEach(draw);
+    if (state.host) redraw();
   };
   themeButton?.addEventListener('click', () => {
     const dark = !(document.documentElement.classList.contains('dark') || document.body.classList.contains('dark'));
@@ -258,7 +283,7 @@
     queued = true;
     requestAnimationFrame(() => {queued = false; bind();});
   });
-  state.observer.observe(shell, {childList: true, subtree: true, attributes: true, attributeFilter: ['data-series', 'data-output-metadata', 'data-start', 'data-end', 'data-studio-segments', 'data-studio-xai']});
+  state.observer.observe(shell, {childList: true, subtree: true, attributes: true, attributeFilter: ['data-studio-workspace']});
   bind();
   applyTheme();
 }

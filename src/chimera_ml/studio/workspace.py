@@ -1,0 +1,173 @@
+"""Prepare immutable raw and aggregated timeline views for the shared workspace."""
+
+import json
+from copy import deepcopy
+from typing import Any
+
+from .aggregation import aggregate_intervals, finite_number
+from .predictions import extract_timeline
+from .timeline import humanize_output, render_template
+from .xai import extract_xai_sample_ranges, iter_xai_values
+
+
+def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[str, Any]:
+    """Prepare semantic groups in Python; JavaScript only selects and renders views."""
+    predictions = result.get("predictions") or {}
+    prediction_metadata = predictions.get("output_metadata", {}) if isinstance(predictions, dict) else {}
+    timeline = extract_timeline({}, predictions)
+    if not timeline.get("fusion"):
+        timeline = {"fusion": result.get("timeline", {}).get("fusion", {})}
+
+    tasks: dict[str, Any] = {}
+    for output, points in timeline.get("fusion", {}).items():
+        meta = prediction_metadata.get(output, {})
+        probability = meta.get("semantics") == "probability" or any(point.get("probability") for point in points)
+        task = meta.get("task") or (output.rsplit(".", 1)[0] if probability and "." in output else output)
+        unit = meta.get("unit") or (
+            "probability" if probability else next((p["unit"] for p in points if p.get("unit")), "unit unspecified")
+        )
+        key = json.dumps([task, unit, probability])
+        group = tasks.setdefault(
+            key,
+            {
+                "label": humanize_output(task.removesuffix("_probs").removesuffix("_pred")),
+                "unit": unit,
+                "probability": probability,
+                "labels": {},
+                "series": {},
+            },
+        )
+        group["labels"][output] = meta.get("label") or humanize_output(output.split(".")[-1])
+        group["series"][output] = points
+
+    groups = []
+    for task in tasks.values():
+        records: dict[tuple, dict] = {}
+        for output, points in task.pop("series").items():
+            for index, point in enumerate(points):
+                # Anonymous series cannot be joined by array position. They remain
+                # independent unless an explicit sample_id links their components.
+                identity = point.get("sample_id")
+                key = (
+                    (str(identity), point["start"], point["end"])
+                    if identity is not None
+                    else (point.get("record_id", (output, index)), point["start"], point["end"])
+                )
+                record = records.setdefault(
+                    key,
+                    {
+                        "start": point["start"],
+                        "end": point["end"],
+                        "values": dict.fromkeys(task["labels"]),
+                        "present": [],
+                        "unit": task["unit"],
+                        "semantics": "probability" if task["probability"] else "regression",
+                    },
+                )
+                if identity is not None:
+                    record["sample_id"] = str(identity)
+
+                if output in record["present"] and record["values"][output] != point.get("value"):
+                    raise ValueError(f"Conflicting prediction values for sample_id {identity!r} and output {output!r}.")
+
+                record["values"][output] = point.get("value")
+                record["present"].append(output)
+
+        for record in records.values():
+            record.pop("present")
+
+        task["raw"] = list(records.values())
+        groups.append(task)
+
+    xai = result.get("xai") or {}
+    ranges = extract_xai_sample_ranges(xai, result.get("artifacts", {}), predictions)
+    if not ranges:
+        ranges = result.get("xai_sample_ranges", {})
+
+    metadata = xai.get("output_metadata", {})
+    xai_groups: dict[str, Any] = {}
+    for sample in xai.get("samples", []):
+        baseline = dict(iter_xai_values(sample.get("baseline")))
+        identity = sample.get("sample_id")
+        for modality, explanation in sample.get("modalities", {}).items():
+            deltas = dict(iter_xai_values(explanation.get("delta")))
+            for output in baseline.keys() | (deltas.keys() - {"value"}):
+                meta = metadata.get(output, {})
+                unit = meta.get("unit", "model units · unspecified")
+                policy = explanation.get(
+                    "ablation_policy", sample.get("ablation_policy", xai.get("ablation_policy", "unknown"))
+                )
+                semantics = explanation.get(
+                    "score_semantics",
+                    sample.get("score_semantics", meta.get("semantics", xai.get("score_semantics", "unspecified"))),
+                )
+                key = json.dumps([output, unit, policy, semantics])
+                group = xai_groups.setdefault(
+                    key,
+                    {
+                        "output": output,
+                        "task": meta.get("task", "Model outputs"),
+                        "label": meta.get("label", humanize_output(output)),
+                        "unit": unit,
+                        "policy": policy,
+                        "semantics": semantics,
+                        "modalities": {},
+                    },
+                )
+                records = group["modalities"].setdefault(modality, {"raw": []})["raw"]
+                for start, end in ranges.get(str(identity), []):
+                    value = deltas.get(output)
+                    base = baseline.get(output)
+                    records.append(
+                        {
+                            "start": start,
+                            "end": end,
+                            "sample_id": str(identity),
+                            "values": {output: value},
+                            "baseline": {output: base},
+                            "ablated": {output: base - value if finite_number(base) and finite_number(value) else None},
+                            "status": explanation.get("status", "unknown"),
+                            "reason": explanation.get("reason"),
+                            "unit": unit,
+                            "policy": policy,
+                            "semantics": semantics,
+                        }
+                    )
+
+    boundaries = sorted(
+        {record[edge] for group in groups for record in group["raw"] for edge in ("start", "end")}
+        | {
+            record[edge]
+            for group in xai_groups.values()
+            for modality in group["modalities"].values()
+            for record in modality["raw"]
+            for edge in ("start", "end")
+        }
+    )
+    for group in [
+        *groups,
+        *(modality for xai_group in xai_groups.values() for modality in xai_group["modalities"].values()),
+    ]:
+        group["aggregated"] = aggregate_intervals(group["raw"], boundaries=boundaries)
+        # Preserve raw values and explicit identities, suppress identical repeats only.
+        group["raw"] = [
+            record
+            for index, record in enumerate(group["raw"])
+            if record.get("sample_id") is None or record not in group["raw"][:index]
+        ]
+
+    return {
+        "predictions": groups,
+        "xai": list(xai_groups.values()),
+        "waveform": deepcopy(waveform),
+        "duration": max([waveform.get("duration", 0), result.get("timeline_duration") or 0, *boundaries]),
+        "final_boundary": max(boundaries, default=0),
+        "texts": deepcopy(predictions.get("segments", [])) if isinstance(predictions, dict) else [],
+    }
+
+
+def render_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> str:
+    """Render the shared timeline and its controls with escaped serialized data."""
+    return render_template(
+        "workspace.html", {"workspace_json": json.dumps(prepare_workspace(result, waveform), separators=(",", ":"))}
+    )

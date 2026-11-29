@@ -1,0 +1,67 @@
+"""Real media decoding and bounded waveform transport."""
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from chimera_ml.studio.waveform import extract_waveform
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="Optional system FFmpeg")
+def test_real_audio_envelope_matches_media_duration_and_is_bounded():
+    waveform = extract_waveform("examples/oragen/samples/m_21.mp4", max_peaks=128)
+    assert 0 < len(waveform["peaks"]) <= 128
+    assert any(low != high for _, _, low, high in waveform["peaks"])
+    assert all(0 <= start < end <= waveform["duration"] for start, end, _, _ in waveform["peaks"])
+    assert waveform["duration"] == pytest.approx(4.12, abs=0.05)
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="Optional system FFmpeg")
+def test_absent_audio_has_explicit_empty_state(tmp_path: Path):
+    video = tmp_path / "silent.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=size=32x32:rate=10:duration=1", "-an", str(video)],
+        check=True,
+    )
+    waveform = extract_waveform(video)
+    assert waveform["peaks"] == []
+    assert "no audio track" in waveform["status"]
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="Optional system FFmpeg")
+def test_audio_timestamp_offset_is_preserved(tmp_path: Path):
+    video = tmp_path / "offset.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=size=32x32:rate=10:duration=4",
+            "-itsoffset",
+            "1",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=2",
+            "-c:a",
+            "aac",
+            str(video),
+        ],
+        check=True,
+    )
+    waveform = extract_waveform(video, max_peaks=128)
+    assert waveform["offset"] == pytest.approx(1, abs=0.05)
+    assert waveform["peaks"][0][0] == waveform["offset"]
+    assert waveform["peaks"][-1][1] < waveform["duration"]
+
+
+def test_missing_decoder_has_honest_empty_state(monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    waveform = extract_waveform("anything.mp4")
+    assert waveform["peaks"] == []
+    assert "requires FFmpeg" in waveform["status"]

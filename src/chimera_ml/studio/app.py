@@ -14,6 +14,8 @@ from .timeline import (
     load_timeline_js,
     render_template,
 )
+from .waveform import extract_waveform
+from .workspace import render_workspace
 from .xai import extract_xai_timeline, render_current_segment, render_xai_overview
 
 __all__ = [
@@ -50,54 +52,24 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
 
     def execute(
         input_path: str | None, config_path: str | None, device: str
-    ) -> tuple[Any, Any, str, str, str, str, str, str, str]:
+    ) -> tuple[Any, Any, str, str, str, str, str]:
         if not input_path:
-            return None, None, "", "", "", "", "", "Select a video before starting inference.", "Waiting for input"
+            return None, None, "", "", "", "Select a video before starting inference.", "Waiting for input"
 
         if not config_path:
-            return None, None, "", "", "", "", "", "Select an inference YAML configuration.", "Select a configuration"
+            return None, None, "", "", "", "Select an inference YAML configuration.", "Select a configuration"
 
         try:
             result = run_inference(input_path, config_path, device=device)
         except Exception as exc:
             message = f"{type(exc).__name__}: {exc}"
-            return None, None, "", "", "", "", "", message, "Failed — see technical data"
-
-        prediction_timeline = (
-            {"fusion": result["timeline"]["fusion"]}
-            if "fusion" in result["timeline"]
-            else extract_timeline({}, result["predictions"])
-        )
-        timeline_end = max(
-            [
-                result.get("timeline_duration") or 0.0,
-                *(
-                    point["end"]
-                    for timeline_data in (prediction_timeline, result["xai_timeline"])
-                    for series in timeline_data.values()
-                    for points in series.values()
-                    for point in points
-                ),
-            ]
-        )
+            return None, None, "", "", "", message, "Failed — see technical data"
 
         return (
             render_prediction_overview(result["predictions"]),
             result["predictions"],
-            build_timeline_html(prediction_timeline, timeline_end),
+            render_workspace(result, extract_waveform(input_path)),
             render_xai_overview(result.get("xai")),
-            build_xai_timeline_html(
-                result["xai_timeline"],
-                0.0,
-                timeline_end,
-                output_metadata=(result.get("xai") or {}).get("output_metadata"),
-            ),
-            render_current_segment(
-                result.get("xai"),
-                prediction_timeline,
-                result["xai_timeline"],
-                result.get("xai_sample_ranges"),
-            ),
             json.dumps(result["artifacts"], indent=2, ensure_ascii=False),
             "",
             "Inference complete",
@@ -125,14 +97,19 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 gr.Markdown("## Prediction Overview\nFinal multimodal predictions", elem_classes="studio-section-title")
                 overview = gr.HTML(value=render_prediction_overview(None), elem_id="studio-overview")
 
-        gr.Markdown("## Prediction Timeline", elem_classes="studio-section-title")
-        timeline = gr.HTML(value=build_timeline_html({}), elem_id="studio-timeline")
-        gr.Markdown("## XAI Timeline", elem_classes="studio-section-title")
-        xai_timeline = gr.HTML(value=build_xai_timeline_html({}), elem_id="studio-xai-timeline")
-
-        current_segment = gr.HTML(
-            value=render_current_segment(None, {}, {}),
-            elem_id="studio-current-segment",
+        timeline = gr.HTML(
+            value=render_workspace({}, {"peaks": [], "status": "Upload a video to inspect its audio track."}),
+            elem_id="studio-workspace",
+        )
+        video.change(
+            lambda path: render_workspace(
+                {},
+                extract_waveform(path)
+                if path
+                else {"peaks": [], "status": "Upload a video to inspect its audio track."},
+            ),
+            inputs=[video],
+            outputs=[timeline],
         )
 
         with gr.Accordion("Technical data & full XAI artifact", open=False):
@@ -151,8 +128,6 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 raw_predictions,
                 timeline,
                 xai_overview,
-                xai_timeline,
-                current_segment,
                 artifacts,
                 errors,
                 status,

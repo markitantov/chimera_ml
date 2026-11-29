@@ -15,7 +15,7 @@ def test_create_demo_registers_browser_sync() -> None:
     assert "studio-timeline" in serialized
     assert "currentTime" in serialized
     assert "timeupdate" in timeline_sync_js()
-    assert "data-studio-chart" in timeline_sync_js()
+    assert "data-studio-workspace" in timeline_sync_js()
 
 
 def test_timeline_preserves_intervals_points_nulls_and_duration() -> None:

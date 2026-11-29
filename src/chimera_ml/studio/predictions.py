@@ -62,7 +62,7 @@ def extract_timeline(artifacts: Any, predictions: Any) -> dict[str, dict[str, li
 
     result: dict[str, dict[str, list[dict[str, float]]]] = {}
     for source_name, records in sources:
-        for record in records if isinstance(records, list) else []:
+        for record_index, record in enumerate(records if isinstance(records, list) else []):
             if not isinstance(record, dict):
                 continue
 
@@ -77,7 +77,15 @@ def extract_timeline(artifacts: Any, predictions: Any) -> dict[str, dict[str, li
 
             for output, value, probability in numeric_outputs(record):
                 result.setdefault(source_name, {}).setdefault(output, []).append(
-                    {"start": float(start), "end": float(end), "value": float(value), "probability": probability}
+                    {
+                        "start": float(start),
+                        "end": float(end),
+                        "value": value,
+                        "probability": probability,
+                        "record_id": f"{source_name}:{record_index}",
+                        **({"sample_id": str(record["sample_id"])} if record.get("sample_id") is not None else {}),
+                        **({"unit": record["unit"]} if record.get("unit") else {}),
+                    }
                 )
 
     return result
@@ -117,6 +125,7 @@ def numeric_outputs(
                 "sample_id",
                 "id",
                 "window_id",
+                "output_metadata",
             }
             or key.startswith("has_")
             or key.endswith("_index")
@@ -128,9 +137,9 @@ def numeric_outputs(
             if isinstance(value.get("probabilities"), dict):
                 yield from numeric_outputs(value["probabilities"], output, True)
             else:
-                yield from numeric_outputs(value, output)
-        elif isinstance(value, (int, float)) and not isinstance(value, bool):
-            yield output, float(value), probability
+                yield from numeric_outputs(value, output, probability or key.endswith("_probs"))
+        elif value is None or (isinstance(value, (int, float)) and not isinstance(value, bool)):
+            yield output, float(value) if value is not None else None, probability
 
 
 def render_prediction_overview(predictions: Any) -> str:
@@ -174,6 +183,7 @@ def render_prediction_overview(predictions: Any) -> str:
                         "timeline",
                         "debug",
                         "metadata",
+                        "output_metadata",
                         "sample_id",
                         "input",
                         "artifacts",
