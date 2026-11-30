@@ -27,6 +27,10 @@ steps:
 
 The print step still requires an upstream `predictions` artifact, so the minimal shape is structurally valid but not executable by itself.
 
+## Inference and XAI Component Interaction
+
+[![Inference and XAI Component Interaction](../assets/architecture/inference-xai.png)](../assets/architecture/inference-xai.pdf)
+
 ## CLI overrides and output
 
 The CLI flags do not rewrite arbitrary YAML fields. `--device` overrides the configured runtime device for that invocation. In sequential mode, `--output` creates a writer if absent or overrides `write_json_predictions_step.params.output_path`. In parallel mode it refuses to auto-create the writer; declare it explicitly and set `after` dependencies.

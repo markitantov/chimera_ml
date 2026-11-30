@@ -15,3 +15,13 @@ metrics, callbacks, logging, inference, plugins, CLI и training. Примеры
 
 При добавлении компонента, видимого пользователю, обновите регистрацию, тесты,
 конфигурацию примера при необходимости, справочник API и обе языковые ветви документации.
+
+## Диаграммы взаимодействия компонентов
+
+### Взаимодействие компонентов при обучении и валидации
+
+[![Взаимодействие компонентов при обучении и валидации](../assets/architecture/training-validation.png)](../assets/architecture/training-validation.pdf)
+
+### Взаимодействие компонентов при инференсе и XAI
+
+[![Взаимодействие компонентов при инференсе и XAI](../assets/architecture/inference-xai.png)](../assets/architecture/inference-xai.pdf)

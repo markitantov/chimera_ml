@@ -1,6 +1,8 @@
 # Explainable AI step
 
 The XAI step measures local prediction sensitivity to excluding one modality.
+
+See [Inference and XAI Component Interaction](../inference/pipeline.md#inference-and-xai-component-interaction) for its place in the pipeline.
 For a selected score h, it computes
 
     delta_m = h(f(x_S)) - h(f(x_(S without m))).

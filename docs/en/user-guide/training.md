@@ -11,6 +11,8 @@ chimera-ml train --config-path examples/va_estimation/configs/multimodal_train.y
 
 `validate-config` parses YAML and checks required framework sections without constructing datasets or starting training. `train` loads built-in and entry-point plugins, seeds the process, requires `experiment_info.params.experiment_name`, generates a run name, builds the DataModule/model/loss/metrics/optimizer/scheduler/callbacks/loggers, and calls `Trainer.fit`.
 
+See [Training and Validation Component Interaction](../training/index.md#training-and-validation-component-interaction) for the component flow.
+
 ## What `Trainer.fit` does
 
 Before the training loop, the Trainer invokes `on_fit_start` once. For each epoch, it:

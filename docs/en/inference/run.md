@@ -2,6 +2,8 @@
 
 This guide uses a generic plugin prediction step shape. The core output steps are executable after a prediction step has published `predictions`; task-specific preparation and prediction are supplied by your application or plugin.
 
+See [Inference and XAI Component Interaction](pipeline.md#inference-and-xai-component-interaction) for the component flow.
+
 ## 1. Install the runtime and required components
 
 ```bash

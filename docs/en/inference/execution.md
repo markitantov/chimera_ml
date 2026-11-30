@@ -1,5 +1,7 @@
 # Sequential and parallel pipelines
 
+See [Inference and XAI Component Interaction](pipeline.md#inference-and-xai-component-interaction) for the relationship between prediction, XAI, artifacts, and writers.
+
 ## Sequential execution
 
 When `pipeline.parallel` is omitted or `false`, the builder links steps in configuration order. The first step has no dependency; every later step depends on the previous one, so it receives all artifacts written upstream.

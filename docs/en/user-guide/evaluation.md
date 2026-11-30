@@ -2,6 +2,8 @@
 
 Standalone evaluation answers “how does this saved model perform on the configured splits?” Validation during `Trainer.fit` is part of each training epoch and informs callbacks; standalone `eval` performs no optimizer updates and can be run after training or on a separate machine with the required plugin/data.
 
+The [Training and Validation Component Interaction](../training/index.md#training-and-validation-component-interaction) shows validation in the training lifecycle; held-out evaluation remains a separate process.
+
 ## Command
 
 ```bash
