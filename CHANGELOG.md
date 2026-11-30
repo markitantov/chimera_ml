@@ -6,19 +6,26 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
+### Added
+
+- Optional Studio extra and CLI for interactive multimodal inference, with a unified workspace for overview, timeline, XAI, waveform playback, zooming, panning, aggregated and raw segments, current-segment metadata, and browser acceptance coverage.
+- English and Russian component-interaction diagrams and concise bilingual documentation for Studio, inference, XAI, examples, and plugin packaging.
+
 ### Changed
 
-- Simplified the example Python package names to `affective_states_recognition` and `oragen`, preserving distribution names, registry keys, and pretrained checkpoint compatibility.
+- Declared support for Python 3.12–3.14 and aligned supported dependency ranges, including MLflow 2 and 3 compatibility coverage.
+- Isolated Affective States Recognition, ORAGEN, and VA Estimation example packages under their own import namespaces while retaining distribution names and registry keys.
+- Made Studio results reset when video or configuration changes, discard stale completions, and reuse the current waveform within a session.
 
-- Documented Studio installation, timeline aggregation, XAI semantics, custom pipeline integration, and troubleshooting in English and Russian, with current example screenshots.
+### Fixed
 
-- Reset every Studio result on video/configuration changes, discard stale inference completions, and reuse the current video waveform within each session.
+- Corrected multidimensional XAI mask handling and package namespace/plugin registration conflicts when examples are installed together.
 
-- Isolated Affective States Recognition and ORAGEN Python packages and inference step keys so both plugins can run in one process. Older example YAMLs require the documented step-name prefixes.
+### Migration
 
-- Extended the declared Python support range through Python 3.14 and added Jinja2 to the optional Studio dependency set.
-- Added Python-specific PyTorch, MLflow, and PyArrow constraints based on the minimum wheels and AMP API required by each supported Python version.
-- Moved Studio presentation assets into packaged Jinja2 templates, scoped CSS, and JavaScript resources.
+- Replace imports from the former example package namespaces with `affective_states_recognition`, `oragen`, or `va_estimation`.
+- Update custom Affective States Recognition and ORAGEN inference YAML to use their documented prefixed example step names and matching `after` references.
+- Refer to the concise English and Russian documentation pages for current Studio and plugin-installation instructions.
 
 ## [0.3.2] - 2026-11-27
 
