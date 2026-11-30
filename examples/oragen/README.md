@@ -271,10 +271,16 @@ BibTeX:
 
 ## Package isolation
 
-The Python package is `chimera_oragen`. Both example plugins can be installed
+The Python package is `oragen`. Both example plugins can be installed
 in the same environment. Example-owned inference registry keys now start with
 `oragen_`; use the updated `configs/inference.yaml` or add that prefix
 to the example step names and `after` references in older custom YAML files,
 including the nested fusion step inside `xai_step`. Built-in steps such as
 `xai_step` and model registry keys are unchanged. Reinstall an older editable
 installation after updating the source tree.
+
+The distribution name remains `chimera-ml-oragen`. The shorter Python package
+name does not change checkpoint parameter names or require new pretrained weights.
+The training wrapper can be invoked with `python -m oragen.train`.
+When building a wheel from an existing checkout, remove the example’s generated
+`build/` directory first so stale package files are not included.

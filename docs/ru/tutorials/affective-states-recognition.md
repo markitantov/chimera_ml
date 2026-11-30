@@ -154,4 +154,6 @@ chimera-ml inference   --input examples/affective_states_recognition/samples/01_
 
 ## Studio
 
-Изолированный пакет — `chimera_affective_states_recognition`, entry point — `affective_states_recognition = chimera_affective_states_recognition.affective_states_recognition_plugin:register`. Inference keys примера имеют префикс `affective_states_recognition_`. Обновите старые YAML names, зависимости (`after`) и вложенные XAI steps. Model keys не изменены. Оба плагина можно установить совместно; см. [руководство Studio](../inference/studio.md).
+Изолированный пакет — `affective_states_recognition`, entry point — `affective_states_recognition = affective_states_recognition.affective_states_recognition_plugin:register`. Inference keys примера имеют префикс `affective_states_recognition_`. Обновите старые YAML names, зависимости (`after`) и вложенные XAI steps. Model keys не изменены. Оба плагина можно установить совместно; см. [руководство Studio](../inference/studio.md).
+
+Имя distribution остаётся `chimera-ml-affective_states_recognition`. После обновления исходников переустановите пример. Переименование пакета сохраняет имена параметров и совместимость существующих pretrained checkpoints; изменять inference YAML для этого переименования не нужно. Обёртка обучения доступна через `python -m affective_states_recognition.train`.

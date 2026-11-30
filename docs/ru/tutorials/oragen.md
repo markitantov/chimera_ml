@@ -6,7 +6,7 @@ ORAGEN демонстрирует определение пола и оценк�
 
 ## Установка и проверка
 
-Точка входа плагина — `oragen = chimera_oragen.oragen_plugin:register`. Установите плагин из корня репозитория и проверьте регистрацию командами ниже.
+Точка входа плагина — `oragen = oragen.oragen_plugin:register`. Установите плагин из корня репозитория и проверьте регистрацию командами ниже.
 
 ~~~bash
 python -m pip install -e .
@@ -16,7 +16,7 @@ chimera-ml registry list --type inference_steps
 chimera-ml registry list --type models
 ~~~
 
-Важные каталоги и файлы: `configs/audio_{train,test}.yaml`, `configs/multimodal_{train,test}.yaml`, `configs/inference.yaml`, `scripts/`, а также `src/audio`, `src/fusion`, `src/common`, `src/inference`. Инференс требует `torchcodec` или резервного использования `ffmpeg`, Silero VAD, Ultralytics YOLO и весов Hugging Face; при первом запуске обычно нужен доступ к сети.
+Важные каталоги и файлы: `configs/audio_{train,test}.yaml`, `configs/multimodal_{train,test}.yaml`, `configs/inference.yaml`, `scripts/`, а также `src/oragen/audio`, `src/oragen/fusion`, `src/oragen/common`, `src/oragen/inference`. Инференс требует `torchcodec` или резервного использования `ffmpeg`, Silero VAD, Ultralytics YOLO и весов Hugging Face; при первом запуске обычно нужен доступ к сети.
 
 Аудиоконфигурации используют `features_root`, `corpus.data_root`, `labels_file_path` и `vad_path`; разметка содержит пол и возраст. Параметры окон: 16 kHz, 4 s, шаг 2 s. Мультимодальный режим использует VOXCELEB2 и BRAVE-MASKS, а также кэшированные записи с `acoustic_features` и `visual_features`. При отсутствии кэша нужны контрольные точки экстракторов признаков. Проект не скачивает корпуса автоматически.
 
@@ -125,4 +125,6 @@ chimera-ml inference --input examples/oragen/samples/f_25.mp4 \
 
 ## Studio
 
-Изолированный пакет — `chimera_oragen`, entry point — `oragen = chimera_oragen.oragen_plugin:register`. Inference keys примера имеют префикс `oragen_`. Обновите старые YAML names, зависимости (`after`) и вложенные XAI steps. Model keys не изменены. Оба плагина можно установить совместно; см. [руководство Studio](../inference/studio.md).
+Изолированный пакет — `oragen`, entry point — `oragen = oragen.oragen_plugin:register`. Inference keys примера имеют префикс `oragen_`. Обновите старые YAML names, зависимости (`after`) и вложенные XAI steps. Model keys не изменены. Оба плагина можно установить совместно; см. [руководство Studio](../inference/studio.md).
+
+Имя distribution остаётся `chimera-ml-oragen`. После обновления исходников переустановите пример. Переименование пакета сохраняет имена параметров и совместимость существующих pretrained checkpoints; изменять inference YAML для этого переименования не нужно. Обёртка обучения доступна через `python -m oragen.train`.

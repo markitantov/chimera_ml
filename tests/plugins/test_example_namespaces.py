@@ -13,14 +13,17 @@ def test_example_packages_and_imports_are_isolated():
     for name in ("affective_states_recognition", "oragen"):
         project = EXAMPLES / name
         metadata = tomllib.loads((project / "pyproject.toml").read_text())
-        namespace = f"chimera_{name}"
+        namespace = name
+        assert metadata["project"]["name"] == f"chimera-ml-{name}"
+        assert not (project / "src" / f"chimera_{name}").exists()
         assert metadata["tool"]["setuptools"]["packages"]["find"]["include"] == [f"{namespace}*"]
         entrypoint = metadata["project"]["entry-points"]["chimera_ml.plugins"][name]
-        assert entrypoint.startswith(f"{namespace}.")
+        assert entrypoint == f"{namespace}.{name}_plugin:register"
         assert "py-modules" not in metadata["tool"]["setuptools"]
         package = project / "src" / namespace
         local_names = {path.stem for path in package.iterdir()}
         for source in package.rglob("*.py"):
+            assert f"chimera_{name}" not in source.read_text(), source
             for node in ast.walk(ast.parse(source.read_text())):
                 if isinstance(node, ast.ImportFrom) and not node.level and node.module:
                     assert node.module.split(".")[0] not in local_names, source
@@ -63,3 +66,19 @@ def test_example_inference_keys_are_disjoint_and_configs_resolve():
             nested = step.get("params", {}).get("step")
             if nested:
                 assert nested["name"] in keys
+
+
+def test_example_dynamic_registration_targets_exist_in_named_package():
+    for name in ("affective_states_recognition", "oragen"):
+        source_root = EXAMPLES / name / "src"
+        plugin = source_root / name / f"{name}_plugin.py"
+        tree = ast.parse(plugin.read_text())
+        modules = next(
+            ast.literal_eval(node.value)
+            for node in tree.body
+            if isinstance(node, ast.AnnAssign) and node.target.id == "_MODULES_TO_REGISTER"
+        )
+        assert modules
+        for module in modules:
+            assert module.startswith(f"{name}.")
+            assert source_root.joinpath(*module.split(".")).with_suffix(".py").is_file(), module

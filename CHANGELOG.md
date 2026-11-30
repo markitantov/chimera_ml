@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Changed
 
+- Simplified the example Python package names to `affective_states_recognition` and `oragen`, preserving distribution names, registry keys, and pretrained checkpoint compatibility.
+
 - Documented Studio installation, timeline aggregation, XAI semantics, custom pipeline integration, and troubleshooting in English and Russian, with current example screenshots.
 
 - Reset every Studio result on video/configuration changes, discard stale inference completions, and reuse the current video waveform within each session.
