@@ -19,6 +19,12 @@ chimera-ml studio
 
 See the [installation guide](https://chimera-ml.readthedocs.io/en/latest/getting-started/installation/) and [Studio guide](docs/en/inference/studio.md).
 
+## Documentation
+
+[Getting started](https://chimera-ml.readthedocs.io/en/latest/getting-started/) · [Installation](https://chimera-ml.readthedocs.io/en/latest/getting-started/installation/) · [Architecture](https://chimera-ml.readthedocs.io/en/latest/concepts/architecture/) · [Training and validation](https://chimera-ml.readthedocs.io/en/latest/training/) · [Evaluation](https://chimera-ml.readthedocs.io/en/latest/user-guide/evaluation/)
+
+[Inference](https://chimera-ml.readthedocs.io/en/latest/user-guide/inference/) · [Studio](docs/en/inference/studio.md) · [Explainable AI](https://chimera-ml.readthedocs.io/en/latest/user-guide/xai/) · [Models and fusion architectures](https://chimera-ml.readthedocs.io/en/latest/components/fusion/) · [Plugin development](https://chimera-ml.readthedocs.io/en/latest/extending/plugins/) · [CLI reference](https://chimera-ml.readthedocs.io/en/latest/cli/reference/) · [Hyperparameter sweeps](https://chimera-ml.readthedocs.io/en/latest/user-guide/sweeps/)
+
 ## Architecture
 
 ### Training and Validation Component Interaction
@@ -32,12 +38,6 @@ See [architecture](https://chimera-ml.readthedocs.io/en/latest/concepts/architec
 [![Inference and XAI Component Interaction](docs/en/assets/architecture/inference-xai.png)](docs/en/assets/architecture/inference-xai.pdf)
 
 See [architecture](https://chimera-ml.readthedocs.io/en/latest/concepts/architecture/) and the [inference pipeline](https://chimera-ml.readthedocs.io/en/latest/inference/pipeline/).
-
-## Documentation
-
-[Getting started](https://chimera-ml.readthedocs.io/en/latest/getting-started/) · [Installation](https://chimera-ml.readthedocs.io/en/latest/getting-started/installation/) · [Architecture](https://chimera-ml.readthedocs.io/en/latest/concepts/architecture/) · [Training and validation](https://chimera-ml.readthedocs.io/en/latest/training/) · [Evaluation](https://chimera-ml.readthedocs.io/en/latest/user-guide/evaluation/)
-
-[Inference](https://chimera-ml.readthedocs.io/en/latest/user-guide/inference/) · [Studio](docs/en/inference/studio.md) · [Explainable AI](https://chimera-ml.readthedocs.io/en/latest/user-guide/xai/) · [Models and fusion architectures](https://chimera-ml.readthedocs.io/en/latest/components/fusion/) · [Plugin development](https://chimera-ml.readthedocs.io/en/latest/extending/plugins/) · [CLI reference](https://chimera-ml.readthedocs.io/en/latest/cli/reference/) · [Hyperparameter sweeps](https://chimera-ml.readthedocs.io/en/latest/user-guide/sweeps/)
 
 ## Examples
 
@@ -55,8 +55,11 @@ Chimera ML is distributed under the [MIT License](LICENSE).
 
 These are related research publications; they do not imply that every paper is fully implemented in this repository.
 
-<details>
-<summary>BibTeX</summary>
+### Journal articles
+
+- [PULSE: Psychological characteristics unified learning via speech-based estimation](https://doi.org/10.1016/j.eswa.2026.134789)
+
+**BibTeX:**
 
 ```bibtex
 @article{abdulkadirov2027pulse,
@@ -71,7 +74,13 @@ These are related research publications; they do not imply that every paper is f
   doi = {10.1016/j.eswa.2026.134789},
   url = {https://doi.org/10.1016/j.eswa.2026.134789}
 }
+```
 
+- [Audio-visual occlusion-robust gender recognition and age estimation approach based on multi-task cross-modal attention](https://doi.org/10.1016/j.eswa.2025.127473)
+
+**BibTeX:**
+
+```bibtex
 @article{markitantov2026oragen,
   author = {Markitantov, Maxim and Ryumina, Elena and Karpov, Alexey},
   title = {Audio-visual occlusion-robust gender recognition and age estimation approach based on multi-task cross-modal attention},
@@ -84,7 +93,13 @@ These are related research publications; they do not imply that every paper is f
   doi = {10.1016/j.eswa.2025.127473},
   url = {https://doi.org/10.1016/j.eswa.2025.127473}
 }
+```
 
+- [Multi-lingual approach for multi-modal emotion and sentiment recognition based on triple fusion](https://doi.org/10.1016/j.inffus.2026.104207)
+
+**BibTeX:**
+
+```bibtex
 @article{markitantov2026triple,
   author = {Markitantov, Maxim and Ryumina, Elena and Dvoynikova, Anastasia and Karpov, Alexey},
   title = {Multi-lingual approach for multi-modal emotion and sentiment recognition based on triple fusion},
@@ -97,7 +112,13 @@ These are related research publications; they do not imply that every paper is f
   doi = {10.1016/j.inffus.2026.104207},
   url = {https://doi.org/10.1016/j.inffus.2026.104207}
 }
+```
 
+- [ExPAM: Explainable Personality Assessment Method Using Heterogeneous Linguistic Features and Off-the-Shelf LLMs](https://doi.org/10.3390/bdcc10080254)
+
+**BibTeX:**
+
+```bibtex
 @article{ryumina2026expam,
   author = {Ryumina, Elena and Ryumin, Dmitry and Markitantov, Maxim and Karpov, Alexey},
   title = {{ExPAM}: Explainable Personality Assessment Method Using Heterogeneous Linguistic Features and Off-the-Shelf {LLMs}},
@@ -111,7 +132,15 @@ These are related research publications; they do not imply that every paper is f
   doi = {10.3390/bdcc10080254},
   url = {https://doi.org/10.3390/bdcc10080254}
 }
+```
 
+### Conference papers
+
+- [From Faces to Behavior Analysis: Adaptive Multimodal Fusion for Valence-Arousal Estimation in-the-Wild](https://openaccess.thecvf.com/content/CVPR2026W/ABAW/html/Ryumina_From_Faces_to_Behavior_Analysis_Adaptive_Multimodal_Fusion_for_Valence-Arousal_CVPRW_2026_paper.html)
+
+**BibTeX:**
+
+```bibtex
 @inproceedings{ryumina2026faces,
   author = {Ryumina, Elena and Markitantov, Maxim and Axyonov, Alexandr and Ryumin, Dmitry and Dolgushin, Mikhail and Dresvyanskiy, Denis and Karpov, Alexey},
   title = {From Faces to Behavior Analysis: Adaptive Multimodal Fusion for Valence-Arousal Estimation in-the-Wild},
@@ -123,7 +152,13 @@ These are related research publications; they do not imply that every paper is f
   address = {Denver, USA},
   url = {https://openaccess.thecvf.com/content/CVPR2026W/ABAW/html/Ryumina_From_Faces_to_Behavior_Analysis_Adaptive_Multimodal_Fusion_for_Valence-Arousal_CVPRW_2026_paper.html}
 }
+```
 
+- [TOMAR: Text-Oriented Multimodal Ambivalence Recognition Approach](https://github.com/SMIL-SPCRAS/ECCVW-26)
+
+**BibTeX:**
+
+```bibtex
 @inproceedings{ryumina2026tomar,
   author = {Ryumina, Elena and Markitantov, Maxim and Axyonov, Alexandr and Shchetinin, Fedor and Abdulkadirov, Timur and Ryumin, Dmitry and Karpov, Alexey},
   title = {{TOMAR}: Text-Oriented Multimodal Ambivalence Recognition Approach},
@@ -133,7 +168,13 @@ These are related research publications; they do not imply that every paper is f
   address = {Malm{\"o}, Sweden},
   url = {https://github.com/SMIL-SPCRAS/ECCVW-26}
 }
+```
 
+- [Zero-Shot Multimodal Compound Expression Recognition Approach using Off-the-Shelf Large Visual-Language Models](https://doi.org/10.1109/ICCVW69036.2025.00013)
+
+**BibTeX:**
+
+```bibtex
 @inproceedings{ryumina2025zeroshot,
   author = {Ryumina, Elena and Markitantov, Maxim and Axyonov, Alexandr and Ryumin, Dmitry and Dolgushin, Mikhail and Karpov, Alexey},
   title = {Zero-Shot Multimodal Compound Expression Recognition Approach using Off-the-Shelf Large Visual-Language Models},
@@ -147,5 +188,3 @@ These are related research publications; they do not imply that every paper is f
   url = {https://doi.org/10.1109/ICCVW69036.2025.00013}
 }
 ```
-
-</details>

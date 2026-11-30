@@ -19,8 +19,10 @@ This `chimera-ml` example provides:
 - registry-driven video inference pipeline (`inference.yaml`),
 - registry components loaded via entry point `chimera_ml.plugins`.
 
-Code lives in `src/`, training configs in `configs/`, the inference config in
-`configs/inference.yaml`, and the helper export script in `scripts/`.
+Code lives in `src/oragen/`, training configs in `configs/`, the inference config in
+`configs/inference.yaml`, and the helper export script in `scripts/`. The Python package is
+`oragen`; its plugin entry point is `oragen = oragen.oragen_plugin:register`. The
+distribution name remains `chimera-ml-oragen`.
 
 Registered components:
 
@@ -39,8 +41,8 @@ Registered components:
 - built-in inference output steps used by the config:
   `print_json_predictions_step`, `write_json_predictions_step`
 
-Packaging note: `setuptools` discovers all packages under `src`
-automatically.
+Packaging note: `setuptools` discovers the `oragen` package and its subpackages
+under `src`.
 
 ## 1) Install
 

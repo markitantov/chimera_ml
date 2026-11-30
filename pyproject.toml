@@ -1,7 +1,7 @@
 [project]
 name = "chimera-ml"
 version = "0.3.2"
-description = "Chimera ML (Cross-modal Hierarchical Merging of Embeddings and Representations) - a lightweight training framework for configurable uni-modal and multi-modal experiments."
+description = "Chimera ML is a configurable framework for unimodal and multimodal training, evaluation, inference, explainable AI, and the optional Studio interface."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"

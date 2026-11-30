@@ -4,30 +4,41 @@ Thanks for contributing to Chimera ML.
 
 ## Local setup
 
-1. Install dependencies:
+Install the development, documentation, and Studio dependencies, then install
+the hooks:
 
 ```bash
-poetry install --with dev,docs
-```
-
-2. Install git hooks:
-
-```bash
+poetry install --with dev,docs --extras studio
 poetry run pre-commit install
 ```
 
-3. Run quality checks before opening a PR:
+Run the checks that match the change before opening a pull request:
 
 ```bash
 poetry run pre-commit run --all-files
 poetry run pytest -q
+poetry run ruff check .
+poetry run ruff format --check src tests
+poetry run pip check
+poetry check
+poetry build
 ```
 
-For documentation changes, build both sites strictly:
+Build both documentation sites strictly when documentation changes:
 
 ```bash
-poetry run mkdocs build --strict -f mkdocs.en.yml
-poetry run mkdocs build --strict -f mkdocs.ru.yml
+poetry run mkdocs build --strict --config-file mkdocs.en.yml
+poetry run mkdocs build --strict --config-file mkdocs.ru.yml
+```
+
+Changes to Studio also need its optional extra, `chimera-ml studio --help`, and
+the browser acceptance suite. The CI job installs Playwright Chromium and
+`ffmpeg`; use the same prerequisites locally before running:
+
+```bash
+poetry run pip install playwright
+poetry run playwright install chromium
+poetry run pytest tests/studio/test_browser.py -q
 ```
 
 ## Pull requests
