@@ -96,6 +96,5 @@ nav:
       - Тестирование: development/testing.md
       - Документация: development/documentation.md
       - Журнал изменений: releases/changelog.md
-      - Руководство по миграции: releases/migration.md
       - Выпуск релиза: development/releasing.md
       - Релизы: releases/index.md

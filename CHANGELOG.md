@@ -14,18 +14,12 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 ### Changed
 
 - Declared support for Python 3.12–3.14 and aligned supported dependency ranges, including MLflow 2 and 3 compatibility coverage.
-- Isolated Affective States Recognition, ORAGEN, and VA Estimation example packages under their own import namespaces while retaining distribution names and registry keys.
-- Made Studio results reset when video or configuration changes, discard stale completions, and reuse the current waveform within a session.
+- Isolated Affective States Recognition, ORAGEN, and VA Estimation example packages under their own import namespaces while retaining distribution names and training/model/component registry keys; Affective States Recognition and ORAGEN inference-step keys now use unique prefixes.
+- Added Studio result invalidation and current-video waveform reuse as part of its unified inference workspace.
 
 ### Fixed
 
 - Corrected multidimensional XAI mask handling and package namespace/plugin registration conflicts when examples are installed together.
-
-### Migration
-
-- Replace imports from the former example package namespaces with `affective_states_recognition`, `oragen`, or `va_estimation`.
-- Update custom Affective States Recognition and ORAGEN inference YAML to use their documented prefixed example step names and matching `after` references.
-- Refer to the concise English and Russian documentation pages for current Studio and plugin-installation instructions.
 
 ## [0.3.2] - 2026-11-27
 

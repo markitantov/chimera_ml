@@ -39,9 +39,11 @@ user-visible changes. Do not publish a commit that has not passed CI.
 ## Release flow
 
 1. Bump the version in `pyproject.toml`.
-2. Commit and push the release commit, then create a GitHub Release or tag it.
-3. Let `Publish` build the wheel and source distribution and verify a successful
-   `CI` run for the same commit SHA before OIDC publication.
+2. Commit and push the release commit, then publish a GitHub Release for it.
+   Pushing or creating a tag alone does not start publication.
+3. The published GitHub Release triggers `Publish`, which builds the wheel and
+   source distribution and verifies a successful `CI` run for the same commit
+   SHA before OIDC publication.
 4. Verify the published package in a clean virtual environment:
 
 ```bash

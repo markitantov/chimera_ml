@@ -38,7 +38,7 @@ the browser acceptance suite. The CI job installs Playwright Chromium and
 ```bash
 poetry run pip install playwright
 poetry run playwright install chromium
-poetry run pytest tests/studio/test_browser.py -q
+STUDIO_BROWSER_TESTS=1 poetry run pytest tests/studio/test_browser.py -q
 ```
 
 ## Pull requests
@@ -61,7 +61,7 @@ poetry run pytest tests/studio/test_browser.py -q
 If you change `src/chimera_ml/cli.py`, also update:
 
 - `tests/cli/test_cli.py`
-- `README.md` CLI section (command syntax and examples)
+- the relevant MkDocs CLI reference page
 
 ## Reporting issues
 

@@ -96,6 +96,5 @@ nav:
       - Testing: development/testing.md
       - Documentation: development/documentation.md
       - Changelog: releases/changelog.md
-      - Migration guide: releases/migration.md
       - Releasing: development/releasing.md
       - Releases: releases/index.md
