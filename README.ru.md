@@ -1,0 +1,151 @@
+# Chimera ML
+
+[English](README.md) | [Русский](README.ru.md)
+
+**Chimera ML — Cross-modal Hierarchical Merging of Embeddings and Representations** — конфигурационный фреймворк машинного обучения для одномодальных и мультимодальных моделей, обучения, валидации, оценки, инференса, расширений через плагины, объяснимого ИИ и опционального интерфейса Studio.
+
+## Установка
+
+Проверено с Python 3.12–3.14.
+
+```bash
+pip install chimera-ml
+```
+
+```bash
+pip install "chimera-ml[studio]"
+chimera-ml studio
+```
+
+См. [установку](docs/ru/getting-started/installation.md) и [руководство Studio](docs/ru/inference/studio.md).
+
+## Архитектура
+
+### Взаимодействие компонентов при обучении и валидации
+
+[![Взаимодействие компонентов при обучении и валидации](docs/ru/assets/architecture/training-validation.png)](docs/ru/assets/architecture/training-validation.pdf)
+
+См. [архитектуру](docs/ru/development/architecture.md) и [обучение и валидацию](docs/ru/training/index.md).
+
+### Взаимодействие компонентов при инференсе и XAI
+
+[![Взаимодействие компонентов при инференсе и XAI](docs/ru/assets/architecture/inference-xai.png)](docs/ru/assets/architecture/inference-xai.pdf)
+
+См. [архитектуру](docs/ru/development/architecture.md) и [конвейер инференса](docs/ru/inference/pipeline.md).
+
+## Документация
+
+[Начало работы](docs/ru/getting-started/index.md) · [Установка](docs/ru/getting-started/installation.md) · [Архитектура](docs/ru/development/architecture.md) · [Обучение и валидация](docs/ru/training/index.md) · [Оценка](docs/ru/user-guide/evaluation.md)
+
+[Инференс](docs/ru/user-guide/inference.md) · [Studio](docs/ru/inference/studio.md) · [Объяснимый ИИ](docs/ru/user-guide/xai.md) · [Модели и архитектуры слияния](docs/ru/components/fusion.md) · [Разработка плагинов](docs/ru/extending/plugins.md) · [Справочник CLI](docs/ru/cli/reference.md) · [Переборы гиперпараметров](docs/ru/user-guide/sweeps.md)
+
+## Примеры
+
+| Пример | Задача | Поддерживаемые сценарии | Документация | Исходный код |
+| --- | --- | --- | --- | --- |
+| Affective States Recognition | Распознавание эмоций и тональности | Обучение, оценка, инференс, XAI, Studio | [Tutorial](docs/ru/tutorials/affective-states-recognition.md) | [Каталог](examples/affective_states_recognition/) · [README](examples/affective_states_recognition/README.md) |
+| ORAGEN | Аудиовизуальное распознавание пола и оценка возраста | Обучение, оценка, инференс, XAI, Studio | [Tutorial](docs/ru/tutorials/oragen.md) | [Каталог](examples/oragen/) · [README](examples/oragen/README.md) |
+| VA Estimation | Оценка valence-arousal | Обучение, оценка | [Tutorial](docs/ru/tutorials/va-estimation.md) | [Каталог](examples/va_estimation/) · [README](examples/va_estimation/README.md) |
+
+## Лицензия
+
+Chimera ML распространяется по [лицензии MIT](LICENSE).
+
+## Цитирование
+
+Это связанные научные публикации; они не означают, что каждая работа полностью реализована в этом репозитории.
+
+<details>
+<summary>BibTeX</summary>
+
+```bibtex
+@article{abdulkadirov2027pulse,
+  author = {Abdulkadirov, Timur and Ryumina, Elena and Ryumin, Dmitry and Karpov, Alexey},
+  title = {{PULSE}: Psychological characteristics unified learning via speech-based estimation},
+  journal = {Expert Systems with Applications},
+  year = {2027},
+  volume = {334},
+  pages = {134789},
+  issn = {0957-4174},
+  publisher = {Elsevier},
+  doi = {10.1016/j.eswa.2026.134789},
+  url = {https://doi.org/10.1016/j.eswa.2026.134789}
+}
+
+@article{markitantov2026oragen,
+  author = {Markitantov, Maxim and Ryumina, Elena and Karpov, Alexey},
+  title = {Audio-visual occlusion-robust gender recognition and age estimation approach based on multi-task cross-modal attention},
+  journal = {Expert Systems with Applications},
+  year = {2026},
+  volume = {296},
+  pages = {127473},
+  issn = {0957-4174},
+  publisher = {Elsevier},
+  doi = {10.1016/j.eswa.2025.127473},
+  url = {https://doi.org/10.1016/j.eswa.2025.127473}
+}
+
+@article{markitantov2026triple,
+  author = {Markitantov, Maxim and Ryumina, Elena and Dvoynikova, Anastasia and Karpov, Alexey},
+  title = {Multi-lingual approach for multi-modal emotion and sentiment recognition based on triple fusion},
+  journal = {Information Fusion},
+  year = {2026},
+  volume = {132},
+  pages = {104207},
+  issn = {1566-2535},
+  publisher = {Elsevier},
+  doi = {10.1016/j.inffus.2026.104207},
+  url = {https://doi.org/10.1016/j.inffus.2026.104207}
+}
+
+@article{ryumina2026expam,
+  author = {Ryumina, Elena and Ryumin, Dmitry and Markitantov, Maxim and Karpov, Alexey},
+  title = {{ExPAM}: Explainable Personality Assessment Method Using Heterogeneous Linguistic Features and Off-the-Shelf {LLMs}},
+  journal = {Big Data and Cognitive Computing},
+  year = {2026},
+  volume = {10},
+  number = {8},
+  pages = {254},
+  issn = {2504-2289},
+  publisher = {MDPI},
+  doi = {10.3390/bdcc10080254},
+  url = {https://doi.org/10.3390/bdcc10080254}
+}
+
+@inproceedings{ryumina2026faces,
+  author = {Ryumina, Elena and Markitantov, Maxim and Axyonov, Alexandr and Ryumin, Dmitry and Dolgushin, Mikhail and Dresvyanskiy, Denis and Karpov, Alexey},
+  title = {From Faces to Behavior Analysis: Adaptive Multimodal Fusion for Valence-Arousal Estimation in-the-Wild},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) Workshops},
+  year = {2026},
+  month = jun,
+  pages = {5419--5428},
+  publisher = {IEEE},
+  address = {Denver, USA},
+  url = {https://openaccess.thecvf.com/content/CVPR2026W/ABAW/html/Ryumina_From_Faces_to_Behavior_Analysis_Adaptive_Multimodal_Fusion_for_Valence-Arousal_CVPRW_2026_paper.html}
+}
+
+@inproceedings{ryumina2026tomar,
+  author = {Ryumina, Elena and Markitantov, Maxim and Axyonov, Alexandr and Shchetinin, Fedor and Abdulkadirov, Timur and Ryumin, Dmitry and Karpov, Alexey},
+  title = {{TOMAR}: Text-Oriented Multimodal Ambivalence Recognition Approach},
+  booktitle = {European Conference on Computer Vision (ECCV) Workshops},
+  year = {2026},
+  month = sep,
+  address = {Malm{\"o}, Sweden},
+  url = {https://github.com/SMIL-SPCRAS/ECCVW-26}
+}
+
+@inproceedings{ryumina2025zeroshot,
+  author = {Ryumina, Elena and Markitantov, Maxim and Axyonov, Alexandr and Ryumin, Dmitry and Dolgushin, Mikhail and Karpov, Alexey},
+  title = {Zero-Shot Multimodal Compound Expression Recognition Approach using Off-the-Shelf Large Visual-Language Models},
+  booktitle = {Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV) Workshops},
+  year = {2025},
+  month = oct,
+  pages = {71--79},
+  publisher = {IEEE},
+  address = {Honolulu, USA},
+  doi = {10.1109/ICCVW69036.2025.00013},
+  url = {https://doi.org/10.1109/ICCVW69036.2025.00013}
+}
+```
+
+</details>
