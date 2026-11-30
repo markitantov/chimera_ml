@@ -6,7 +6,7 @@ ORAGEN демонстрирует определение пола и оценк�
 
 ## Установка и проверка
 
-Точка входа плагина — `oragen = chimera_plugin:register`. Установите плагин из корня репозитория и проверьте регистрацию командами ниже.
+Точка входа плагина — `oragen = chimera_oragen.oragen_plugin:register`. Установите плагин из корня репозитория и проверьте регистрацию командами ниже.
 
 ~~~bash
 python -m pip install -e .
@@ -42,9 +42,9 @@ chimera-ml eval --config-path examples/oragen/configs/multimodal_test.yaml --che
 
 Конвейер из `inference.yaml` выполняется последовательно:
 
-    extract_audio_step -> vad_step -> resolve_checkpoints_step
-    -> face_detection_step -> build_windows_step -> extract_features_step
-    -> fusion_step -> aggregate_windows_step -> print_json_predictions_step
+    oragen_extract_audio_step -> oragen_vad_step -> resolve_checkpoints_step
+    -> oragen_face_detection_step -> oragen_build_windows_step -> oragen_extract_features_step
+    -> xai_step(oragen_fusion_step) -> oragen_aggregate_windows_step -> print_json_predictions_step
 
 ~~~bash
 chimera-ml inference --input examples/oragen/samples/f_25.mp4 \
@@ -56,7 +56,7 @@ chimera-ml inference --input examples/oragen/samples/f_25.mp4 \
 
 ## XAI и диагностика
 
-`fusion_step` предоставляет `on_prediction`, но XAI не включён в конфигурацию по умолчанию: image modality имеет форму `[B, T, H, W]`, а текущий `xai_step` принимает только `[B, D]` и `[B, T, D]`. Это ограничение контракта ядра, а не отключение callback. Типичные проблемы связаны с плагином, кэшем и контрольной точкой, декодированием, некорректным видео, отсутствием лица или речи, устройством и путём вывода.
+Поставляемый YAML включает `xai_step` с `ablation_policy: mask` вокруг `oragen_fusion_step`. Объяснения gender используют logits; age — pre-sigmoid score, а не годы. Временные перекрытия и явные sample IDs описаны в [Studio](../inference/studio.md).
 
 
 ## Артефакт предсказаний и оболочка JSON
@@ -122,3 +122,7 @@ chimera-ml inference --input examples/oragen/samples/f_25.mp4 \
 а не литерал JSON. При отсутствии окон `predictions` равен {"gender": null,
 "age": null, "num_windows": 0, "windows": [],
 "status": "no_predictions"}.
+
+## Studio
+
+Изолированный пакет — `chimera_oragen`, entry point — `oragen = chimera_oragen.oragen_plugin:register`. Inference keys примера имеют префикс `oragen_`. Обновите старые YAML names, зависимости (`after`) и вложенные XAI steps. Model keys не изменены. Оба плагина можно установить совместно; см. [руководство Studio](../inference/studio.md).

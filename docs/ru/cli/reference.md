@@ -79,3 +79,13 @@ chimera-ml plugins list [--group GROUP]
 
 Группа по умолчанию — `chimera_ml.plugins`. Вложенные команды имеют форму
 `command subcommand`.
+
+## studio
+
+Запуск необязательного браузерного интерфейса; сначала установите `chimera-ml[studio]`.
+
+```text
+chimera-ml studio [--config-path PATH]... [--search-root examples] [--host HOST] [--port PORT] [--share]
+```
+
+`--config-path`/`-c` можно повторять; иначе Studio ищет `inference.yaml` внутри `--search-root`. Device выбирается в UI. См. [Studio](../inference/studio.md).

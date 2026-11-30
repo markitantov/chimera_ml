@@ -6,7 +6,7 @@ The framework provides infrastructure: a Trainer, logging, callbacks, registry b
 
 ## Requirements
 
-- Python `>=3.12`
+- Python 3.12–3.14
 - PyTorch `>=2.4` on Python 3.12, `>=2.6` on Python 3.13, and `>=2.9` on Python 3.14
 
 ## Installation
@@ -39,6 +39,27 @@ chimera_ml --help
 ```
 
 Both names are available; docs use `chimera-ml`.
+
+## Studio
+
+Install the optional browser interface and the two independently packaged example plugins from a repository checkout:
+
+```bash
+pip install "chimera-ml[studio]"
+pip install -e examples/affective_states_recognition -e examples/oragen
+pip check
+chimera-ml studio
+```
+
+Install system FFmpeg and ffprobe for the waveform. Example dependencies pin a matched PyTorch/media stack and Transformers 4.x; use a compatible virtual environment. Core-only `pip install chimera-ml` does not install the UI. Wheels include Studio resources; examples, YAMLs, media, and pretrained weights are separate.
+
+Studio discovers `examples/**/inference.yaml`; use repeated `--config-path`/`-c` options for explicit files or `--search-root` for another directory. Existing launch options also include `--host`, `--port`, and `--share`. Select the configuration and device in the UI, upload a video, and run inference. Switching video/configuration clears previous results and discards late results from old requests.
+
+Prediction Overview and the Unified Timeline Workspace show source audio, temporal predictions, signed XAI deltas, and Current Segment. Aggregated/Raw views, shared zoom/pan, playhead, Follow playback, and Technical Data preserve the original outputs. Temporal means are presentation only. XAI masking measures sensitivity, not proven causal modality removal.
+
+Read the [English Studio guide](docs/en/inference/studio.md) or [руководство Studio на русском](docs/ru/inference/studio.md) for installation, exact overlap aggregation, model integration, screenshots, and troubleshooting.
+
+**По-русски:** установите extra `studio` и плагины примеров, выберите YAML и device, загрузите видео и нажмите Run inference. При смене видео или конфигурации прежние результаты очищаются. Графики показывают исходные окна либо средние активных валидных окон; глобальные predictions не меняются. Для waveform нужны FFmpeg/ffprobe. При startup-events HTTP 500 из-за proxy добавьте localhost/127.0.0.1 в `NO_PROXY` и `no_proxy`; подробности — в русском руководстве выше.
 
 ## Quick Start
 

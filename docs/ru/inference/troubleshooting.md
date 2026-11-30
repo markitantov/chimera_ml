@@ -11,3 +11,7 @@
 - **XAI не запускается.** Модель и вложенные модули должны быть в `eval()`, а шаг предсказания должен иметь атрибут `on_prediction` (он может быть `None` до wrapping).
 - **В JSON нет XAI.** `write_json_predictions_step` экспортирует только `input` и `predictions`; получите `result.get_artifact("xai")` и сохраните результат отдельным средством записи.
 - **JSON не сериализуется.** Преобразуйте tensors и другие значения в форму, совместимую с JSON в прикладном шаге.
+
+## Studio
+
+См. [диагностику Studio](studio.md#troubleshooting): localhost proxy/startup-events HTTP 500, `NO_PROXY`/`no_proxy`, FFmpeg, конфликты зависимостей примеров, отсутствие time/XAI metadata и ограничения длинных видео.

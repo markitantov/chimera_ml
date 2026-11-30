@@ -39,27 +39,27 @@ The shipped inference.yaml is a parallel DAG. These are its actual
 dependencies:
 
 ~~~text
-extract_audio_step
+affective_states_recognition_extract_audio_step
         |
         v
-vad_step
+affective_states_recognition_vad_step
         |
         v
-build_segments_step
+affective_states_recognition_build_segments_step
         |
         v
-transcribe_segments_step    resolve_checkpoints_step
+affective_states_recognition_transcribe_segments_step    resolve_checkpoints_step
         |                            |
         +------------+---------------+
                      |
                      v
-             face_detection_step
+             affective_states_recognition_face_detection_step
                      |
                      v
-             extract_features_step
+             affective_states_recognition_extract_features_step
                      |
                      v
-                 fusion_step
+                 affective_states_recognition_fusion_step
                      |
                      v
          write_json_predictions_step
@@ -70,7 +70,7 @@ transcribe_segments_step    resolve_checkpoints_step
 
 Audio extraction and checkpoint resolution are independent root steps. In the
 configuration, face detection explicitly waits for both
-resolve_checkpoints_step and transcribe_segments_step. Subsequent steps follow
+resolve_checkpoints_step and affective_states_recognition_transcribe_segments_step. Subsequent steps follow
 their declared dependencies: feature extraction waits for face detection; fusion
 waits for feature extraction; the writer waits for fusion; printing waits for the
 writer. The implemented stages are audio
@@ -155,3 +155,7 @@ features. The `xai` artifact contains baseline scores and signed modality
 deltas; this is sensitivity analysis, not causal importance. See the generic
 XAI guide for the artifact contract. External data, model weights, media
 decoding, network access, and writable cache space remain prerequisites.
+
+## Studio
+
+The isolated package is `chimera_affective_states_recognition` and its entry point is `affective_states_recognition = chimera_affective_states_recognition.affective_states_recognition_plugin:register`. Example inference keys use the `affective_states_recognition_` prefix. Update older YAML names, dependencies (`after`), and nested XAI step names. The model keys are unchanged. Both plugins can be installed together; see the [Studio guide](../inference/studio.md).

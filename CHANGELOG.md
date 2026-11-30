@@ -8,6 +8,8 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Changed
 
+- Documented Studio installation, timeline aggregation, XAI semantics, custom pipeline integration, and troubleshooting in English and Russian, with current example screenshots.
+
 - Reset every Studio result on video/configuration changes, discard stale inference completions, and reuse the current video waveform within each session.
 
 - Isolated Affective States Recognition and ORAGEN Python packages and inference step keys so both plugins can run in one process. Older example YAMLs require the documented step-name prefixes.

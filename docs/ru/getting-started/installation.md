@@ -73,3 +73,14 @@ chimera-ml plugins list [--group chimera_ml.plugins]
 ```
 
 Для отслеживания MLflow нужны MLflow и локальный или доступный URI отслеживания; Optuna нужен для `method: optuna`; колбэк Telegram дополнительно требует `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID`.
+
+## Необязательный интерфейс Studio
+
+Поддерживается Python 3.12–3.14. Интерфейс устанавливается отдельным extra:
+
+```bash
+pip install "chimera-ml[studio]"
+chimera-ml studio
+```
+
+Studio добавляет Gradio, Plotly и Jinja2; ядро не требует UI-зависимостей. Для waveform установите системные FFmpeg и ffprobe. Плагины примеров задают дополнительные, иногда фиксированные версии model-зависимостей. Совместная установка примеров, явные пути YAML и диагностика описаны в [руководстве Studio](../inference/studio.md).

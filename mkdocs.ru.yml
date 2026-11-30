@@ -30,6 +30,7 @@ nav:
   - Инференс:
       - Обзор: user-guide/inference.md
       - Запуск инференса: inference/run.md
+      - Studio: inference/studio.md
       - Конфигурация конвейера: inference/pipeline.md
       - Встроенные шаги инференса: inference/built-in-steps.md
       - Пользовательские шаги предсказания: inference/custom-steps.md

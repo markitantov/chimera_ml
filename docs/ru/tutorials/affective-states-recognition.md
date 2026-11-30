@@ -39,27 +39,27 @@ chimera-ml eval --config-path examples/affective_states_recognition/configs/mult
 Поставляемый `inference.yaml` использует параллельный DAG со следующими зависимостями:
 
 ~~~text
-extract_audio_step
+affective_states_recognition_extract_audio_step
         |
         v
-vad_step
+affective_states_recognition_vad_step
         |
         v
-build_segments_step
+affective_states_recognition_build_segments_step
         |
         v
-transcribe_segments_step    resolve_checkpoints_step
+affective_states_recognition_transcribe_segments_step    resolve_checkpoints_step
         |                            |
         +------------+---------------+
                      |
                      v
-             face_detection_step
+             affective_states_recognition_face_detection_step
                      |
                      v
-             extract_features_step
+             affective_states_recognition_extract_features_step
                      |
                      v
-                 fusion_step
+                 affective_states_recognition_fusion_step
                      |
                      v
          write_json_predictions_step
@@ -70,7 +70,7 @@ transcribe_segments_step    resolve_checkpoints_step
 
 Извлечение аудио и разрешение контрольных точек — независимые корневые шаги.
 В конфигурации обнаружение лиц зависит одновременно от
-`resolve_checkpoints_step` и `transcribe_segments_step`. Последующие шаги
+`resolve_checkpoints_step` и `affective_states_recognition_transcribe_segments_step`. Последующие шаги
 следуют объявленным зависимостям: извлечение признаков зависит от обнаружения
 лиц; слияние — от признаков; средство записи — от слияния; печать — от средства
 записи. Фактические этапы: декодирование аудио, Silero VAD, построение
@@ -151,3 +151,7 @@ chimera-ml inference   --input examples/affective_states_recognition/samples/01_
 ## XAI и ограничения
 
 `FusionStep` предоставляет `on_prediction`, а конфигурация инференса оборачивает его существующим `xai_step` с mask-интервенциями для audio/video/text features. В артефакте `xai` доступны baseline и signed delta по модальностям; это sensitivity analysis, а не причинная важность. Внешние данные и веса модели, декодирование медиа, сетевой доступ и доступный для записи кэш остаются обязательными предварительными условиями.
+
+## Studio
+
+Изолированный пакет — `chimera_affective_states_recognition`, entry point — `affective_states_recognition = chimera_affective_states_recognition.affective_states_recognition_plugin:register`. Inference keys примера имеют префикс `affective_states_recognition_`. Обновите старые YAML names, зависимости (`after`) и вложенные XAI steps. Model keys не изменены. Оба плагина можно установить совместно; см. [руководство Studio](../inference/studio.md).

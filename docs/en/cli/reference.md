@@ -137,3 +137,13 @@ chimera-ml plugins list
 
 Nested commands use syntax command subcommand; for example registry list and
 plugins list.
+
+## studio
+
+Launch the optional browser interface; install `chimera-ml[studio]` first.
+
+```text
+chimera-ml studio [--config-path PATH]... [--search-root examples] [--host HOST] [--port PORT] [--share]
+```
+
+`--config-path`/`-c` is repeatable; otherwise Studio discovers `inference.yaml` files below `--search-root`. Device selection is in the UI. See [Studio](../inference/studio.md).

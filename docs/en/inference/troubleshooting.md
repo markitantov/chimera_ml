@@ -11,3 +11,7 @@
 - **Artifact conflict**: two unrelated DAG branches wrote the same key. Rename the artifact or add an ordered dependency and make the later step the owner.
 - **XAI callback error**: the wrapped step must expose a callable-or-`None` `on_prediction` attribute and the model plus all nested modules must already be in evaluation mode.
 - **Unsupported XAI comparison**: inspect missing modalities, masks, `output_mask; unsupported values are not zeros.
+
+## Studio
+
+See [Studio troubleshooting](studio.md#troubleshooting) for localhost proxy/startup-events HTTP 500, `NO_PROXY`/`no_proxy`, FFmpeg, example dependency conflicts, absent time/XAI metadata, and long-video limits.

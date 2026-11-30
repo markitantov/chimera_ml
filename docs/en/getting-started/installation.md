@@ -77,3 +77,14 @@ chimera-ml plugins list [--group chimera_ml.plugins]
 ```
 
 Optional infrastructure is explicit: MLflow tracking needs the installed MLflow dependency and a local or reachable tracking URI; Optuna is required for `method: optuna` sweeps; Telegram notifications additionally need `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
+
+## Optional Studio interface
+
+The supported Python range is 3.12–3.14. Install the UI extra separately:
+
+```bash
+pip install "chimera-ml[studio]"
+chimera-ml studio
+```
+
+Studio adds Gradio, Plotly, and Jinja2; core-only installs do not require the UI dependencies. Install system FFmpeg and ffprobe for waveform support. Example plugins declare additional, sometimes pinned model dependencies. See the [Studio guide](../inference/studio.md) for joint example installation, explicit YAML paths, and troubleshooting.

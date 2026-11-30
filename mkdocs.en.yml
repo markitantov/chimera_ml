@@ -29,6 +29,7 @@ nav:
   - Inference:
       - Overview: user-guide/inference.md
       - Run inference: inference/run.md
+      - Studio: inference/studio.md
       - Pipeline configuration: inference/pipeline.md
       - Built-in inference steps: inference/built-in-steps.md
       - Custom prediction steps: inference/custom-steps.md
