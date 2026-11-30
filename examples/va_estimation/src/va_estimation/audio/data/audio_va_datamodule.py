@@ -1,10 +1,9 @@
 from pathlib import Path
 
-from audio.data.audio_va_dataset import AudioVADataset
-
 from chimera_ml.core.registry import DATAMODULES
 from chimera_ml.data.datamodule import DataModule
 from chimera_ml.data.masking_collate import masking_collate
+from va_estimation.audio.data.audio_va_dataset import AudioVADataset
 
 
 @DATAMODULES.register("audio_va_datamodule")

@@ -1,12 +1,11 @@
 import sys
 
-import chimera_plugin
-
 from chimera_ml.cli import app as chimera_main
+from va_estimation import va_estimation_plugin
 
 
 def main() -> None:
-    chimera_plugin.register()
+    va_estimation_plugin.register()
     chimera_main(sys.argv[1:])
 
 

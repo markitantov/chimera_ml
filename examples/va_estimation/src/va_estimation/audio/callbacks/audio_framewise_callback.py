@@ -9,10 +9,10 @@ from typing import Any
 import pandas as pd
 import torch
 import torch.nn.functional as F
-from utils import TensorMetricAdapter
 
 from chimera_ml.callbacks.base import BaseCallback
 from chimera_ml.core.registry import CALLBACKS, METRICS
+from va_estimation.utils import TensorMetricAdapter
 
 
 @dataclass

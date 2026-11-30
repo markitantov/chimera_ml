@@ -19,7 +19,7 @@ chimera-ml registry list --type models
 chimera-ml registry list --type losses
 ~~~
 
-The entry point is va_estimation = chimera_plugin:register in the chimera_ml.plugins group.
+The entry point is `va_estimation = va_estimation.va_estimation_plugin:register` in the `chimera_ml.plugins` group. The Python package is `va_estimation`; the distribution name remains `chimera-ml-va-estimation`.
 
 ## Project and data
 
@@ -27,10 +27,11 @@ The entry point is va_estimation = chimera_plugin:register in the chimera_ml.plu
     ├── configs/audio_{train,test}.yaml
     ├── configs/multimodal_{train,test}.yaml
     └── src/
-        ├── chimera_plugin.py
-        ├── audio/data, audio/models, audio/loss
-        ├── fusion/data, fusion/models, fusion/loss, fusion/callbacks
-        └── metrics/
+        └── va_estimation/
+            ├── va_estimation_plugin.py
+            ├── audio/data, audio/models, audio/loss
+            ├── fusion/data, fusion/models, fusion/loss, fusion/callbacks
+            └── metrics/
 
 The datasets read configured waveform/feature paths; they do not download a corpus. Audio is read at sr 16000, split with win_max_length, win_shift and win_min_length, and filtered with VAD metadata when present. Labels must provide the audio path and VA targets. A feature index and window cache are created under features_root.
 
@@ -67,3 +68,5 @@ chimera-ml eval --config-path examples/va_estimation/configs/multimodal_test.yam
 ~~~
 
 The checkpoint callback writes last.pt and monitored .pt files below the run directory. Loggers, snapshots, and the framewise callback add configured artifacts. Evaluation needs a state dict compatible with the selected audio or fusion model. Remove the Telegram callback or export TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID. Dataset-dependent training was not executed.
+
+Use `python -m va_estimation.train` for the package training wrapper.

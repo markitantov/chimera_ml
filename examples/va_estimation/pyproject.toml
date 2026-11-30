@@ -22,11 +22,11 @@ dependencies = [
 ]
 
 [project.entry-points."chimera_ml.plugins"]
-va_estimation = "chimera_plugin:register"
+va_estimation = "va_estimation.va_estimation_plugin:register"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
-py-modules = ["chimera_plugin", "utils", "train"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+include = ["va_estimation*"]

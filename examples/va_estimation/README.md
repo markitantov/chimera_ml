@@ -6,9 +6,9 @@ This directory contains an example plugin package for `chimera-ml`:
 - multimodal fusion VA pipeline (`multimodal_*` configs),
 - registry components loaded via entry point `chimera_ml.plugins`.
 
-Code lives in `src/` (top-level modules `audio`, `fusion`, `metrics`, plus `chimera_plugin.py`), configs in `configs/`.
+Code lives in `src/va_estimation/` (the `audio`, `fusion`, and `metrics` subpackages, plus `va_estimation_plugin.py`), configs in `configs/`.
 
-Packaging note: `setuptools` discovers all packages under `src` automatically (without explicit `include` filter).
+The Python package is `va_estimation`; the distribution name remains `chimera-ml-va-estimation`. The plugin entry point is `va_estimation = va_estimation.va_estimation_plugin:register`.
 
 ## 1) Install
 
@@ -25,6 +25,8 @@ poetry add ./examples/va_estimation
 ```
 
 After installation, `chimera-ml` discovers this plugin automatically.
+
+The training wrapper is available as `python -m va_estimation.train`.
 
 ## 2) Verify Plugin Registration
 

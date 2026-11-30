@@ -1,11 +1,11 @@
 import torch
 import torch.nn as nn
-from audio.models.common_models import AttnPool1d
 
 from chimera_ml.core.batch import Batch
 from chimera_ml.core.registry import MODELS
 from chimera_ml.core.types import ModelOutput
 from chimera_ml.models.base import BaseModel
+from va_estimation.audio.models.common_models import AttnPool1d
 
 
 class WavLMS2SModel(BaseModel):

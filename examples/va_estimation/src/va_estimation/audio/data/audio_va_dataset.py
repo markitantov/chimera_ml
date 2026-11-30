@@ -6,13 +6,14 @@ import numpy as np
 import pandas as pd
 import torch
 import torchaudio
-from audio.data.augmentations import (
+from torch.utils.data import Dataset
+
+from va_estimation.audio.data.augmentations import (
     add_noise_snr,
     apply_gain,
     simple_bandlimit,
     simple_reverb,
 )
-from torch.utils.data import Dataset
 
 
 class AudioVADataset(Dataset):

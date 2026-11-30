@@ -7,14 +7,20 @@ from pathlib import Path
 import yaml
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
+EXAMPLE_PACKAGES = ("affective_states_recognition", "oragen", "va_estimation")
+EXAMPLE_DISTRIBUTIONS = {
+    "affective_states_recognition": "chimera-ml-affective_states_recognition",
+    "oragen": "chimera-ml-oragen",
+    "va_estimation": "chimera-ml-va-estimation",
+}
 
 
 def test_example_packages_and_imports_are_isolated():
-    for name in ("affective_states_recognition", "oragen"):
+    for name in EXAMPLE_PACKAGES:
         project = EXAMPLES / name
         metadata = tomllib.loads((project / "pyproject.toml").read_text())
         namespace = name
-        assert metadata["project"]["name"] == f"chimera-ml-{name}"
+        assert metadata["project"]["name"] == EXAMPLE_DISTRIBUTIONS[name]
         assert not (project / "src" / f"chimera_{name}").exists()
         assert metadata["tool"]["setuptools"]["packages"]["find"]["include"] == [f"{namespace}*"]
         entrypoint = metadata["project"]["entry-points"]["chimera_ml.plugins"][name]
@@ -69,7 +75,7 @@ def test_example_inference_keys_are_disjoint_and_configs_resolve():
 
 
 def test_example_dynamic_registration_targets_exist_in_named_package():
-    for name in ("affective_states_recognition", "oragen"):
+    for name in EXAMPLE_PACKAGES:
         source_root = EXAMPLES / name / "src"
         plugin = source_root / name / f"{name}_plugin.py"
         tree = ast.parse(plugin.read_text())
