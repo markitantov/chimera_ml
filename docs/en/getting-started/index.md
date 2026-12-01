@@ -7,7 +7,7 @@ Use this sequence for a first project. The core package supplies the runtime and
 3. [First experiment](first-experiment.md): install a plugin, prepare its data, validate, train, find artifacts, and evaluate a checkpoint.
 4. [Essential concepts](essential-concepts.md): understand the objects exchanged by the training loop.
 
-After that, use the [Training overview](../training/index.md) and its linked workflow pages.
+For a first video inference with supplied models, use the [Studio Quick Start](../inference/studio.md#quick-start). After that, use the [Training overview](../training/index.md) and its linked workflow pages.
 
 ## Training, evaluation, and inference
 

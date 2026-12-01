@@ -15,7 +15,7 @@ The Python package is `va_estimation`; the distribution name remains `chimera-ml
 From repository root:
 
 ```bash
-pip install -e examples/va_estimation
+python -m pip install ./examples/va_estimation
 ```
 
 Alternative with Poetry:
@@ -24,7 +24,7 @@ Alternative with Poetry:
 poetry add ./examples/va_estimation
 ```
 
-After installation, `chimera-ml` discovers this plugin automatically.
+After installation, `chimera-ml` discovers this plugin automatically. This example has no shipped `inference.yaml` and is not a Studio workflow.
 
 The training wrapper is available as `python -m va_estimation.train`.
 

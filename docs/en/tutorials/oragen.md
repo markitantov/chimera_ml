@@ -9,8 +9,8 @@ Fusion returns gender logits followed by one age logit. Inference applies softma
 ## Install and inspect
 
 ~~~bash
-python -m pip install -e .
-python -m pip install -e examples/oragen
+python -m pip install chimera-ml
+python -m pip install ./examples/oragen
 chimera-ml plugins list
 chimera-ml registry list --type inference_steps
 chimera-ml registry list --type models
@@ -128,6 +128,8 @@ windows the predictions artifact is {"gender": null, "age": null,
 "num_windows": 0, "windows": [], "status": "no_predictions"}.
 
 ## Studio
+
+For a first ready-model run, install this package with `python -m pip install ./examples/oragen` from the clone and follow the [Studio Quick Start](../inference/studio.md#quick-start). No training corpus or training run is required for its supplied `inference.yaml`.
 
 The isolated package is `oragen` and its entry point is `oragen = oragen.oragen_plugin:register`. Example inference keys use the `oragen_` prefix. Update older YAML names, dependencies (`after`), and nested XAI step names. The model keys are unchanged. Both plugins can be installed together; see the [Studio guide](../inference/studio.md).
 

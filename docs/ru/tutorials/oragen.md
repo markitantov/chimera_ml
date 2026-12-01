@@ -9,8 +9,8 @@ ORAGEN демонстрирует определение пола и оценк�
 Точка входа плагина — `oragen = oragen.oragen_plugin:register`. Установите плагин из корня репозитория и проверьте регистрацию командами ниже.
 
 ~~~bash
-python -m pip install -e .
-python -m pip install -e examples/oragen
+python -m pip install chimera-ml
+python -m pip install ./examples/oragen
 chimera-ml plugins list
 chimera-ml registry list --type inference_steps
 chimera-ml registry list --type models
@@ -124,6 +124,8 @@ chimera-ml inference --input examples/oragen/samples/f_25.mp4 \
 "status": "no_predictions"}.
 
 ## Studio
+
+Для первого запуска готовой модели установите пакет из клона командой `python -m pip install ./examples/oragen` и следуйте [Быстрому старту Studio](../inference/studio.md). Поставляемый `inference.yaml` не требует тренировочного корпуса или запуска обучения.
 
 Изолированный пакет — `oragen`, entry point — `oragen = oragen.oragen_plugin:register`. Inference keys примера имеют префикс `oragen_`. Обновите старые YAML names, зависимости (`after`) и вложенные XAI steps. Model keys не изменены. Оба плагина можно установить совместно; см. [руководство Studio](../inference/studio.md).
 

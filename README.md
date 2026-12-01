@@ -53,7 +53,7 @@ Chimera ML is distributed under the [MIT License](https://github.com/markitantov
 
 ## Citation
 
-These are related research publications; they do not imply that every paper is fully implemented in this repository.
+Related research publications.
 
 ### Journal articles
 

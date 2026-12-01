@@ -12,8 +12,8 @@
 ## Установка и подготовка данных
 
 ~~~bash
-python -m pip install -e .
-python -m pip install -e examples/affective_states_recognition
+python -m pip install chimera-ml
+python -m pip install ./examples/affective_states_recognition
 chimera-ml plugins list
 chimera-ml registry list --type datamodules
 chimera-ml registry list --type inference_steps
@@ -153,6 +153,8 @@ chimera-ml inference   --input examples/affective_states_recognition/samples/01_
 `FusionStep` предоставляет `on_prediction`, а конфигурация инференса оборачивает его существующим `xai_step` с mask-интервенциями для audio/video/text features. В артефакте `xai` доступны baseline и signed delta по модальностям; это sensitivity analysis, а не причинная важность. Внешние данные и веса модели, декодирование медиа, сетевой доступ и доступный для записи кэш остаются обязательными предварительными условиями.
 
 ## Studio
+
+Для первого запуска готовой модели установите пакет из клона командой `python -m pip install ./examples/affective_states_recognition` и следуйте [Быстрому старту Studio](../inference/studio.md). Поставляемый `inference.yaml` не требует тренировочного корпуса или запуска обучения.
 
 Изолированный пакет — `affective_states_recognition`, entry point — `affective_states_recognition = affective_states_recognition.affective_states_recognition_plugin:register`. Inference keys примера имеют префикс `affective_states_recognition_`. Обновите старые YAML names, зависимости (`after`) и вложенные XAI steps. Model keys не изменены. Оба плагина можно установить совместно; см. [руководство Studio](../inference/studio.md).
 

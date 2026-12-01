@@ -46,10 +46,12 @@ under `src`.
 
 ## 1) Install
 
+For the no-training Studio path, follow the [Studio Quick Start](../../docs/en/inference/studio.md#quick-start).
+
 From repository root:
 
 ```bash
-pip install -e examples/oragen
+python -m pip install ./examples/oragen
 ```
 
 Alternative with Poetry:

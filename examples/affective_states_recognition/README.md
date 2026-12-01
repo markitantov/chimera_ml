@@ -18,7 +18,7 @@ Main files:
 ## 1) Install
 
 ```bash
-pip install -e examples/affective_states_recognition
+python -m pip install ./examples/affective_states_recognition
 ```
 
 ## 2) Verify Plugin Registration
@@ -62,6 +62,8 @@ chimera-ml eval \
 ```
 
 ## 6) Inference
+
+For the no-training Studio path, follow the [Studio Quick Start](../../docs/en/inference/studio.md#quick-start).
 
 ```bash
 chimera-ml inference \

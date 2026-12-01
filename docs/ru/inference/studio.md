@@ -2,41 +2,87 @@
 
 Studio — необязательный интерфейс Gradio для существующих inference-конвейеров Chimera ML. Он запускает выбранный YAML и показывает предсказания и XAI рядом с исходным видео. Studio не обучает модели и не вычисляет дополнительные одномодальные предсказания.
 
-## Установка и запуск
+## Быстрый старт
 
-Используйте Python **3.12–3.14** и виртуальное окружение. Установка ядра не устанавливает Gradio и Plotly:
+Этот путь предназначен для первого запуска готовых моделей в Studio. Ядро библиотеки поддерживает Python **3.12–3.14**; для готовых примеров рекомендуется **Python 3.12**, с которым проверены их внешние model-зависимости.
+
+1. Создайте и активируйте виртуальное окружение:
+
+   ```bash
+   python3.12 -m venv .venv
+   # Linux/macOS
+   source .venv/bin/activate
+   # Windows PowerShell
+   # .venv\Scripts\Activate.ps1
+   ```
+
+2. Установите опубликованное ядро и интерфейс Studio. Эта команда **не** устанавливает примеры, модели, плагины, YAML-файлы и веса:
+
+   ```bash
+   python -m pip install --upgrade pip
+   python -m pip install "chimera-ml[studio]"
+   ```
+
+3. Установите системные **FFmpeg** и **ffprobe**, затем проверьте, что оба доступны через `PATH`:
+
+   ```bash
+   # Debian/Ubuntu
+   sudo apt install ffmpeg
+   ffmpeg -version
+   ffprobe -version
+   ```
+
+4. После публикации тега `v0.4.0` получите исходники соответствующих примеров и установите один или оба пакета. Выполняйте команды из корня репозитория; Poetry и editable-установка не нужны:
+
+   ```bash
+   git clone --branch v0.4.0 https://github.com/markitantov/chimera_ml.git
+   cd chimera_ml
+   python -m pip install ./examples/affective_states_recognition
+   python -m pip install ./examples/oragen
+   ```
+
+   Пока тег не опубликован, используйте исходный архив релиза или согласованный релизный коммит, не утверждая, что `v0.4.0` уже существует. Примеры независимы: устанавливайте только пакет с нужным inference YAML.
+
+5. Проверьте окружение. Установленные plugin entry points обнаруживаются автоматически при запуске команды Chimera ML:
+
+   ```bash
+   python -m pip check
+   chimera-ml plugins list
+   chimera-ml registry list --type inference_steps
+   ```
+
+6. Запустите Studio из корня репозитория. Она автоматически найдёт оба поставляемых `inference.yaml` ниже `examples`:
+
+   ```bash
+   chimera-ml studio
+   ```
+
+   В браузере выберите конфигурацию инференса, загрузите читаемое видео, выберите `auto`, `cpu` или `cuda`, затем нажмите **Run inference**. Первый запуск скачивает нужные pretrained-файлы в кэш конвейера; датасеты и обучение для этого не нужны.
+
+### Запуск вне репозитория
+
+Если текущий каталог не является клоном, передавайте абсолютные пути. `--config-path` можно повторять; альтернативный `--search-root` рекурсивно сканирует один абсолютный каталог:
 
 ```bash
-pip install chimera-ml
-pip install "chimera-ml[studio]"
-```
-
-Extra `studio` добавляет Gradio, Plotly и Jinja2. Ограничения зависимостей ядра зависят от версии Python; см. [установку](../getting-started/installation.md). Для waveform нужны системные **FFmpeg и ffprobe** в `PATH` (`ffmpeg -version`, `ffprobe -version`). Python extra не устанавливает эти исполняемые файлы. Например, в Debian/Ubuntu оба входят в пакет `sudo apt install ffmpeg`.
-
-Из клона репозитория установите нужные плагины:
-
-```bash
-pip install -e examples/affective_states_recognition -e examples/oragen
-pip check
-chimera-ml plugins list
-chimera-ml registry list --type inference_steps
-chimera-ml studio
-```
-
-Примеры фиксируют согласованные версии PyTorch/torchaudio/torchvision/torchcodec и Transformers 4.x. Их установка может изменить версии зависимостей окружения ядра. Используйте окружение, совместимое с обоими манифестами примеров: поддержка Python 3.12–3.14 ядром не гарантирует наличие всех внешних model-зависимостей на каждой платформе. Пакеты и inference keys двух примеров изолированы и могут работать совместно. Инструкции по pretrained weights находятся в README примеров; первый inference может скачать чекпоинты и предобученные экстракторы.
-
-По умолчанию Studio рекурсивно ищет файлы `inference.yaml` в `examples`. Wheel содержит ресурсы Studio, но не исходники примеров, YAML, видео или веса моделей. При запуске из другого каталога укажите пути явно:
-
-```bash
+REPO_DIR="/absolute/path/to/chimera_ml"
 chimera-ml studio \
-  --config-path examples/affective_states_recognition/configs/inference.yaml \
-  --config-path examples/oragen/configs/inference.yaml \
-  --host 127.0.0.1 --port 7860
+  --config-path "$REPO_DIR/examples/affective_states_recognition/configs/inference.yaml" \
+  --config-path "$REPO_DIR/examples/oragen/configs/inference.yaml"
+
+chimera-ml studio --search-root "$REPO_DIR/examples"
 ```
 
-`--config-path` (или `-c`) можно повторять. Остальные параметры: `--search-root`, `--host`, `--port`, `--share`; значения по умолчанию доступны через `chimera-ml studio --help`. Device выбирается **в интерфейсе**, а не CLI-параметром Studio. Выберите inference YAML, устройство `auto`, `cpu` или `cuda`, загрузите видео и нажмите **Run inference**.
+Установленные пакеты примеров предоставляют Python-код и plugin entry points. Клон содержит YAML-файлы и sample media, поэтому это разные требования. Studio входит в основной wheel, но не содержит исходников примеров, конфигураций, видео или весов.
 
-Смена видео или конфигурации очищает overview, оба result timeline, Current Segment, raw predictions/artifacts, диагностику и статус. Старый запрос может закончить вычисления, но после смены выбора его результаты и ошибки отбрасываются. Конфигурации двух примеров переключаются в одном процессе без перезапуска. Waveform текущего видео используется повторно при смене конфигурации и повторном inference; сессия хранит waveform только одного видео.
+## Готовые модели примеров
+
+| Пример | Установка и конфигурация | Веса при первом запуске и вход | Результат Studio |
+| --- | --- | --- | --- |
+| Affective States Recognition | `python -m pip install ./examples/affective_states_recognition`; `examples/affective_states_recognition/configs/inference.yaml` | Скачивает `emoaffectnet.pt` и `lefsa.pt` с Hugging Face в `model_cache/`; Whisper и Ultralytics YOLO также могут скачать свои pretrained-файлы. Нужен читаемый видеофайл; речь и видимые лица дают наиболее полезные сегменты. | Метки/вероятности эмоций и тональности по сегментам, транскрипция и доступность модальностей; signed delta XAI для логитов audio, video и text. |
+| ORAGEN | `python -m pip install ./examples/oragen`; `examples/oragen/configs/inference.yaml` | Скачивает `audio_model.pt`, `image_model.pt` и `multimodal_model.pt` с Hugging Face в `<work_dir>/model_cache/`; Ultralytics YOLO может скачать `yolo26n.pt`. Нужен читаемый аудиовизуальный файл с речью и обнаруживаемыми лицами. | Вероятности пола, оценка возраста, окна и число лиц; signed delta XAI для gender logits audio/image и pre-sigmoid age score. |
+| VA Estimation | `python -m pip install ./examples/va_estimation` | Поставляемого `inference.yaml` и готового Studio-сценария нет. Для обучения/оценки нужны данные задачи и совместимые checkpoints. | В Studio недоступен. |
+
+Resolver checkpoints повторно использует кэшированные файлы при последующих запусках. Сеть нужна, только когда нужный файл ещё не кэширован и не предоставлен локально. Примеры не скачивают тренировочные корпуса для инференса.
 
 ## Интерфейс
 

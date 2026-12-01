@@ -11,8 +11,8 @@ There is no shipped inference YAML. fusion_model, audio_*, fusion_*, and va_* ar
 From the repository root:
 
 ~~~bash
-python -m pip install -e .
-python -m pip install -e examples/va_estimation
+python -m pip install chimera-ml
+python -m pip install ./examples/va_estimation
 chimera-ml plugins list
 chimera-ml registry list --type datamodules
 chimera-ml registry list --type models

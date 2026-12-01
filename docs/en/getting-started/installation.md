@@ -30,7 +30,7 @@ poetry run chimera-ml doctor
 The `docs` group is only needed to build documentation. The example plugins have their own dependencies and should be installed from their directories, for example:
 
 ```bash
-python -m pip install -e examples/va_estimation
+python -m pip install ./examples/va_estimation
 ```
 
 This installs the plugin's entry point (`chimera_ml.plugins`) and makes its datamodule/model/loss/metric/callback factories available at process startup. It does not download the VA dataset or feature files. Follow the path requirements in the example configuration and README before training.
@@ -87,4 +87,4 @@ pip install "chimera-ml[studio]"
 chimera-ml studio
 ```
 
-Studio adds Gradio, Plotly, and Jinja2; core-only installs do not require the UI dependencies. Install system FFmpeg and ffprobe for waveform support. Example plugins declare additional, sometimes pinned model dependencies. See the [Studio guide](../inference/studio.md) for joint example installation, explicit YAML paths, and troubleshooting.
+Studio adds Gradio, Plotly, and Jinja2; core-only installs do not require the UI dependencies. Install system FFmpeg and ffprobe for waveform support. Example plugins declare additional, sometimes pinned model dependencies. For a first video inference with ready models, follow the [Studio Quick Start](../inference/studio.md#quick-start). It covers non-editable example installation, FFmpeg, plugin discovery, YAML discovery, and the interface.
