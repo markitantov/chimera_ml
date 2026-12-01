@@ -130,3 +130,10 @@ chimera-ml inference --input examples/oragen/samples/f_25.mp4 \
 Изолированный пакет — `oragen`, entry point — `oragen = oragen.oragen_plugin:register`. Inference keys примера имеют префикс `oragen_`. Обновите старые YAML names, зависимости (`after`) и вложенные XAI steps. Model keys не изменены. Оба плагина можно установить совместно; см. [руководство Studio](../inference/studio.md).
 
 Имя distribution остаётся `chimera-ml-oragen`. После обновления исходников переустановите пример. Переименование пакета сохраняет имена параметров и совместимость существующих pretrained checkpoints; изменять inference YAML для этого переименования не нужно. Обёртка обучения доступна через `python -m oragen.train`.
+
+Установленный пакет поставляет inference YAML и автоматически добавляет задачу в `chimera-ml studio` из любого каталога. Установка по Git URL требует Git и доступного релизного тега. Python 3.12 рекомендуется для готовых примеров. Каждый inference Studio создаёт новый временный `work_dir`; повторное использование checkpoint cache между запусками не гарантировано.
+
+```bash
+python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/oragen"
+chimera-ml studio
+```

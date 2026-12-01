@@ -34,8 +34,10 @@ Paper = "https://doi.org/10.1016/j.inffus.2026.104207"
 affective_states_recognition = "affective_states_recognition.affective_states_recognition_plugin:register"
 
 [tool.setuptools]
-package-dir = {"" = "src"}
+package-dir = {"" = "src", "affective_states_recognition.configs" = "configs"}
 
-[tool.setuptools.packages.find]
-where = ["src"]
-include = ["affective_states_recognition*"]
+[project.entry-points."chimera_ml.inference_configs"]
+affective_states_recognition = "affective_states_recognition.studio_config:INFERENCE_CONFIG"
+
+[tool.setuptools.package-data]
+"affective_states_recognition.configs" = ["inference.yaml"]

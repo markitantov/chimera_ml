@@ -126,7 +126,9 @@ def workspace(tmp_path_factory):
 
     previous = app.run_inference
     app.run_inference = replay
-    demo = app.create_demo(list(results))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(app, "discover_tasks", lambda *a, **k: ([(key, key) for key in results], []))
+        demo = app.create_demo(list(results))
     try:
         _, url, _ = demo.launch(
             server_name="127.0.0.1",
@@ -491,3 +493,47 @@ def test_inflight_completion_cannot_restore_stale_results(browser_page, workspac
     assert data["xai"] == []
     assert page.get_by_role("button", name="Run inference", exact=True).is_enabled()
     replay_result(page, workspace, "affective_states")
+
+
+@pytest.mark.parametrize("installed", [False, True])
+def test_discovered_task_labels_and_empty_state(tmp_path, monkeypatch, installed):
+    from types import SimpleNamespace
+
+    from playwright.sync_api import expect, sync_playwright
+
+    from chimera_ml.studio import app, discovery
+    from chimera_ml.studio.timeline import load_studio_css, load_studio_head
+
+    resource = tmp_path / "task.yaml"
+    resource.write_text("steps: [{name: print_json_predictions_step}]")
+    entries = [SimpleNamespace(name="example", load=lambda: ("Readable installed task", resource))] if installed else []
+    monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: entries)
+    demo = app.create_demo(search_root=tmp_path)
+    try:
+        _, url, _ = demo.launch(
+            server_name="127.0.0.1",
+            prevent_thread_lock=True,
+            quiet=True,
+            css=load_studio_css(),
+            head=load_studio_head(),
+        )
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path=os.environ.get("STUDIO_CHROME"), args=["--no-sandbox"])
+            page = browser.new_page()
+            page.goto(url)
+            button = page.get_by_role("button", name="Run inference", exact=True)
+            if installed:
+                expect(button).to_be_enabled()
+                expect(page.get_by_label("Inference configuration", exact=True)).to_have_value(
+                    "Readable installed task"
+                )
+            else:
+                expect(button).to_be_disabled()
+                expect(page.get_by_label("Inference configuration", exact=True)).to_have_value(
+                    "No inference tasks found"
+                )
+                expect(page.get_by_role("link", name="Studio Quick Start")).to_be_visible()
+
+            browser.close()
+    finally:
+        demo.close()

@@ -19,6 +19,8 @@ chimera-ml studio
 
 См. [установку](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/getting-started/installation.md) и [руководство Studio](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/inference/studio.md).
 
+Готовые задачи inference требуют отдельной установки example plugins (ORAGEN или Affective States Recognition). Команда `chimera-ml studio` автоматически обнаруживает их конфигурации; см. быстрый старт Studio в документации.
+
 ## Документация
 
 [Начало работы](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/getting-started/index.md) · [Установка](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/getting-started/installation.md) · [Архитектура](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/development/architecture.md) · [Обучение и валидация](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/training/index.md) · [Оценка](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/user-guide/evaluation.md)

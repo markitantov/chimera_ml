@@ -19,6 +19,8 @@ chimera-ml studio
 
 See the [installation guide](https://chimera-ml.readthedocs.io/en/latest/getting-started/installation/) and [Studio guide](https://chimera-ml.readthedocs.io/en/latest/inference/studio/).
 
+Ready inference tasks require separately installed example plugins (ORAGEN or Affective States Recognition). Their packaged configurations are discovered automatically by `chimera-ml studio`; see the Studio Quick Start in the documentation.
+
 ## Documentation
 
 [Getting started](https://chimera-ml.readthedocs.io/en/latest/getting-started/) · [Installation](https://chimera-ml.readthedocs.io/en/latest/getting-started/installation/) · [Architecture](https://chimera-ml.readthedocs.io/en/latest/concepts/architecture/) · [Training and validation](https://chimera-ml.readthedocs.io/en/latest/training/) · [Evaluation](https://chimera-ml.readthedocs.io/en/latest/user-guide/evaluation/)

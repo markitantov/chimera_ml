@@ -6,83 +6,59 @@ Studio is the optional Gradio interface for existing Chimera ML inference pipeli
 
 This path is for a new user who wants to run the supplied models in Studio. The core library supports Python **3.12–3.14**; use **Python 3.12** for the ready-to-run examples, whose external model dependencies are tested with it.
 
-1. Create and activate a virtual environment:
+1. Create a Python 3.12 environment (Linux/macOS):
 
    ```bash
    python3.12 -m venv .venv
-   # Linux/macOS
    source .venv/bin/activate
-   # Windows PowerShell
-   # .venv\Scripts\Activate.ps1
    ```
 
-2. Install the published core and Studio UI. This does **not** install examples, models, plugins, YAML files, or weights:
+   Windows PowerShell:
+
+   ```powershell
+   py -3.12 -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   ```
+
+2. Install Studio and either or both ready example plugins:
 
    ```bash
-   python -m pip install --upgrade pip
    python -m pip install "chimera-ml[studio]"
+   python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/oragen"
+   python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/affective_states_recognition"
    ```
 
-3. Install system **FFmpeg** and **ffprobe**, then confirm that both are on `PATH`:
+   Git URL installation requires Git and an available `v0.4.0` release tag. Alternatively, from a local clone, run `python -m pip install ./examples/oragen` and/or `python -m pip install ./examples/affective_states_recognition`. Neither Poetry nor editable installation is required. The core wheel contains Studio; each example wheel supplies its own Python plugin and inference YAML, without model weights.
 
-   ```bash
-   # Debian/Ubuntu
-   sudo apt install ffmpeg
-   ffmpeg -version
-   ffprobe -version
-   ```
+3. Install system **FFmpeg** (including **ffprobe**) and put both executables on `PATH`. On Debian/Ubuntu use `sudo apt install ffmpeg`. Confirm with `ffmpeg -version` and `ffprobe -version`.
 
-4. After the `v0.4.0` tag is published, obtain the matching example sources and install either or both packages. Run these commands from the repository root; neither Poetry nor an editable installation is needed:
-
-   ```bash
-   git clone --branch v0.4.0 https://github.com/markitantov/chimera_ml.git
-   cd chimera_ml
-   python -m pip install ./examples/affective_states_recognition
-   python -m pip install ./examples/oragen
-   ```
-
-   Until that tag is published, use the released source archive or the approved release commit instead of claiming that `v0.4.0` already exists. Each example is independent: install only the package whose inference YAML you need.
-
-5. Confirm the environment. Installed plugin entry points are discovered automatically when a Chimera ML command starts:
+4. Start from any directory:
 
    ```bash
    python -m pip check
-   chimera-ml plugins list
-   chimera-ml registry list --type inference_steps
-   ```
-
-6. Start Studio from the repository root. It finds both supplied `inference.yaml` files below `examples` automatically:
-
-   ```bash
    chimera-ml studio
    ```
 
-   In the browser, choose an inference configuration, upload a readable video, select `auto`, `cpu`, or `cuda`, then select **Run inference**. The first run downloads required pretrained files into the pipeline work cache; it does not require training datasets or a training run.
+   Installed tasks appear automatically under readable names. Choose a task, upload a video, choose a device and select **Run inference**. Discovery does not construct models or download weights. Inference obtains required pretrained checkpoints; training data and a training run are not needed. Without an available plugin, Studio shows **No inference tasks found** and disables **Run inference**. Diagnostics explain unavailable configurations or registry keys.
 
-### Starting outside the repository
+### Custom configurations and development
 
-When the working directory is not the clone, pass absolute paths. `--config-path` is repeatable; `--search-root` is the alternative that scans one absolute directory recursively:
+Explicit `--config-path` options replace automatic discovery and preserve their order. `--search-root` adds recursive local `inference.yaml` discovery to installed tasks. Identical configurations appear once. These options are optional for installed examples:
 
 ```bash
-REPO_DIR="/absolute/path/to/chimera_ml"
-chimera-ml studio \
-  --config-path "$REPO_DIR/examples/affective_states_recognition/configs/inference.yaml" \
-  --config-path "$REPO_DIR/examples/oragen/configs/inference.yaml"
-
-chimera-ml studio --search-root "$REPO_DIR/examples"
+chimera-ml studio --config-path /absolute/path/to/custom.yaml
+chimera-ml studio --search-root /absolute/path/to/pipelines
 ```
-
-Installed example packages provide Python code and plugin entry points. The clone provides the YAML files and sample media, so those are separate requirements. Studio itself is in the main wheel; it does not bundle example source trees, configurations, videos, or weights.
 
 ## Ready-to-run example models
 
 | Example | Install and configuration | First-run weights and input | Studio result |
 | --- | --- | --- | --- |
 | Affective States Recognition | `python -m pip install ./examples/affective_states_recognition`; `examples/affective_states_recognition/configs/inference.yaml` | Downloads `emoaffectnet.pt` and `lefsa.pt` from Hugging Face into `model_cache/`; Whisper and Ultralytics YOLO may also download their pretrained files. Provide a readable video; speech and visible faces produce the most useful segments. | Emotion and sentiment labels/probabilities by segment, transcript and modality availability; XAI signed deltas for audio, video, and text logits. |
-| ORAGEN | `python -m pip install ./examples/oragen`; `examples/oragen/configs/inference.yaml` | Downloads `audio_model.pt`, `image_model.pt`, and `multimodal_model.pt` from Hugging Face into `<work_dir>/model_cache/`; Ultralytics YOLO may download `yolo26n.pt`. Provide a readable audio-video file with speech and detectable faces. | Gender probabilities, age prediction, windows and face counts; XAI signed deltas for audio/image gender logits and the pre-sigmoid age score. |
+| ORAGEN | `python -m pip install ./examples/oragen`; `examples/oragen/configs/inference.yaml` | Downloads `audio_model.pt`, `image_model.pt`, and `multimodal_model.pt` from Hugging Face into `<work_dir>/checkpoints/`; Ultralytics YOLO may download `yolo26n.pt`. Provide a readable audio-video file with speech and detectable faces. | Gender probabilities, age prediction, windows and face counts; XAI signed deltas for audio/image gender logits and the pre-sigmoid age score. |
 | VA Estimation | `python -m pip install ./examples/va_estimation` | No supplied `inference.yaml` or ready pretrained Studio flow. It needs its task data and compatible checkpoints for training/evaluation. | Not available in Studio. |
 
-The checkpoint resolver reuses cached files on later runs. Network access is required only when a required file is not already cached or supplied locally. The examples do not download training corpora for inference.
+Studio creates a new temporary `work_dir` for every inference. The resolver reuses files only within the configured cache location; reuse of checkpoint caches between Studio runs is not guaranteed. A later run may download the same checkpoints again. External model libraries may maintain their own caches. No training corpora are downloaded for inference.
 
 ## Interface
 

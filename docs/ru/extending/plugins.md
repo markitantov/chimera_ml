@@ -55,3 +55,32 @@ chimera-ml registry list --type models
 ```
 
 После установки YAML может использовать `model: {name: plugin_model, params: {input_dim: 16, output_dim: 2}}`. Точка входа загружается в новом процессе CLI; декоратора в интерактивной сессии недостаточно.
+
+## Задачи Studio в пакете
+
+Для готовой задачи inference добавьте отдельную точку входа `chimera_ml.inference_configs`. Регистрацию фабрик шагов через `chimera_ml.plugins` сохраните. Studio загружает пару `(display_name, resource_path)`, не вызывая фабрики. Храните единственный канонический YAML в каталоге `configs/` примера. При установке сопоставьте его пространству имён пакета:
+
+```toml
+[project.entry-points."chimera_ml.inference_configs"]
+my_task = "my_plugin.studio_config:INFERENCE_CONFIG"
+
+[tool.setuptools]
+package-dir = {"" = "src", "my_plugin.configs" = "configs"}
+
+[tool.setuptools.package-data]
+"my_plugin.configs" = ["inference.yaml"]
+```
+
+```python
+# setup.py: discover code packages and add the configuration namespace.
+from setuptools import find_namespace_packages, setup
+
+setup(packages=[*find_namespace_packages(where="src", include=["my_plugin*"]), "my_plugin.configs"])
+```
+
+```python
+# src/my_plugin/studio_config.py
+from importlib.resources import files
+
+INFERENCE_CONFIG = ("My task", files("my_plugin.configs").joinpath("inference.yaml"))
+```

@@ -134,3 +134,10 @@ For a first ready-model run, install this package with `python -m pip install ./
 The isolated package is `oragen` and its entry point is `oragen = oragen.oragen_plugin:register`. Example inference keys use the `oragen_` prefix. Update older YAML names, dependencies (`after`), and nested XAI step names. The model keys are unchanged. Both plugins can be installed together; see the [Studio guide](../inference/studio.md).
 
 The distribution name remains `chimera-ml-oragen`. Reinstall the example after updating its sources. The package rename preserves checkpoint parameter names and existing pretrained weights; no inference YAML changes are required for this rename. The training wrapper is available as `python -m oragen.train`.
+
+The installed package includes its inference YAML and automatically adds its task to `chimera-ml studio` from any directory. Git URL installation requires Git and an available release tag. Python 3.12 is recommended for ready examples. Every Studio inference creates a new temporary `work_dir`; checkpoint cache reuse between runs is not guaranteed.
+
+```bash
+python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/oragen"
+chimera-ml studio
+```

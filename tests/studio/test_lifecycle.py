@@ -18,6 +18,7 @@ def callbacks(monkeypatch):
         return {"peaks": [], "duration": 4, "status": "Ready"}
 
     monkeypatch.setattr(app, "extract_waveform", waveform)
+    monkeypatch.setattr(app, "discover_tasks", lambda *a, **k: ([("First", "first"), ("Second", "second")], []))
     demo = app.create_demo(["first", "second"])
     functions = {item.fn.__name__: item.fn for item in demo.fns.values() if item.fn}
     state = next(block.value for block in demo.blocks.values() if block.__class__.__name__ == "State")

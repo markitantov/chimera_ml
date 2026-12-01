@@ -10,6 +10,8 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Added
 
+- Studio automatically discovers available installed inference tasks from packaged example configurations.
+
 - Optional Studio extra and CLI for interactive multimodal inference, with a unified workspace for overview, timeline, XAI, waveform playback, zooming, panning, aggregated and raw segments, current-segment metadata, result invalidation, waveform reuse, and browser acceptance coverage.
 - English and Russian component-interaction diagrams and concise bilingual documentation for Studio, inference, XAI, examples, and plugin packaging.
 

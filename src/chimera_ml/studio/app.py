@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from .discovery import discover_tasks
 from .inference import discover_inference_configs, json_safe, run_inference
 from .predictions import build_prediction_overview, extract_timeline, render_prediction_overview
 from .timeline import (
@@ -49,7 +50,8 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
     except ImportError as exc:
         raise RuntimeError("Studio requires Gradio. Install it with: pip install 'chimera-ml[studio]'") from exc
 
-    choices = config_paths or discover_inference_configs(search_root)
+    choices, diagnostics = discover_tasks(config_paths, search_root=search_root)
+    initial_config = choices[0][1] if choices else None
 
     empty_waveform = {"peaks": [], "status": "Upload a video to inspect its audio track."}
 
@@ -74,7 +76,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             "",
             "",
             "Ready" if input_path else "Waiting for input",
-            gr.update(interactive=True),
+            gr.update(interactive=bool(choices)),
         )
 
     def execute(
@@ -91,7 +93,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 if not input_path
                 else "Select an inference YAML configuration."
             )
-            yield (*((gr.skip(),) * 5), message, "Waiting for input", gr.update(interactive=True))
+            yield (*((gr.skip(),) * 5), message, "Waiting for input", gr.update(interactive=bool(choices)))
             return
 
         yield (*((gr.skip(),) * 6), "Running inference…", gr.update(interactive=False))
@@ -105,7 +107,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 json.dumps(result["artifacts"], indent=2, ensure_ascii=False),
                 "",
                 "Inference complete",
-                gr.update(interactive=True),
+                gr.update(interactive=bool(choices)),
             )
         except Exception as exc:
             outputs = (
@@ -116,7 +118,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 "",
                 f"{type(exc).__name__}: {exc}",
                 "Failed — see technical data",
-                gr.update(interactive=True),
+                gr.update(interactive=bool(choices)),
             )
 
         # A reset mutates this session's state even while inference is running.
@@ -126,7 +128,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         session = gr.State(
             {
                 "revision": 0,
-                "selection": (None, choices[0] if choices else None),
+                "selection": (None, initial_config),
                 "waveform": empty_waveform,
                 "waveform_path": None,
             }
@@ -134,15 +136,29 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         gr.HTML(render_template("header.html", {}))
         with gr.Row(elem_classes="studio-topbar"):
             config = gr.Dropdown(
-                choices=choices,
-                value=choices[0] if choices else None,
+                choices=choices or [("No inference tasks found", "")],
+                value=initial_config if choices else "",
+                interactive=bool(choices),
                 label="Inference configuration",
                 scale=5,
                 min_width=240,
             )
             device = gr.Dropdown(choices=["auto", "cpu", "cuda"], value="auto", label="Device", scale=1, min_width=100)
-            run_button = gr.Button("Run inference", variant="primary", scale=1, min_width=150, elem_id="studio-run")
+            run_button = gr.Button(
+                "Run inference",
+                variant="primary",
+                scale=1,
+                min_width=150,
+                elem_id="studio-run",
+                interactive=bool(choices),
+            )
             status = gr.Markdown("Ready", elem_id="studio-status")
+
+        if not choices:
+            gr.Markdown(
+                "No inference tasks found. Install an example plugin. "
+                "[Studio Quick Start](https://chimera-ml.readthedocs.io/en/latest/inference/studio/)"
+            )
 
         with gr.Row(elem_classes="studio-main-area"):
             with gr.Column(scale=1, elem_classes="studio-video-column"):
@@ -156,11 +172,11 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             value=render_workspace({}, {"peaks": [], "status": "Upload a video to inspect its audio track."}),
             elem_id="studio-workspace",
         )
-        with gr.Accordion("Technical data & full XAI artifact", open=False):
+        with gr.Accordion("Technical data & full XAI artifact", open=bool(diagnostics)):
             xai_overview = gr.HTML(value=render_xai_overview(None), elem_id="studio-xai-overview")
             raw_predictions = gr.JSON(label="Raw predictions")
             artifacts = gr.Code(label="Raw inference artifacts", language="json")
-            errors = gr.Textbox(label="Diagnostics and errors", interactive=False)
+            errors = gr.Textbox(value="\n".join(diagnostics), label="Diagnostics and errors", interactive=False)
 
         outputs = [overview, raw_predictions, timeline, xai_overview, artifacts, errors, status, run_button]
         for source in (video, config):

@@ -22,7 +22,11 @@ def test_example_packages_and_imports_are_isolated():
         namespace = name
         assert metadata["project"]["name"] == EXAMPLE_DISTRIBUTIONS[name]
         assert not (project / "src" / f"chimera_{name}").exists()
-        assert metadata["tool"]["setuptools"]["packages"]["find"]["include"] == [f"{namespace}*"]
+        if name == "va_estimation":
+            assert metadata["tool"]["setuptools"]["packages"]["find"]["include"] == [f"{namespace}*"]
+        else:
+            assert metadata["tool"]["setuptools"]["package-dir"][f"{name}.configs"] == "configs"
+
         entrypoint = metadata["project"]["entry-points"]["chimera_ml.plugins"][name]
         assert entrypoint == f"{namespace}.{name}_plugin:register"
         assert "py-modules" not in metadata["tool"]["setuptools"]
@@ -88,3 +92,18 @@ def test_example_dynamic_registration_targets_exist_in_named_package():
         for module in modules:
             assert module.startswith(f"{name}.")
             assert source_root.joinpath(*module.split(".")).with_suffix(".py").is_file(), module
+
+
+def test_packaged_studio_tasks_have_one_canonical_configuration():
+    for name in EXAMPLE_PACKAGES:
+        project = EXAMPLES / name
+        metadata = tomllib.loads((project / "pyproject.toml").read_text())
+        entries = metadata["project"]["entry-points"].get("chimera_ml.inference_configs", {})
+        if name == "va_estimation":
+            assert not entries
+            continue
+
+        assert entries == {name: f"{name}.studio_config:INFERENCE_CONFIG"}
+        assert metadata["tool"]["setuptools"]["package-data"][f"{name}.configs"] == ["inference.yaml"]
+        assert (project / "configs" / "inference.yaml").is_file()
+        assert not (project / "src" / name / "configs" / "inference.yaml").exists()

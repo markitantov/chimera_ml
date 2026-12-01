@@ -34,8 +34,10 @@ Paper = "https://doi.org/10.1016/j.eswa.2025.127473"
 oragen = "oragen.oragen_plugin:register"
 
 [tool.setuptools]
-package-dir = {"" = "src"}
+package-dir = {"" = "src", "oragen.configs" = "configs"}
 
-[tool.setuptools.packages.find]
-where = ["src"]
-include = ["oragen*"]
+[project.entry-points."chimera_ml.inference_configs"]
+oragen = "oragen.studio_config:INFERENCE_CONFIG"
+
+[tool.setuptools.package-data]
+"oragen.configs" = ["inference.yaml"]

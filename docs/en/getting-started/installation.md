@@ -13,6 +13,14 @@ python -m pip install --upgrade pip
 python -m pip install chimera-ml
 ```
 
+Windows PowerShell (Python 3.12):
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install "chimera-ml[studio]"
+```
+
 The two installed entry points are equivalent:
 
 ```bash
@@ -88,3 +96,5 @@ chimera-ml studio
 ```
 
 Studio adds Gradio, Plotly, and Jinja2; core-only installs do not require the UI dependencies. Install system FFmpeg and ffprobe for waveform support. Example plugins declare additional, sometimes pinned model dependencies. For a first video inference with ready models, follow the [Studio Quick Start](../inference/studio.md#quick-start). It covers non-editable example installation, FFmpeg, plugin discovery, YAML discovery, and the interface.
+
+Ready inference tasks need separately installed example plugins. Their YAML configurations are included in their wheels and discovered automatically from any working directory. `chimera-ml[studio]` alone opens an empty task list; VA Estimation has no ready inference task. See the Quick Start above for Git URL and local installation commands.

@@ -68,3 +68,32 @@ chimera-ml registry list --type models
 ```
 
 Then use `model: {name: plugin_model, params: {input_dim: 16, output_dim: 2}}`. The entry point is loaded in a new process; a decorator run only in an interactive Python session is not enough for `chimera-ml train`.
+
+## Packaged Studio tasks
+
+To expose a ready inference task, add a separate `chimera_ml.inference_configs` entry point. Keep the existing `chimera_ml.plugins` registration for inference step factories. Studio loads a `(display_name, resource_path)` pair without invoking those factories. Keep the canonical YAML in the example’s `configs/` directory. Map it to a package namespace during installation:
+
+```toml
+[project.entry-points."chimera_ml.inference_configs"]
+my_task = "my_plugin.studio_config:INFERENCE_CONFIG"
+
+[tool.setuptools]
+package-dir = {"" = "src", "my_plugin.configs" = "configs"}
+
+[tool.setuptools.package-data]
+"my_plugin.configs" = ["inference.yaml"]
+```
+
+```python
+# setup.py: discover code packages and add the configuration namespace.
+from setuptools import find_namespace_packages, setup
+
+setup(packages=[*find_namespace_packages(where="src", include=["my_plugin*"]), "my_plugin.configs"])
+```
+
+```python
+# src/my_plugin/studio_config.py
+from importlib.resources import files
+
+INFERENCE_CONFIG = ("My task", files("my_plugin.configs").joinpath("inference.yaml"))
+```
