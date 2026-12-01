@@ -6,16 +6,17 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-01
+
 ### Added
 
-- Optional Studio extra and CLI for interactive multimodal inference, with a unified workspace for overview, timeline, XAI, waveform playback, zooming, panning, aggregated and raw segments, current-segment metadata, and browser acceptance coverage.
+- Optional Studio extra and CLI for interactive multimodal inference, with a unified workspace for overview, timeline, XAI, waveform playback, zooming, panning, aggregated and raw segments, current-segment metadata, result invalidation, waveform reuse, and browser acceptance coverage.
 - English and Russian component-interaction diagrams and concise bilingual documentation for Studio, inference, XAI, examples, and plugin packaging.
 
 ### Changed
 
 - Declared support for Python 3.12–3.14 and aligned supported dependency ranges, including MLflow 2 and 3 compatibility coverage.
 - Isolated Affective States Recognition, ORAGEN, and VA Estimation example packages under their own import namespaces while retaining distribution names and training/model/component registry keys; Affective States Recognition and ORAGEN inference-step keys now use unique prefixes.
-- Added Studio result invalidation and current-video waveform reuse as part of its unified inference workspace.
 
 ### Fixed
 

@@ -1,6 +1,6 @@
 # Chimera ML
 
-[English](README.md) | [Русский](README.ru.md)
+[English](https://github.com/markitantov/chimera_ml/blob/main/README.md) | [Русский](https://github.com/markitantov/chimera_ml/blob/main/README.ru.md)
 
 **Chimera ML — Cross-modal Hierarchical Merging of Embeddings and Representations** is a configuration-driven machine learning framework for unimodal and multimodal models, training, validation, evaluation, inference, plugin-based extensions, explainable AI, and the optional Studio interface.
 
@@ -17,25 +17,25 @@ pip install "chimera-ml[studio]"
 chimera-ml studio
 ```
 
-See the [installation guide](https://chimera-ml.readthedocs.io/en/latest/getting-started/installation/) and [Studio guide](docs/en/inference/studio.md).
+See the [installation guide](https://chimera-ml.readthedocs.io/en/latest/getting-started/installation/) and [Studio guide](https://chimera-ml.readthedocs.io/en/latest/inference/studio/).
 
 ## Documentation
 
 [Getting started](https://chimera-ml.readthedocs.io/en/latest/getting-started/) · [Installation](https://chimera-ml.readthedocs.io/en/latest/getting-started/installation/) · [Architecture](https://chimera-ml.readthedocs.io/en/latest/concepts/architecture/) · [Training and validation](https://chimera-ml.readthedocs.io/en/latest/training/) · [Evaluation](https://chimera-ml.readthedocs.io/en/latest/user-guide/evaluation/)
 
-[Inference](https://chimera-ml.readthedocs.io/en/latest/user-guide/inference/) · [Studio](docs/en/inference/studio.md) · [Explainable AI](https://chimera-ml.readthedocs.io/en/latest/user-guide/xai/) · [Models and fusion architectures](https://chimera-ml.readthedocs.io/en/latest/components/fusion/) · [Plugin development](https://chimera-ml.readthedocs.io/en/latest/extending/plugins/) · [CLI reference](https://chimera-ml.readthedocs.io/en/latest/cli/reference/) · [Hyperparameter sweeps](https://chimera-ml.readthedocs.io/en/latest/user-guide/sweeps/)
+[Inference](https://chimera-ml.readthedocs.io/en/latest/user-guide/inference/) · [Studio](https://chimera-ml.readthedocs.io/en/latest/inference/studio/) · [Explainable AI](https://chimera-ml.readthedocs.io/en/latest/user-guide/xai/) · [Models and fusion architectures](https://chimera-ml.readthedocs.io/en/latest/components/fusion/) · [Plugin development](https://chimera-ml.readthedocs.io/en/latest/extending/plugins/) · [CLI reference](https://chimera-ml.readthedocs.io/en/latest/cli/reference/) · [Hyperparameter sweeps](https://chimera-ml.readthedocs.io/en/latest/user-guide/sweeps/)
 
 ## Architecture
 
 ### Training and Validation Component Interaction
 
-[![Training and Validation Component Interaction](docs/en/assets/architecture/training-validation.png)](docs/en/assets/architecture/training-validation.pdf)
+[![Training and Validation Component Interaction](https://raw.githubusercontent.com/markitantov/chimera_ml/main/docs/en/assets/architecture/training-validation.png)](https://github.com/markitantov/chimera_ml/blob/main/docs/en/assets/architecture/training-validation.pdf)
 
 See [architecture](https://chimera-ml.readthedocs.io/en/latest/concepts/architecture/) and [training and validation](https://chimera-ml.readthedocs.io/en/latest/training/).
 
 ### Inference and XAI Component Interaction
 
-[![Inference and XAI Component Interaction](docs/en/assets/architecture/inference-xai.png)](docs/en/assets/architecture/inference-xai.pdf)
+[![Inference and XAI Component Interaction](https://raw.githubusercontent.com/markitantov/chimera_ml/main/docs/en/assets/architecture/inference-xai.png)](https://github.com/markitantov/chimera_ml/blob/main/docs/en/assets/architecture/inference-xai.pdf)
 
 See [architecture](https://chimera-ml.readthedocs.io/en/latest/concepts/architecture/) and the [inference pipeline](https://chimera-ml.readthedocs.io/en/latest/inference/pipeline/).
 
@@ -43,13 +43,13 @@ See [architecture](https://chimera-ml.readthedocs.io/en/latest/concepts/architec
 
 | Example | Task | Supported workflows | Documentation | Source code |
 | --- | --- | --- | --- | --- |
-| Affective States Recognition | Emotion and sentiment recognition | Training, evaluation, inference, XAI, Studio | [Tutorial](https://chimera-ml.readthedocs.io/en/latest/tutorials/affective-states-recognition/) | [Directory](examples/affective_states_recognition/) · [README](examples/affective_states_recognition/README.md) |
-| ORAGEN | Audio-visual gender recognition and age estimation | Training, evaluation, inference, XAI, Studio | [Tutorial](https://chimera-ml.readthedocs.io/en/latest/tutorials/oragen/) | [Directory](examples/oragen/) · [README](examples/oragen/README.md) |
-| VA Estimation | Valence-arousal estimation | Training, evaluation | [Tutorial](https://chimera-ml.readthedocs.io/en/latest/tutorials/va-estimation/) | [Directory](examples/va_estimation/) · [README](examples/va_estimation/README.md) |
+| Affective States Recognition | Emotion and sentiment recognition | Training, evaluation, inference, XAI, Studio | [Tutorial](https://chimera-ml.readthedocs.io/en/latest/tutorials/affective-states-recognition/) | [Directory](https://github.com/markitantov/chimera_ml/tree/main/examples/affective_states_recognition/) · [README](https://github.com/markitantov/chimera_ml/blob/main/examples/affective_states_recognition/README.md) |
+| ORAGEN | Audio-visual gender recognition and age estimation | Training, evaluation, inference, XAI, Studio | [Tutorial](https://chimera-ml.readthedocs.io/en/latest/tutorials/oragen/) | [Directory](https://github.com/markitantov/chimera_ml/tree/main/examples/oragen/) · [README](https://github.com/markitantov/chimera_ml/blob/main/examples/oragen/README.md) |
+| VA Estimation | Valence-arousal estimation | Training, evaluation | [Tutorial](https://chimera-ml.readthedocs.io/en/latest/tutorials/va-estimation/) | [Directory](https://github.com/markitantov/chimera_ml/tree/main/examples/va_estimation/) · [README](https://github.com/markitantov/chimera_ml/blob/main/examples/va_estimation/README.md) |
 
 ## License
 
-Chimera ML is distributed under the [MIT License](LICENSE).
+Chimera ML is distributed under the [MIT License](https://github.com/markitantov/chimera_ml/blob/main/LICENSE).
 
 ## Citation
 

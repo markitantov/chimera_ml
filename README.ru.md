@@ -1,6 +1,6 @@
 # Chimera ML
 
-[English](README.md) | [Русский](README.ru.md)
+[English](https://github.com/markitantov/chimera_ml/blob/main/README.md) | [Русский](https://github.com/markitantov/chimera_ml/blob/main/README.ru.md)
 
 **Chimera ML — Cross-modal Hierarchical Merging of Embeddings and Representations** — конфигурационный фреймворк машинного обучения для одномодальных и мультимодальных моделей, обучения, валидации, оценки, инференса, расширений через плагины, объяснимого ИИ и опционального интерфейса Studio.
 
@@ -17,39 +17,39 @@ pip install "chimera-ml[studio]"
 chimera-ml studio
 ```
 
-См. [установку](docs/ru/getting-started/installation.md) и [руководство Studio](docs/ru/inference/studio.md).
+См. [установку](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/getting-started/installation.md) и [руководство Studio](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/inference/studio.md).
 
 ## Документация
 
-[Начало работы](docs/ru/getting-started/index.md) · [Установка](docs/ru/getting-started/installation.md) · [Архитектура](docs/ru/development/architecture.md) · [Обучение и валидация](docs/ru/training/index.md) · [Оценка](docs/ru/user-guide/evaluation.md)
+[Начало работы](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/getting-started/index.md) · [Установка](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/getting-started/installation.md) · [Архитектура](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/development/architecture.md) · [Обучение и валидация](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/training/index.md) · [Оценка](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/user-guide/evaluation.md)
 
-[Инференс](docs/ru/user-guide/inference.md) · [Studio](docs/ru/inference/studio.md) · [Объяснимый ИИ](docs/ru/user-guide/xai.md) · [Модели и архитектуры слияния](docs/ru/components/fusion.md) · [Разработка плагинов](docs/ru/extending/plugins.md) · [Справочник CLI](docs/ru/cli/reference.md) · [Переборы гиперпараметров](docs/ru/user-guide/sweeps.md)
+[Инференс](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/user-guide/inference.md) · [Studio](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/inference/studio.md) · [Объяснимый ИИ](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/user-guide/xai.md) · [Модели и архитектуры слияния](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/components/fusion.md) · [Разработка плагинов](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/extending/plugins.md) · [Справочник CLI](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/cli/reference.md) · [Переборы гиперпараметров](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/user-guide/sweeps.md)
 
 ## Архитектура
 
 ### Взаимодействие компонентов при обучении и валидации
 
-[![Взаимодействие компонентов при обучении и валидации](docs/ru/assets/architecture/training-validation.png)](docs/ru/assets/architecture/training-validation.pdf)
+[![Взаимодействие компонентов при обучении и валидации](https://raw.githubusercontent.com/markitantov/chimera_ml/main/docs/ru/assets/architecture/training-validation.png)](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/assets/architecture/training-validation.pdf)
 
-См. [архитектуру](docs/ru/development/architecture.md) и [обучение и валидацию](docs/ru/training/index.md).
+См. [архитектуру](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/development/architecture.md) и [обучение и валидацию](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/training/index.md).
 
 ### Взаимодействие компонентов при инференсе и XAI
 
-[![Взаимодействие компонентов при инференсе и XAI](docs/ru/assets/architecture/inference-xai.png)](docs/ru/assets/architecture/inference-xai.pdf)
+[![Взаимодействие компонентов при инференсе и XAI](https://raw.githubusercontent.com/markitantov/chimera_ml/main/docs/ru/assets/architecture/inference-xai.png)](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/assets/architecture/inference-xai.pdf)
 
-См. [архитектуру](docs/ru/development/architecture.md) и [конвейер инференса](docs/ru/inference/pipeline.md).
+См. [архитектуру](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/development/architecture.md) и [конвейер инференса](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/inference/pipeline.md).
 
 ## Примеры
 
 | Пример | Задача | Поддерживаемые сценарии | Документация | Исходный код |
 | --- | --- | --- | --- | --- |
-| Affective States Recognition | Распознавание эмоций и тональности | Обучение, оценка, инференс, XAI, Studio | [Tutorial](docs/ru/tutorials/affective-states-recognition.md) | [Каталог](examples/affective_states_recognition/) · [README](examples/affective_states_recognition/README.md) |
-| ORAGEN | Аудиовизуальное распознавание пола и оценка возраста | Обучение, оценка, инференс, XAI, Studio | [Tutorial](docs/ru/tutorials/oragen.md) | [Каталог](examples/oragen/) · [README](examples/oragen/README.md) |
-| VA Estimation | Оценка valence-arousal | Обучение, оценка | [Tutorial](docs/ru/tutorials/va-estimation.md) | [Каталог](examples/va_estimation/) · [README](examples/va_estimation/README.md) |
+| Affective States Recognition | Распознавание эмоций и тональности | Обучение, оценка, инференс, XAI, Studio | [Tutorial](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/tutorials/affective-states-recognition.md) | [Каталог](https://github.com/markitantov/chimera_ml/tree/main/examples/affective_states_recognition/) · [README](https://github.com/markitantov/chimera_ml/blob/main/examples/affective_states_recognition/README.md) |
+| ORAGEN | Аудиовизуальное распознавание пола и оценка возраста | Обучение, оценка, инференс, XAI, Studio | [Tutorial](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/tutorials/oragen.md) | [Каталог](https://github.com/markitantov/chimera_ml/tree/main/examples/oragen/) · [README](https://github.com/markitantov/chimera_ml/blob/main/examples/oragen/README.md) |
+| VA Estimation | Оценка valence-arousal | Обучение, оценка | [Tutorial](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/tutorials/va-estimation.md) | [Каталог](https://github.com/markitantov/chimera_ml/tree/main/examples/va_estimation/) · [README](https://github.com/markitantov/chimera_ml/blob/main/examples/va_estimation/README.md) |
 
 ## Лицензия
 
-Chimera ML распространяется по [лицензии MIT](LICENSE).
+Chimera ML распространяется по [лицензии MIT](https://github.com/markitantov/chimera_ml/blob/main/LICENSE).
 
 ## Цитирование
 
