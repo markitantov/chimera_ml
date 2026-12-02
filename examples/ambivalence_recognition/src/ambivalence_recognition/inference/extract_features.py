@@ -116,12 +116,11 @@ class ExtractAudioFeaturesStep:
         timings = StageTimings(ctx.device)
         with timings.measure("Audio features"):
             samples = ctx.get_artifact("audio_waveform")
-            if samples is None:
-                samples = torch.as_tensor(ctx.get_artifact("ambivalence_recognition_audio_samples", []))
             signal = None
-            if samples.numel():
+            if samples is not None and samples.numel():
                 self._init_extractors(ctx)
-                signal = self._audio_extractor(samples.detach().cpu().numpy())
+                signal = self._audio_extractor(samples)
+                self._audio_extractor = None
 
             ctx.set_artifact(
                 "ambivalence_recognition_audio", None if signal is None else tuple(x.cpu() for x in signal)
@@ -167,9 +166,9 @@ class ExtractTextFeaturesStep:
             if transcript:
                 self._init_extractors(ctx)
                 signal = self._text_extractor(transcript)
+                self._text_extractor = None
 
             ctx.set_artifact("ambivalence_recognition_text", None if signal is None else tuple(x.cpu() for x in signal))
-            ctx.set_artifact("ambivalence_recognition_transcript", transcript or None)
 
         ctx.set_artifact("ambivalence_recognition_text_timings", timings.steps)
         return ctx

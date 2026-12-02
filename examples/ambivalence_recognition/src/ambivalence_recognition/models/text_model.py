@@ -2,7 +2,6 @@ import json
 from pathlib import Path
 
 import torch
-
 from chimera_ml.core.batch import Batch
 from chimera_ml.core.types import ModelOutput
 from chimera_ml.models.base import BaseModel
@@ -15,7 +14,10 @@ class TextModel(BaseModel):
 
         super().__init__()
         model, loading_info = RobertaForSequenceClassification.from_pretrained(
-            None, config=config, state_dict=load_file(str(checkpoint_path)), output_loading_info=True,
+            None,
+            config=config,
+            state_dict=load_file(str(checkpoint_path)),
+            output_loading_info=True,
         )
         if any(loading_info.values()):
             raise RuntimeError(f"RoBERTa checkpoint did not load strictly: {loading_info}")

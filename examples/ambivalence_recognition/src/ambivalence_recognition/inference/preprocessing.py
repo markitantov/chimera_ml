@@ -22,7 +22,6 @@ class ExtractAudioStep:
             ctx.set_artifact("audio_waveform", torch.from_numpy(samples))
             ctx.set_artifact("audio_sample_rate", 16000)
             ctx.set_artifact("audio_num_samples", int(samples.size))
-            ctx.set_artifact("ambivalence_recognition_audio_samples", samples)
 
         ctx.set_artifact("ambivalence_recognition_audio_extraction_timings", timings.steps)
         return ctx
@@ -53,11 +52,10 @@ class TranscribeAudioStep:
                 transcription = self._transcribe(waveform, int(ctx.get_artifact("audio_sample_rate")), ctx.device)
 
         ctx.set_artifact("transcription", transcription.strip())
-        ctx.set_artifact("ambivalence_recognition_transcript", transcription.strip())
         ctx.set_artifact("ambivalence_recognition_transcription_timings", timings.steps)
         return ctx
 
-    def _load_pipeline(self, device: str) -> Any:
+    def _load_pipeline(self, device: str | torch.device) -> Any:
         if self._pipeline is not None:
             return self._pipeline
 
@@ -68,14 +66,11 @@ class TranscribeAudioStep:
                 kwargs["return_attention_mask"] = True
                 return super().__call__(*args, **kwargs)
 
-        pipeline_device = -1
-        if str(device).startswith("cuda") and torch.cuda.is_available():
-            pipeline_device = int(str(device).split(":", 1)[1]) if ":" in str(device) else 0
         self._pipeline = pipeline(
             "automatic-speech-recognition",
             model=self.model_name,
             revision=self.revision,
-            device=pipeline_device,
+            device=torch.device(device),
             feature_extractor=MaskedWhisperFeatures.from_pretrained(self.model_name, revision=self.revision),
             chunk_length_s=self.chunk_length_s,
             model_kwargs={"use_safetensors": True},

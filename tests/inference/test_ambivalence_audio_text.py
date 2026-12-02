@@ -58,4 +58,19 @@ def test_transcribe_step_handles_empty_audio_without_loading_whisper(ambivalence
     context.set_artifact("audio_sample_rate", 16000)
     step.run(context)
     assert context.get_artifact("transcription") == ""
+    assert "ambivalence_recognition_transcript" not in context.artifacts
     assert step._pipeline is None
+
+
+def test_transcribe_step_publishes_only_standard_transcription(ambivalence_modules, tmp_path):
+    preprocessing = ambivalence_modules[2]
+    from chimera_ml.inference import InferenceContext
+
+    step = preprocessing.TranscribeAudioStep()
+    step._transcribe = lambda waveform, sample_rate, device: " hello "
+    context = InferenceContext(tmp_path / "video.mp4", tmp_path, "cpu", {})
+    context.set_artifact("audio_waveform", torch.ones(8))
+    context.set_artifact("audio_sample_rate", 16000)
+    step.run(context)
+    assert context.get_artifact("transcription") == "hello"
+    assert "ambivalence_recognition_transcript" not in context.artifacts

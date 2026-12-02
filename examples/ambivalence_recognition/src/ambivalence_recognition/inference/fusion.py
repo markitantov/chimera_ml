@@ -6,7 +6,6 @@ from pathlib import Path
 from time import perf_counter
 from typing import Any
 
-import numpy as np
 import torch
 from chimera_ml.core.batch import Batch
 from chimera_ml.core.registry import INFERENCE_STEPS, MODELS
@@ -129,7 +128,7 @@ class FusionStep:
                 "prediction_scope": "video-level prediction",
                 "sample_id": "video-0",
                 "modalities": availability,
-                "transcript": ctx.get_artifact("transcription", ctx.get_artifact("ambivalence_recognition_transcript")),
+                "transcript": ctx.get_artifact("transcription"),
             }
             ctx.set_artifact("ambivalence_recognition_logits", output.preds.cpu().tolist())
             ctx.set_artifact("ambivalence_recognition_shapes", shapes)
@@ -165,7 +164,6 @@ class FusionStep:
                 "duration_seconds": duration,
             },
         )
-        ctx.set_artifact("ambivalence_recognition_audio_samples", np.empty(0, dtype=np.float32))
         return ctx
 
 
