@@ -7,7 +7,7 @@ from PIL import Image
 import torch
 from torch import nn
 
-from ambivalence_recognition.inference.utils import report, require_file
+from ambivalence_recognition.inference.utils import report
 
 
 class FaceEncoderLayer(nn.Module):
@@ -151,14 +151,14 @@ def extract_face_sequence(frames, detector, extractor, device, config):
 
 
 
-def load_face_models(weights, device):
+def load_face_models(detector_path, extractor_path, checkpoint_path, device):
     from ultralytics import YOLO
 
-    detector = YOLO(str(require_file(weights / "yolov8n-face.pt")), task="detect")
+    detector = YOLO(str(detector_path), task="detect")
     extractor = torch.jit.load(
-        str(require_file(weights / "torchscript_model_0_66_37_wo_gl.pth")), map_location=device,
+        str(extractor_path), map_location=device,
     ).eval()
-    checkpoint = torch.load(require_file(weights / "best_face_model.pt"), map_location="cpu", weights_only=True)
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     return detector, extractor, checkpoint
 
 

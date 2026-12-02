@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -8,42 +10,20 @@ from random import Random
 import subprocess
 import sys
 from time import perf_counter
+from typing import TYPE_CHECKING
 
 import numpy as np
 import torch
+
+if TYPE_CHECKING:
+    from chimera_ml.inference import InferenceContext
 
 
 SAMPLE_RATE = 16000
 
 
-def require_file(path: Path) -> Path:
-    if not path.is_file():
-        raise FileNotFoundError(f"Model file not found: {path}")
-    return path
-
-
 def report(message: str) -> None:
     print(message, file=sys.stderr, flush=True)
-
-
-def cached_hf_model(repo_id: str, revision: str, files: tuple[str, ...]) -> Path:
-    from huggingface_hub import snapshot_download
-    from huggingface_hub.errors import LocalEntryNotFoundError
-
-    options = {"repo_id": repo_id, "revision": revision, "allow_patterns": files}
-    try:
-        model_dir = Path(snapshot_download(**options, local_files_only=True))
-    except LocalEntryNotFoundError:
-        pass
-    else:
-        if all((model_dir / filename).is_file() for filename in files):
-            return model_dir
-
-    report(f"  Downloading missing files for {repo_id} to the Hugging Face cache")
-    model_dir = Path(snapshot_download(**options))
-    for filename in files:
-        require_file(model_dir / filename)
-    return model_dir
 
 
 class StageTimings:
@@ -146,41 +126,18 @@ def read_audio(video: Path) -> np.ndarray:
     return np.frombuffer(result.stdout, dtype="<f4").copy()
 
 
-def prepare_weight_directory(ctx, modality):
-    """Arrange resolved files under the filenames expected by the unmodified loaders."""
-    import shutil
-
-    filenames = {
-        "face": {
-            "face_detector": "yolov8n-face.pt",
-            "face_extractor": "torchscript_model_0_66_37_wo_gl.pth",
-            "face": "best_face_model.pt",
-        },
-        "scene": {"scene": "mamba_trial_0758.pt"},
-        "audio": {"audio": "a_bimamba_bc2c58ce_24.pt"},
-        "text": {
-            "text": "roberta_bah/model.safetensors",
-            "text_config": "roberta_bah/config.json",
-            "text_tokenizer": "roberta_bah/tokenizer.json",
-            "text_tokenizer_config": "roberta_bah/tokenizer_config.json",
-        },
-    }
-    directory = ctx.work_dir / "ambivalence_recognition_weights" / modality
+def resolve_checkpoint_path(ctx: InferenceContext, checkpoint_key: str) -> Path:
+    """Return a checkpoint resolved by the pipeline, as in the other examples."""
     checkpoints = ctx.get_artifact("checkpoints", {})
-    for key, filename in filenames[modality].items():
-        if key not in checkpoints:
-            raise ValueError(f"Missing checkpoint '{key}'; run resolve_checkpoints_step first.")
+    if not isinstance(checkpoints, dict):
+        raise TypeError("The checkpoints artifact must be a dictionary.")
 
-        source = require_file(Path(checkpoints[key]))
-        destination = directory / filename
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.unlink(missing_ok=True)
-        try:
-            os.link(source, destination)
-        except OSError:
-            try:
-                destination.symlink_to(source.resolve())
-            except OSError:
-                shutil.copy2(source, destination)
+    resolved = checkpoints.get(checkpoint_key)
+    if resolved is None:
+        raise FileNotFoundError(f"Missing checkpoint '{checkpoint_key}'; run resolve_checkpoints_step first.")
 
-    return directory
+    path = Path(resolved).expanduser()
+    if not path.is_file():
+        raise FileNotFoundError(f"Checkpoint '{checkpoint_key}' is not a file: {path}")
+
+    return path.resolve()

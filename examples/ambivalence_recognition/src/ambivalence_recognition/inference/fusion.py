@@ -15,6 +15,8 @@ from chimera_ml.inference import InferenceContext
 from chimera_ml.models.base import BaseModel
 from chimera_ml.models.utils import get_modality_validity
 
+from ambivalence_recognition.inference.utils import resolve_checkpoint_path
+
 MODALITIES = ("audio", "text", "face", "scene")
 CLASS_NAMES = ("Absence", "Presence")
 
@@ -87,7 +89,7 @@ class FusionStep:
 
         timings = StageTimings(ctx.device)
         with timings.measure("Fusion and XAI" if self.on_prediction else "Fusion"):
-            checkpoint = torch.load(ctx.get_artifact("checkpoints")["fusion"], map_location="cpu", weights_only=True)
+            checkpoint = torch.load(resolve_checkpoint_path(ctx, "fusion"), map_location="cpu", weights_only=True)
             model = FusionModel(checkpoint).to(ctx.device).eval()
             inputs, masks, availability, shapes = {}, {}, {}, {}
             for name in MODALITIES:

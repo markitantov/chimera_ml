@@ -30,7 +30,7 @@ class ExtractFaceFeaturesStep:
         from ambivalence_recognition.inference.utils import (
             StageTimings,
             VideoInfo,
-            prepare_weight_directory,
+            resolve_checkpoint_path,
             video_frames,
         )
         from ambivalence_recognition.models.face_model import (
@@ -41,7 +41,12 @@ class ExtractFaceFeaturesStep:
 
         timings = StageTimings(ctx.device)
         with timings.measure("Face"):
-            detector, extractor, checkpoint = load_face_models(prepare_weight_directory(ctx, "face"), ctx.device)
+            detector, extractor, checkpoint = load_face_models(
+                resolve_checkpoint_path(ctx, "face_detector"),
+                resolve_checkpoint_path(ctx, "face_extractor"),
+                resolve_checkpoint_path(ctx, "face"),
+                ctx.device,
+            )
             info, scene_frames = VideoInfo(), []
             frames = video_frames(ctx.input_path, self.frame_limit, self.seed, scene_frames, 16, info)
             try:
@@ -70,14 +75,14 @@ class ExtractSceneFeaturesStep:
         if ctx.config.get("pipeline", {}).get("parallel", False):
             return run_in_subprocess(self, ctx)
 
-        from ambivalence_recognition.inference.utils import StageTimings, prepare_weight_directory
+        from ambivalence_recognition.inference.utils import StageTimings, resolve_checkpoint_path
         from ambivalence_recognition.models.scene_model import extract_scene_features
 
         timings = StageTimings(ctx.device)
         with timings.measure("Scene"):
             signal = extract_scene_features(
                 ctx.get_artifact("ambivalence_recognition_scene_frames"),
-                prepare_weight_directory(ctx, "scene"),
+                resolve_checkpoint_path(ctx, "scene"),
                 ctx.device,
             )
             ctx.set_artifact("ambivalence_recognition_scene", tuple(x.cpu() for x in signal))
@@ -98,7 +103,7 @@ class ExtractAudioFeaturesStep:
         if ctx.config.get("pipeline", {}).get("parallel", False):
             return run_in_subprocess(self, ctx)
 
-        from ambivalence_recognition.inference.utils import StageTimings, prepare_weight_directory
+        from ambivalence_recognition.inference.utils import StageTimings, resolve_checkpoint_path
         from ambivalence_recognition.models.audio_model import audio_features
 
         timings = StageTimings(ctx.device)
@@ -106,7 +111,7 @@ class ExtractAudioFeaturesStep:
             samples = ctx.get_artifact("ambivalence_recognition_audio_samples")
             signal = None
             if samples.size:
-                signal = audio_features(samples, prepare_weight_directory(ctx, "audio"), ctx.device)
+                signal = audio_features(samples, resolve_checkpoint_path(ctx, "audio"), ctx.device)
 
             ctx.set_artifact(
                 "ambivalence_recognition_audio", None if signal is None else tuple(x.cpu() for x in signal)
@@ -127,7 +132,7 @@ class ExtractTextFeaturesStep:
         if ctx.config.get("pipeline", {}).get("parallel", False):
             return run_in_subprocess(self, ctx)
 
-        from ambivalence_recognition.inference.utils import StageTimings, prepare_weight_directory
+        from ambivalence_recognition.inference.utils import StageTimings, resolve_checkpoint_path
         from ambivalence_recognition.models.text_model import text_features, transcribe
 
         timings = StageTimings(ctx.device)
@@ -140,7 +145,14 @@ class ExtractTextFeaturesStep:
         with timings.measure("Text features"):
             signal = None
             if transcript is not None:
-                signal = text_features(transcript, prepare_weight_directory(ctx, "text"), ctx.device)
+                signal = text_features(
+                    transcript,
+                    resolve_checkpoint_path(ctx, "text"),
+                    resolve_checkpoint_path(ctx, "text_config"),
+                    resolve_checkpoint_path(ctx, "text_tokenizer"),
+                    resolve_checkpoint_path(ctx, "text_tokenizer_config"),
+                    ctx.device,
+                )
 
             ctx.set_artifact("ambivalence_recognition_text", None if signal is None else tuple(x.cpu() for x in signal))
             ctx.set_artifact("ambivalence_recognition_transcript", transcript)

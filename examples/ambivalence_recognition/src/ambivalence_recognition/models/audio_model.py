@@ -5,8 +5,6 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from ambivalence_recognition.inference.utils import cached_hf_model, require_file
-
 
 class BiMambaBlock(nn.Module):
     def __init__(self):
@@ -47,11 +45,10 @@ class AudioModel(nn.Module):
         return temporal, self.video_head(pooled)
 
 
-def audio_features(samples: np.ndarray, weights: Path, device: str):
+def audio_features(samples: np.ndarray, checkpoint_path: Path, device: str):
     from transformers import AutoModel
 
-    path = require_file(weights / "a_bimamba_bc2c58ce_24.pt")
-    ckpt = torch.load(path, map_location="cpu", weights_only=True)
+    ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     model = AudioModel().to(device).eval()
     model.load_state_dict(ckpt.get("model_state_dict", ckpt))
     dtype = torch.float16 if torch.device(device).type == "cuda" else torch.float32
@@ -60,11 +57,10 @@ def audio_features(samples: np.ndarray, weights: Path, device: str):
     if x.numel() > 1 and torch.any(x):
         x = (x - x.mean()) / x.std().clamp_min(1e-5)
     x = F.pad(x, (0, max(0, 400 - x.numel())))
-    model_dir = cached_hf_model(
-        "facebook/wav2vec2-large-robust", "2493a2c576276145c3e066d9243b0e391fab673a", ("config.json", "pytorch_model.bin"),
-    )
     extractor = AutoModel.from_pretrained(
-        model_dir, local_files_only=True, weights_only=True,
+        "facebook/wav2vec2-large-robust",
+        revision="2493a2c576276145c3e066d9243b0e391fab673a",
+        use_safetensors=False, weights_only=True,
     ).to(device, dtype=dtype).eval()
     frames = extractor(x[None].to(device, dtype), output_hidden_states=True).hidden_states[10].float()
     del extractor

@@ -1,14 +1,6 @@
 import torch
 from torch import nn
 
-from ambivalence_recognition.inference.utils import require_file
-
-
-FUSION_WEIGHTS = {
-    3: "best_multimodal_model_three_modalities.pt",
-    4: "best_multimodal_model_four_modalities.pt",
-}
-
 
 class FusionModel(nn.Module):
     def __init__(self, checkpoint):
@@ -85,7 +77,6 @@ def multimodal_probabilities(fusion, device, signals):
 
 
 
-def load_fusion(weights, modality_count, device):
-    path = require_file(weights / FUSION_WEIGHTS[modality_count])
-    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+def load_fusion(checkpoint_path, device):
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     return FusionModel(checkpoint).to(device).eval()

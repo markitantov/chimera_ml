@@ -3,10 +3,7 @@ from pathlib import Path
 import torch
 from torch import nn
 
-from ambivalence_recognition.inference.utils import cached_hf_model, require_file
 
-
-SCENE_CHECKPOINT = "mamba_trial_0758.pt"
 SCENE_FILES = ("config.json", "preprocessor_config.json", "model.safetensors")
 SCENE_FRAMES = 16
 
@@ -43,20 +40,23 @@ class SceneHead(nn.Module):
         return x, self.head(x.mean(dim=1))
 
 
-def extract_scene_features(frames, weights: Path, device: str):
+def extract_scene_features(frames, checkpoint_path: Path, device: str):
     if len(frames) != SCENE_FRAMES:
         raise ValueError(f"Expected {SCENE_FRAMES} scene frames, decoded {len(frames)}")
 
+    from huggingface_hub import snapshot_download
     from safetensors.torch import load_file
     from transformers import VideoMAEImageProcessor
     from ambivalence_recognition.models.videomae_v2.modeling_config import VideoMAEv2Config
     from ambivalence_recognition.models.videomae_v2.modeling_videomaev2 import VideoMAEv2
 
-    checkpoint = torch.load(require_file(weights / SCENE_CHECKPOINT), map_location="cpu", weights_only=True)
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     head = SceneHead(checkpoint).to(device).eval()
-    backbone_dir = cached_hf_model(
-        "OpenGVLab/VideoMAEv2-Base", "78c337a418cc4adaf7f1ff6c7ba343418393966b", SCENE_FILES,
-    )
+    # Keep the custom backbone's explicit, strict state_dict loading.
+    backbone_dir = Path(snapshot_download(
+        "OpenGVLab/VideoMAEv2-Base",
+        revision="78c337a418cc4adaf7f1ff6c7ba343418393966b", allow_patterns=SCENE_FILES,
+    ))
     processor = VideoMAEImageProcessor.from_pretrained(backbone_dir, local_files_only=True)
     config = VideoMAEv2Config.from_pretrained(backbone_dir, local_files_only=True)
     backbone = VideoMAEv2(config)
