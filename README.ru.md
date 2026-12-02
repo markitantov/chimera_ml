@@ -15,6 +15,7 @@ pip install chimera-ml
 ```bash
 pip install "chimera-ml[studio]"
 chimera-ml studio
+chimera-ml studio --help
 ```
 
 См. [установку](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/getting-started/installation.md) и [руководство Studio](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/inference/studio.md).

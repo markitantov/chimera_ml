@@ -56,7 +56,7 @@ chimera-ml eval --config-path CONFIG_PATH --checkpoint-path CHECKPOINT_PATH [--w
 ~~~
 
 Both --config-path/-c and --checkpoint-path are required. --with-features asks
-Trainer.evaluate to cache model features.
+Trainer.evaluate to cache model features. When omitted, the option is `None` and feature caching is disabled.
 
 ~~~bash
 chimera-ml eval -c test.yaml --checkpoint-path checkpoints/last.pt
@@ -76,8 +76,9 @@ chimera-ml inference
 ~~~
 
 Short options are -i, -o, and -c. input and config-path are required. output
-overrides or creates write_json_predictions_step only for sequential pipelines.
-Parallel pipelines must declare that step in YAML.
+overrides an existing `write_json_predictions_step` in either pipeline mode. It can create that step only for sequential pipelines; parallel pipelines must declare it in YAML with dependencies.
+
+`--output`, `--device`, and `--work-dir` default to `None`. Without `--output`, the YAML output steps are unchanged. Without `--device`, the command uses YAML `runtime.device`, falling back to `auto`. Without `--work-dir`, it creates a fresh temporary directory.
 
 ~~~bash
 chimera-ml inference -i video.mp4 -o prediction.json -c inference.yaml
@@ -97,7 +98,7 @@ chimera-ml sweep
 ~~~
 
 Short options are -b, -s, and -n. base-config and sweep-config are required.
-max-trials must be at least 1 and limits generated/executed trials.
+`--sweep-name` and `--max-trials` default to `None`; the generated sweep label defaults to `sweep`, and no CLI trial limit is applied. `max-trials` must be at least 1 when set. `--dry-run` defaults to `False`.
 
 ~~~bash
 chimera-ml sweep -b config.yaml -s sweep.yaml --dry-run
@@ -115,7 +116,7 @@ chimera-ml registry list [--type TYPE]
 ~~~
 
 Valid types are datamodules, models, losses, metrics, optimizers, schedulers,
-callbacks, collates, loggers, and inference_steps.
+callbacks, collates, loggers, and inference_steps. With `--type` omitted (`None`), all registries are listed.
 
 ~~~bash
 chimera-ml registry list --type models
@@ -140,10 +141,35 @@ plugins list.
 
 ## studio
 
-Launch the optional browser interface; install `chimera-ml[studio]` first.
+Install `chimera-ml[studio]` and the desired example plugins, then run:
 
-```text
-chimera-ml studio [--config-path PATH]... [--search-root examples] [--host HOST] [--port PORT] [--share]
+```bash
+chimera-ml studio
 ```
 
-`--config-path`/`-c` is repeatable; otherwise Studio discovers `inference.yaml` files below `--search-root`. Device selection is in the UI. See [Studio](../inference/studio.md).
+All Studio options are optional:
+
+```text
+chimera-ml studio [--config-path PATH]... [--search-root DIRECTORY] [--host HOST] [--port PORT] [--share]
+```
+
+By default, Studio discovers inference configurations from installed Python plugins through `chimera_ml.inference_configs` and recursively finds local `inference.yaml` files below `examples`. Installed tasks do not require a repository clone or a particular working directory. The dropdown shows human-readable task names; configurations with identical parsed YAML content appear once. Registered step keys, including the prediction step nested in `xai_step`, are checked without constructing models or downloading weights. Invalid or unavailable tasks are excluded with diagnostics.
+
+If no available configurations are found, the dropdown shows **No inference tasks found**, **Run inference** is disabled, and Studio displays plugin installation guidance with a Quick Start link.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--config-path`, `-c` | Not set | Explicit YAML paths **replace** automatic discovery, including local scanning. Repeat for multiple tasks; their order is preserved and duplicates are removed. |
+| `--search-root` | `examples` | Directory recursively scanned for local `inference.yaml` files, in addition to installed tasks. Relative paths are resolved from the working directory. Ignored when explicit configurations are supplied. |
+| `--host` | Not set (`None`) | Server bind address; omitted values use Gradio defaults/environment settings. |
+| `--port` | Not set (`None`) | Server port; omitted values use Gradio defaults/environment settings. |
+| `--share` | `False` | Create a public Gradio share link. |
+
+Select the inference device in the Studio interface; this command has no `--device` option. For custom workflows:
+
+```bash
+chimera-ml studio -c /path/to/first.yaml -c /path/to/second.yaml
+chimera-ml studio --search-root /path/to/pipelines --host 127.0.0.1 --port 7860
+```
+
+See the [Studio Quick Start](../inference/studio.md#quick-start).

@@ -1186,3 +1186,40 @@ def test_doctor_prints_registry_and_plugin_counts(monkeypatch, capsys):
     assert "registries:" in out
     assert "- models: 1" in out
     assert "plugins/chimera_ml.plugins: 1 discovered" in out
+
+
+@pytest.mark.parametrize(
+    "arguments, expected_paths, expected_options",
+    [
+        ([], None, {"search_root": "examples", "host": None, "port": None, "share": False}),
+        (
+            [
+                "-c",
+                "first.yaml",
+                "--config-path",
+                "second.yaml",
+                "--search-root",
+                "local",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "7861",
+                "--share",
+            ],
+            ["first.yaml", "second.yaml"],
+            {"search_root": "local", "host": "127.0.0.1", "port": 7861, "share": True},
+        ),
+    ],
+)
+def test_studio_cli_preserves_discovery_defaults_and_explicit_options(
+    monkeypatch, arguments, expected_paths, expected_options
+):
+    from typer.testing import CliRunner
+
+    from chimera_ml.studio import app as studio_app
+
+    calls = []
+    monkeypatch.setattr(studio_app, "launch_studio", lambda paths, **options: calls.append((paths, options)))
+    result = CliRunner().invoke(cli.app, ["studio", *arguments])
+    assert result.exit_code == 0, result.output
+    assert calls == [(expected_paths, expected_options)]

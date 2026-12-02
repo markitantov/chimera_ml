@@ -78,7 +78,7 @@ The JSON writer produces:
 }
 ```
 
-The exact prediction object is owned by the plugin step. The core writer does not add confidence calibration, labels, or task metadata. `print_json_predictions_step` prints the same shape without writing a file.
+The exact prediction object is owned by the plugin step. The core writer does not add confidence calibration, labels, or task metadata. `print_json_predictions_step` prints the same shape without writing a file. Without `--output`, the CLI preserves the YAML output settings. If `write_json_predictions_step` has no `params.output_path`, it replaces the input suffix with `.json` in either pipeline mode.
 
 ## Temporary versus persistent work directories
 
