@@ -1,0 +1,56 @@
+pipeline:
+  name: "ambivalence_recognition"
+  parallel: true
+
+steps:
+  - name: "ambivalence_recognition_extract_audio_step"
+
+  - name: "resolve_checkpoints_step"
+    after: ["ambivalence_recognition_extract_audio_step"]
+    params:
+      # Planned repository; upload the README manifest before using these URLs.
+      # Replace URL values with local files for offline verification.
+      checkpoints:
+        face_detector: "https://huggingface.co/markitantov/TOMAR/resolve/main/face/yolov8n-face.pt"
+        face_extractor: "https://huggingface.co/markitantov/TOMAR/resolve/main/face/torchscript_model_0_66_37_wo_gl.pth"
+        face: "https://huggingface.co/markitantov/TOMAR/resolve/main/face/best_face_model.pt"
+        scene: "https://huggingface.co/markitantov/TOMAR/resolve/main/scene/mamba_trial_0758.pt"
+        audio: "https://huggingface.co/markitantov/TOMAR/resolve/main/audio/a_bimamba_bc2c58ce_24.pt"
+        fusion: "https://huggingface.co/markitantov/TOMAR/resolve/main/fusion/best_multimodal_model_four_modalities.pt"
+        text: "https://huggingface.co/markitantov/TOMAR/resolve/main/text/roberta_bah/model.safetensors"
+        text_config: "https://huggingface.co/markitantov/TOMAR/resolve/main/text/roberta_bah/config.json"
+        text_tokenizer: "https://huggingface.co/markitantov/TOMAR/resolve/main/text/roberta_bah/tokenizer.json"
+        text_tokenizer_config: "https://huggingface.co/markitantov/TOMAR/resolve/main/text/roberta_bah/tokenizer_config.json"
+
+  - name: "ambivalence_recognition_extract_face_features_step"
+    after: ["resolve_checkpoints_step"]
+    params:
+      frame_limit: null
+      seed: 42
+
+  - name: "ambivalence_recognition_extract_scene_features_step"
+    after: ["ambivalence_recognition_extract_face_features_step"]
+
+  - name: "ambivalence_recognition_extract_audio_features_step"
+    after: ["resolve_checkpoints_step"]
+
+  - name: "ambivalence_recognition_extract_text_features_step"
+    after: ["resolve_checkpoints_step"]
+
+  - name: "xai_step"
+    after:
+      - "ambivalence_recognition_extract_face_features_step"
+      - "ambivalence_recognition_extract_scene_features_step"
+      - "ambivalence_recognition_extract_audio_features_step"
+      - "ambivalence_recognition_extract_text_features_step"
+    params:
+      modalities: ["face", "scene", "audio", "text"]
+      ablation_policy: "mask"
+      output_metadata:
+        "0": {task: "Ambivalence", label: "Absence", unit: "logits", semantics: "logit"}
+        "1": {task: "Ambivalence", label: "Presence", unit: "logits", semantics: "logit"}
+      step:
+        name: "ambivalence_recognition_fusion_step"
+
+  - name: "print_json_predictions_step"
+    after: ["xai_step"]
