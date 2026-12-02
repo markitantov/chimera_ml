@@ -4,7 +4,7 @@ import importlib
 
 _MODULES_TO_REGISTER: tuple[str, ...] = (
     "ambivalence_recognition.inference.preprocessing",
-    "ambivalence_recognition.inference.feature_extraction",
+    "ambivalence_recognition.inference.extract_features",
     "ambivalence_recognition.inference.fusion",
 )
 

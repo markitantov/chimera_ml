@@ -89,7 +89,8 @@ def test_roberta_loads_renamed_resources_strictly(checkpoint_utils, tmp_path, le
         paths.append(destination)
 
     with torch.inference_mode():
-        features, logits = text_model.text_features("a", *paths, "cpu")
+        extractor = text_model.TextFeatureExtractor(*paths, "cpu")
+        features, logits = extractor("a")
 
     length = int(tokens["attention_mask"].sum())
     torch.testing.assert_close(features, expected.hidden_states[-1][:, :length], rtol=0, atol=0)
@@ -98,10 +99,10 @@ def test_roberta_loads_renamed_resources_strictly(checkpoint_utils, tmp_path, le
     bias = state.pop("classifier.out_proj.bias")
     safetensors.save_file(state, str(paths[0]))
     with pytest.raises(RuntimeError, match="missing_keys"):
-        text_model.text_features("a", *paths, "cpu")
+        text_model.TextFeatureExtractor(*paths, "cpu")
 
     state["classifier.out_proj.bias"] = bias
     state["unexpected_tensor"] = torch.zeros(1)
     safetensors.save_file(state, str(paths[0]))
     with pytest.raises(RuntimeError, match="unexpected_keys"):
-        text_model.text_features("a", *paths, "cpu")
+        text_model.TextFeatureExtractor(*paths, "cpu")

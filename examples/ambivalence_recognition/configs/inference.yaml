@@ -5,6 +5,9 @@ pipeline:
 steps:
   - name: "ambivalence_recognition_extract_audio_step"
 
+  - name: "ambivalence_recognition_transcribe_audio_step"
+    after: ["ambivalence_recognition_extract_audio_step"]
+
   - name: "resolve_checkpoints_step"
     after: ["ambivalence_recognition_extract_audio_step"]
     params:
@@ -35,7 +38,7 @@ steps:
     after: ["resolve_checkpoints_step"]
 
   - name: "ambivalence_recognition_extract_text_features_step"
-    after: ["resolve_checkpoints_step"]
+    after: ["ambivalence_recognition_transcribe_audio_step", "resolve_checkpoints_step"]
 
   - name: "xai_step"
     after:

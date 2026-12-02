@@ -129,7 +129,7 @@ class FusionStep:
                 "prediction_scope": "video-level prediction",
                 "sample_id": "video-0",
                 "modalities": availability,
-                "transcript": ctx.get_artifact("ambivalence_recognition_transcript"),
+                "transcript": ctx.get_artifact("transcription", ctx.get_artifact("ambivalence_recognition_transcript")),
             }
             ctx.set_artifact("ambivalence_recognition_logits", output.preds.cpu().tolist())
             ctx.set_artifact("ambivalence_recognition_shapes", shapes)
@@ -150,7 +150,7 @@ class FusionStep:
         # Reuse the reference profiler; branch times overlap in parallel mode.
         timings.steps = [
             item
-            for name in ("audio_extraction", "face", "scene", "audio", "text")
+            for name in ("audio_extraction", "transcription", "face", "scene", "audio", "text")
             for item in ctx.get_artifact(f"ambivalence_recognition_{name}_timings", [])
         ] + timings.steps
         timings.started_at = ctx.get_artifact("ambivalence_recognition_started_at", timings.started_at)

@@ -1,8 +1,9 @@
 """Extract the shared full audio track before scheduling modality branches."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
+import torch
 from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.inference import InferenceContext
 
@@ -17,7 +18,11 @@ class ExtractAudioStep:
         timings = StageTimings(ctx.device)
         ctx.set_artifact("ambivalence_recognition_started_at", timings.started_at)
         with timings.measure("Extract audio"):
-            ctx.set_artifact("ambivalence_recognition_audio_samples", read_audio(ctx.input_path))
+            samples = read_audio(ctx.input_path)
+            ctx.set_artifact("audio_waveform", torch.from_numpy(samples))
+            ctx.set_artifact("audio_sample_rate", 16000)
+            ctx.set_artifact("audio_num_samples", int(samples.size))
+            ctx.set_artifact("ambivalence_recognition_audio_samples", samples)
 
         ctx.set_artifact("ambivalence_recognition_audio_extraction_timings", timings.steps)
         return ctx
@@ -27,3 +32,66 @@ class ExtractAudioStep:
 def extract_audio_step(**params: Any) -> ExtractAudioStep:
     """Create the full-track audio extraction step."""
     return ExtractAudioStep(**params)
+
+
+@dataclass
+class TranscribeAudioStep:
+    model_name: str = "openai/whisper-large-v3"
+    revision: str = "06f233fe06e710322aca913c1bc4249a0d71fce1"
+    chunk_length_s: int = 30
+    _pipeline: Any = field(default=None, init=False, repr=False)
+
+    def run(self, ctx: InferenceContext) -> InferenceContext:
+        from ambivalence_recognition.inference.utils import StageTimings
+
+        waveform = ctx.get_artifact("audio_waveform")
+        timings = StageTimings(ctx.device)
+        with timings.measure("Whisper"):
+            if waveform is None or waveform.numel() == 0 or not torch.any(waveform):
+                transcription = ""
+            else:
+                transcription = self._transcribe(waveform, int(ctx.get_artifact("audio_sample_rate")), ctx.device)
+
+        ctx.set_artifact("transcription", transcription.strip())
+        ctx.set_artifact("ambivalence_recognition_transcript", transcription.strip())
+        ctx.set_artifact("ambivalence_recognition_transcription_timings", timings.steps)
+        return ctx
+
+    def _load_pipeline(self, device: str) -> Any:
+        if self._pipeline is not None:
+            return self._pipeline
+
+        from transformers import WhisperFeatureExtractor, pipeline
+
+        class MaskedWhisperFeatures(WhisperFeatureExtractor):
+            def __call__(self, *args, **kwargs):
+                kwargs["return_attention_mask"] = True
+                return super().__call__(*args, **kwargs)
+
+        pipeline_device = -1
+        if str(device).startswith("cuda") and torch.cuda.is_available():
+            pipeline_device = int(str(device).split(":", 1)[1]) if ":" in str(device) else 0
+        self._pipeline = pipeline(
+            "automatic-speech-recognition",
+            model=self.model_name,
+            revision=self.revision,
+            device=pipeline_device,
+            feature_extractor=MaskedWhisperFeatures.from_pretrained(self.model_name, revision=self.revision),
+            chunk_length_s=self.chunk_length_s,
+            model_kwargs={"use_safetensors": True},
+        )
+        self._pipeline.model.config.forced_decoder_ids = None
+        self._pipeline.generation_config.forced_decoder_ids = None
+        return self._pipeline
+
+    def _transcribe(self, waveform: torch.Tensor, sample_rate: int, device: str) -> str:
+        result = self._load_pipeline(device)(
+            {"raw": waveform.detach().cpu().numpy(), "sampling_rate": sample_rate},
+            generate_kwargs={"task": "transcribe"},
+        )
+        return str(result.get("text", "") if isinstance(result, dict) else result)
+
+
+@INFERENCE_STEPS.register("ambivalence_recognition_transcribe_audio_step")
+def transcribe_audio_step(**params: Any) -> TranscribeAudioStep:
+    return TranscribeAudioStep(**params)

@@ -1,9 +1,8 @@
 """Call the original modality extractors from independent Chimera DAG steps."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
-import numpy as np
 import torch
 from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.inference import InferenceContext
@@ -94,7 +93,16 @@ class ExtractSceneFeaturesStep:
 
 @dataclass
 class ExtractAudioFeaturesStep:
-    """Call the unchanged wav2vec2 and BiMamba implementation on the full track."""
+    """Extract acoustic features with one lazily initialized extractor."""
+
+    _audio_extractor: Any = field(default=None, init=False, repr=False)
+
+    def _init_extractors(self, ctx: InferenceContext) -> None:
+        if self._audio_extractor is None:
+            from ambivalence_recognition.inference.utils import resolve_checkpoint_path
+            from ambivalence_recognition.models.audio_model import AudioFeatureExtractor
+
+            self._audio_extractor = AudioFeatureExtractor(resolve_checkpoint_path(ctx, "audio"), ctx.device)
 
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
@@ -103,15 +111,17 @@ class ExtractAudioFeaturesStep:
         if ctx.config.get("pipeline", {}).get("parallel", False):
             return run_in_subprocess(self, ctx)
 
-        from ambivalence_recognition.inference.utils import StageTimings, resolve_checkpoint_path
-        from ambivalence_recognition.models.audio_model import audio_features
+        from ambivalence_recognition.inference.utils import StageTimings
 
         timings = StageTimings(ctx.device)
         with timings.measure("Audio features"):
-            samples = ctx.get_artifact("ambivalence_recognition_audio_samples")
+            samples = ctx.get_artifact("audio_waveform")
+            if samples is None:
+                samples = torch.as_tensor(ctx.get_artifact("ambivalence_recognition_audio_samples", []))
             signal = None
-            if samples.size:
-                signal = audio_features(samples, resolve_checkpoint_path(ctx, "audio"), ctx.device)
+            if samples.numel():
+                self._init_extractors(ctx)
+                signal = self._audio_extractor(samples.detach().cpu().numpy())
 
             ctx.set_artifact(
                 "ambivalence_recognition_audio", None if signal is None else tuple(x.cpu() for x in signal)
@@ -123,7 +133,22 @@ class ExtractAudioFeaturesStep:
 
 @dataclass
 class ExtractTextFeaturesStep:
-    """Call the unchanged Whisper and RoBERTa implementation on the shared track."""
+    """Extract text features from the transcription produced by Whisper."""
+
+    _text_extractor: Any = field(default=None, init=False, repr=False)
+
+    def _init_extractors(self, ctx: InferenceContext) -> None:
+        if self._text_extractor is None:
+            from ambivalence_recognition.inference.utils import resolve_checkpoint_path
+            from ambivalence_recognition.models.text_model import TextFeatureExtractor
+
+            self._text_extractor = TextFeatureExtractor(
+                resolve_checkpoint_path(ctx, "text"),
+                resolve_checkpoint_path(ctx, "text_config"),
+                resolve_checkpoint_path(ctx, "text_tokenizer"),
+                resolve_checkpoint_path(ctx, "text_tokenizer_config"),
+                ctx.device,
+            )
 
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
@@ -132,30 +157,19 @@ class ExtractTextFeaturesStep:
         if ctx.config.get("pipeline", {}).get("parallel", False):
             return run_in_subprocess(self, ctx)
 
-        from ambivalence_recognition.inference.utils import StageTimings, resolve_checkpoint_path
-        from ambivalence_recognition.models.text_model import text_features, transcribe
+        from ambivalence_recognition.inference.utils import StageTimings
 
         timings = StageTimings(ctx.device)
-        samples = ctx.get_artifact("ambivalence_recognition_audio_samples")
-        transcript = None
-        with timings.measure("Whisper"):
-            if samples.size and np.any(samples):
-                transcript = transcribe(samples, ctx.device) or None
+        transcript = ctx.get_artifact("transcription", "")
 
         with timings.measure("Text features"):
             signal = None
-            if transcript is not None:
-                signal = text_features(
-                    transcript,
-                    resolve_checkpoint_path(ctx, "text"),
-                    resolve_checkpoint_path(ctx, "text_config"),
-                    resolve_checkpoint_path(ctx, "text_tokenizer"),
-                    resolve_checkpoint_path(ctx, "text_tokenizer_config"),
-                    ctx.device,
-                )
+            if transcript:
+                self._init_extractors(ctx)
+                signal = self._text_extractor(transcript)
 
             ctx.set_artifact("ambivalence_recognition_text", None if signal is None else tuple(x.cpu() for x in signal))
-            ctx.set_artifact("ambivalence_recognition_transcript", transcript)
+            ctx.set_artifact("ambivalence_recognition_transcript", transcript or None)
 
         ctx.set_artifact("ambivalence_recognition_text_timings", timings.steps)
         return ctx
