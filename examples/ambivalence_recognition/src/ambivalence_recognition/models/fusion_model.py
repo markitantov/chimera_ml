@@ -1,53 +1,115 @@
+"""Checkpoint-compatible TOMAR residual fusion model."""
+
+from pathlib import Path
+from typing import Any
+
 import torch
+from chimera_ml.core.batch import Batch
+from chimera_ml.core.registry import MODELS
+from chimera_ml.core.types import ModelOutput
+from chimera_ml.models.base import BaseModel
+from chimera_ml.models.utils import get_modality_validity
 from torch import nn
 
+MODALITIES = ("audio", "text", "face", "scene")
 
-class FusionModel(nn.Module):
-    def __init__(self, checkpoint):
+
+class FusionModel(BaseModel):
+    """Text-anchored TOMAR fusion with packed modality statistics and logits."""
+
+    def __init__(self, checkpoint: dict[str, Any]) -> None:
         super().__init__()
-        cfg = checkpoint["config"]["model"]
-        self.emb_dims = checkpoint["emb_dims"]
-        self.modalities = checkpoint["config"]["modalities"]["active"]
-        self.input_type = cfg["input_type"]
-        dim, hidden = cfg["d_model"], cfg["hidden_dim"]
+        config = checkpoint["config"]["model"]
+        self.emb_dims = dict(checkpoint["emb_dims"])
+        self.modalities = tuple(checkpoint["config"]["modalities"]["active"])
+        if self.modalities != MODALITIES:
+            raise ValueError(f"Expected four-modality checkpoint in order {MODALITIES}.")
+        self.input_type = config["input_type"]
+        dim, hidden = config["d_model"], config["hidden_dim"]
         self.proj = nn.ModuleDict()
         self.delta = nn.ModuleDict()
         self.gate = nn.ModuleDict()
         for modality in self.modalities:
             projector = nn.Module()
             projector.proj = nn.Sequential(
-                nn.Linear(self.emb_dims[modality] + 2, dim), nn.LayerNorm(dim), nn.GELU(),
+                nn.Linear(self.emb_dims[modality] + 2, dim),
+                nn.LayerNorm(dim),
+                nn.GELU(),
             )
             self.proj[modality] = projector
             if modality != "text":
                 self.delta[modality] = nn.Sequential(nn.LayerNorm(dim), nn.Linear(dim, dim), nn.GELU())
                 self.gate[modality] = nn.Sequential(
-                    nn.Linear(2 * dim, hidden), nn.GELU(), nn.Identity(), nn.Linear(hidden, 1),
+                    nn.Linear(2 * dim, hidden),
+                    nn.GELU(),
+                    nn.Identity(),
+                    nn.Linear(hidden, 1),
                 )
         self.fuse_norm = nn.LayerNorm(dim)
         self.classifier = nn.Sequential(
-            nn.Linear(dim, hidden), nn.GELU(), nn.Identity(), nn.Linear(hidden, 2),
+            nn.Linear(dim, hidden),
+            nn.GELU(),
+            nn.Identity(),
+            nn.Linear(hidden, 2),
         )
-        self.load_state_dict(checkpoint["model"])
+        self.load_state_dict(checkpoint["model"], strict=True)
 
-    def forward(self, embeddings, logits, present):
+    def forward(self, batch: Batch) -> ModelOutput:
+        """Run fusion from one packed `[B, embedding_dim + 2]` tensor per modality."""
+        if not batch.inputs:
+            raise ValueError("Fusion requires at least one batch-aligned modality input.")
+        unknown = set(batch.inputs) - set(self.modalities)
+        if unknown:
+            raise ValueError(f"Unknown modalities: {sorted(unknown)}.")
+
+        reference = next(iter(batch.inputs.values()))
+        if reference.ndim != 2:
+            raise ValueError(f"Expected packed inputs [B, embedding_dim + 2], got {tuple(reference.shape)}.")
+        batch_size = reference.shape[0]
+        embeddings: dict[str, torch.Tensor] = {}
+        logits: dict[str, torch.Tensor] = {}
+        present: dict[str, torch.Tensor] = {}
+        for modality in self.modalities:
+            values = batch.inputs.get(modality)
+            expected_width = self.emb_dims[modality] + 2
+            if values is None:
+                values = reference.new_zeros(batch_size, expected_width)
+                available = torch.zeros(batch_size, dtype=torch.bool, device=reference.device)
+            else:
+                if values.ndim != 2 or values.shape != (batch_size, expected_width):
+                    raise ValueError(
+                        f"Expected '{modality}' packed features [B, {expected_width}], got {tuple(values.shape)}."
+                    )
+                available = get_modality_validity(batch, modality).to(reference.device)
+                values = values.masked_fill(~available.unsqueeze(-1), 0)
+            embeddings[modality], logits[modality] = values[:, :-2], values[:, -2:]
+            present[modality] = available
+
         scores = logits
         if self.input_type == "emb+prob":
             scores = {
-                m: logits[m].softmax(dim=-1) * present[m].unsqueeze(-1) for m in self.modalities
+                modality: values.softmax(dim=-1) * present[modality].unsqueeze(-1)
+                for modality, values in logits.items()
             }
+        elif self.input_type != "emb+logits":
+            raise ValueError(f"Unsupported fusion input_type: {self.input_type!r}.")
+
         tokens = {
-            m: self.proj[m].proj(torch.cat((embeddings[m], scores[m]), dim=-1)) for m in self.modalities
+            modality: self.proj[modality].proj(torch.cat((embeddings[modality], scores[modality]), dim=-1))
+            for modality in self.modalities
         }
-        base = tokens["text"] * present["text"].unsqueeze(-1)
+        text_available = present["text"].unsqueeze(-1)
+        base = tokens["text"] * text_available
         fused = base
-        for m in self.delta:
-            gate = torch.sigmoid(self.gate[m](torch.cat((base, tokens[m]), dim=-1)))
-            fused = fused + gate * present[m].unsqueeze(-1) * self.delta[m](tokens[m])
-        return self.classifier(self.fuse_norm(fused))
+        for modality in self.delta:
+            gate = torch.sigmoid(self.gate[modality](torch.cat((base, tokens[modality]), dim=-1)))
+            fused = fused + gate * present[modality].unsqueeze(-1) * self.delta[modality](tokens[modality])
+
+        return ModelOutput(preds=self.classifier(self.fuse_norm(fused)))
 
 
 def summarize_temporal(temporal: torch.Tensor) -> torch.Tensor:
+    """Aggregate temporal features using the TOMAR statistics contract."""
     delta = temporal[:, 1:] - temporal[:, :-1]
     if delta.shape[1] == 0:
         delta = torch.zeros_like(temporal[:, :1])
@@ -62,21 +124,8 @@ def summarize_temporal(temporal: torch.Tensor) -> torch.Tensor:
     )
 
 
-def multimodal_probabilities(fusion, device, signals):
-    embeddings = {m: torch.zeros(1, fusion.emb_dims[m], device=device) for m in fusion.modalities}
-    logits = {m: torch.zeros(1, 2, device=device) for m in fusion.modalities}
-    present = {m: torch.zeros(1, dtype=torch.bool, device=device) for m in fusion.modalities}
-    for modality, (temporal, scores) in signals.items():
-        embedding = summarize_temporal(temporal)
-        if embedding.shape != embeddings[modality].shape or scores.shape != logits[modality].shape:
-            raise ValueError(f"Unexpected feature or logit shape for {modality}: {embedding.shape}, {scores.shape}")
-        embeddings[modality] = embedding
-        logits[modality] = scores
-        present[modality].fill_(True)
-    return fusion(embeddings, logits, present).softmax(dim=-1)[0]
-
-
-
-def load_fusion(checkpoint_path, device):
-    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
-    return FusionModel(checkpoint).to(device).eval()
+@MODELS.register("ambivalence_recognition_fusion_model")
+def ambivalence_recognition_fusion_model(checkpoint_path: str | Path) -> FusionModel:
+    """Load a TOMAR fusion checkpoint with strict state-dict validation."""
+    checkpoint = torch.load(Path(checkpoint_path).expanduser(), map_location="cpu", weights_only=True)
+    return FusionModel(checkpoint)

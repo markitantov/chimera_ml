@@ -70,8 +70,7 @@ class SceneFeatureExtractor:
         from safetensors.torch import load_file
         from transformers import VideoMAEImageProcessor
 
-        from ambivalence_recognition.models.videomae_v2.modeling_config import VideoMAEv2Config
-        from ambivalence_recognition.models.videomae_v2.modeling_videomaev2 import VideoMAEv2
+        from ambivalence_recognition.models.videomae_v2.modeling_videomaev2 import VideoMAEv2, VideoMAEv2Config
 
         self.device = torch.device(device)
         checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
