@@ -1,14 +1,14 @@
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass
 from math import isfinite
-import os
 from pathlib import Path
 from random import Random
-import subprocess
-import sys
 from time import perf_counter
 from typing import TYPE_CHECKING
 
@@ -47,7 +47,11 @@ class StageTimings:
 
     def report_summary(self, duration: float | None) -> None:
         total = perf_counter() - self.started_at
-        title = f"RTF per stage (video duration {duration:.3f} s)" if duration else "RTF per stage (video duration unavailable)"
+        title = (
+            f"RTF per stage (video duration {duration:.3f} s)"
+            if duration
+            else "RTF per stage (video duration unavailable)"
+        )
         report(title)
         for message, elapsed in self.steps:
             if elapsed is None:
@@ -88,8 +92,7 @@ def video_frames(video, frame_limit, seed, scene_frames, scene_count, info):
         if frame_limit is not None and frame_limit < total:
             rng = Random(seed)
             face_indices = {
-                rng.randrange(i * total // frame_limit, (i + 1) * total // frame_limit)
-                for i in range(frame_limit)
+                rng.randrange(i * total // frame_limit, (i + 1) * total // frame_limit) for i in range(frame_limit)
             }
         last_index = None if face_indices is None else max(face_indices.union(scene_indices))
         index = 0
@@ -114,8 +117,24 @@ def read_audio(video: Path) -> np.ndarray:
     ffmpeg = os.environ.get("FFMPEG_BINARY", "ffmpeg")
     try:
         result = subprocess.run(
-            [ffmpeg, "-v", "error", "-nostdin", "-i", str(video), "-vn", "-sn", "-dn",
-             "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "f32le", "pipe:1"],
+            [
+                ffmpeg,
+                "-v",
+                "error",
+                "-nostdin",
+                "-i",
+                str(video),
+                "-vn",
+                "-sn",
+                "-dn",
+                "-ac",
+                "1",
+                "-ar",
+                str(SAMPLE_RATE),
+                "-f",
+                "f32le",
+                "pipe:1",
+            ],
             capture_output=True,
         )
     except FileNotFoundError as exc:

@@ -14,10 +14,24 @@ class ExtractFaceFeaturesStep:
 
     frame_limit: int | None = None
     seed: int = 42
+    _face_extractor: Any = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
         if self.frame_limit is not None and (type(self.frame_limit) is not int or self.frame_limit < 1):
             raise ValueError("frame_limit must be None (all frames) or a positive integer.")
+
+    @torch.inference_mode()
+    def _init_extractors(self, ctx: InferenceContext) -> None:
+        if self._face_extractor is None:
+            from ambivalence_recognition.inference.utils import resolve_checkpoint_path
+            from ambivalence_recognition.models.face_model import FaceFeatureExtractor
+
+            self._face_extractor = FaceFeatureExtractor(
+                resolve_checkpoint_path(ctx, "face_detector"),
+                resolve_checkpoint_path(ctx, "face_extractor"),
+                resolve_checkpoint_path(ctx, "face"),
+                ctx.device,
+            )
 
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
@@ -26,35 +40,18 @@ class ExtractFaceFeaturesStep:
         if ctx.config.get("pipeline", {}).get("parallel", False):
             return run_in_subprocess(self, ctx)
 
-        from ambivalence_recognition.inference.utils import (
-            StageTimings,
-            VideoInfo,
-            resolve_checkpoint_path,
-            video_frames,
-        )
-        from ambivalence_recognition.models.face_model import (
-            extract_face_sequence,
-            extract_temporal_features,
-            load_face_models,
-        )
+        from ambivalence_recognition.inference.utils import StageTimings, VideoInfo, video_frames
 
         timings = StageTimings(ctx.device)
         with timings.measure("Face"):
-            detector, extractor, checkpoint = load_face_models(
-                resolve_checkpoint_path(ctx, "face_detector"),
-                resolve_checkpoint_path(ctx, "face_extractor"),
-                resolve_checkpoint_path(ctx, "face"),
-                ctx.device,
-            )
+            self._init_extractors(ctx)
             info, scene_frames = VideoInfo(), []
             frames = video_frames(ctx.input_path, self.frame_limit, self.seed, scene_frames, 16, info)
             try:
-                sequence = extract_face_sequence(frames, detector, extractor, ctx.device, checkpoint["config"])
+                signal = self._face_extractor(frames)
             finally:
                 frames.close()
-
-            del detector, extractor
-            signal = None if sequence is None else extract_temporal_features(sequence, checkpoint, ctx.device)
+                self._face_extractor = None
             ctx.set_artifact("ambivalence_recognition_face", None if signal is None else tuple(x.cpu() for x in signal))
             ctx.set_artifact("ambivalence_recognition_scene_frames", scene_frames)
             ctx.set_artifact("ambivalence_recognition_duration", info.duration)
@@ -67,6 +64,15 @@ class ExtractFaceFeaturesStep:
 class ExtractSceneFeaturesStep:
     """Call the unchanged VideoMAEv2 and scene Mamba implementation."""
 
+    _scene_extractor: Any = field(default=None, init=False, repr=False)
+
+    def _init_extractors(self, ctx: InferenceContext) -> None:
+        if self._scene_extractor is None:
+            from ambivalence_recognition.inference.utils import resolve_checkpoint_path
+            from ambivalence_recognition.models.scene_model import SceneFeatureExtractor
+
+            self._scene_extractor = SceneFeatureExtractor(resolve_checkpoint_path(ctx, "scene"), ctx.device)
+
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
         from ambivalence_recognition.inference.feature_worker import run_in_subprocess
@@ -74,16 +80,13 @@ class ExtractSceneFeaturesStep:
         if ctx.config.get("pipeline", {}).get("parallel", False):
             return run_in_subprocess(self, ctx)
 
-        from ambivalence_recognition.inference.utils import StageTimings, resolve_checkpoint_path
-        from ambivalence_recognition.models.scene_model import extract_scene_features
+        from ambivalence_recognition.inference.utils import StageTimings
 
         timings = StageTimings(ctx.device)
         with timings.measure("Scene"):
-            signal = extract_scene_features(
-                ctx.get_artifact("ambivalence_recognition_scene_frames"),
-                resolve_checkpoint_path(ctx, "scene"),
-                ctx.device,
-            )
+            self._init_extractors(ctx)
+            signal = self._scene_extractor(ctx.get_artifact("ambivalence_recognition_scene_frames"))
+            self._scene_extractor = None
             ctx.set_artifact("ambivalence_recognition_scene", tuple(x.cpu() for x in signal))
             ctx.set_artifact("ambivalence_recognition_scene_frames", [])
 

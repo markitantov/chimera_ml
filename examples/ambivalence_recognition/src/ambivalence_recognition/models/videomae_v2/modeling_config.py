@@ -1,21 +1,9 @@
-import copy
-import re, ast
-from transformers import AutoConfig, LlamaConfig
-from transformers.configuration_utils import PretrainedConfig
-from transformers.utils import logging
+"""Configuration class for the pinned VideoMAEv2 implementation."""
 
-from easydict import EasyDict as MyEasyDict
-from importlib import import_module
-import os.path as osp
-import argparse
-import json
-from copy import deepcopy
-import sys
+from transformers.configuration_utils import PretrainedConfig
 
 
 class VideoMAEv2Config(PretrainedConfig):
-    model_type = 'VideoMAEv2_Base'
-    def __init__(
-            self,
-            **kwargs):
-        super().__init__(**kwargs)
+    """Hugging Face configuration marker used by the local VideoMAEv2 model."""
+
+    model_type = "VideoMAEv2_Base"
