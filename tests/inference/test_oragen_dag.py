@@ -10,6 +10,9 @@ from chimera_ml.inference import InferenceConfig, InferenceContext, build_infere
 pytest.importorskip("transformers", reason="ORAGEN regression tests require the optional Transformers dependency")
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples/oragen"
+oragen_package = pytest.importorskip("oragen", reason="ORAGEN package is not installed")
+if not Path(oragen_package.__file__).resolve().is_relative_to(EXAMPLE / "src"):
+    pytest.skip("ORAGEN regression tests require the checkout source package", allow_module_level=True)
 
 
 @pytest.fixture
