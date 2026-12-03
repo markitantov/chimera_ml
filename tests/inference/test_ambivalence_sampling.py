@@ -69,9 +69,9 @@ def collect_frames(sampler, fake_cv2, *, frame_limit=None, seed=42, scene_count=
     monkeypatch.setitem(sys.modules, "cv2", fake_cv2)
     try:
         scene = []
-        info = sampler.VideoInfo()
-        frames = list(sampler.video_frames("video.mp4", frame_limit, seed, scene, scene_count, info))
-        return [int(frame[0, 0, 0]) for frame in frames], [int(frame[0, 0, 0]) for frame in scene], info
+        metadata = {}
+        frames = list(sampler.video_frames("video.mp4", frame_limit, seed, scene, scene_count, metadata))
+        return [int(frame[0, 0, 0]) for frame in frames], [int(frame[0, 0, 0]) for frame in scene], metadata
     finally:
         monkeypatch.undo()
 
@@ -81,7 +81,7 @@ def test_sampler_yields_all_faces_and_releases_capture(sampler):
     faces, scene, info = collect_frames(sampler, fake)
     assert faces == [0, 1, 2, 3, 4]
     assert scene == []
-    assert info.duration == 0.5
+    assert info["duration"] == 0.5
     assert fake.capture.released
 
 

@@ -7,6 +7,13 @@ import torch
 from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.inference import InferenceContext
 
+from ambivalence_recognition.inference.utils import (
+    MODEL_INITIALIZATION_LOCK,
+    StageTimings,
+    resolve_checkpoint_path,
+    video_frames,
+)
+
 
 @dataclass
 class ExtractFaceFeaturesStep:
@@ -23,7 +30,6 @@ class ExtractFaceFeaturesStep:
     @torch.inference_mode()
     def _init_extractors(self, ctx: InferenceContext) -> None:
         if self._face_extractor is None:
-            from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK, resolve_checkpoint_path
             from ambivalence_recognition.models.face_model import FaceFeatureExtractor
 
             with MODEL_INITIALIZATION_LOCK:
@@ -36,21 +42,20 @@ class ExtractFaceFeaturesStep:
 
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
-        from ambivalence_recognition.inference.utils import StageTimings, VideoInfo, video_frames
-
         timings = StageTimings(ctx.device)
-        info, scene_frames = VideoInfo(), []
+        metadata: dict[str, float | None] = {}
+        scene_frames = []
         frames = None
         try:
             with timings.measure("Face"):
                 self._init_extractors(ctx)
-                frames = video_frames(ctx.input_path, self.frame_limit, self.seed, scene_frames, 16, info)
+                frames = video_frames(ctx.input_path, self.frame_limit, self.seed, scene_frames, 16, metadata)
                 signal = self._face_extractor(frames)
                 ctx.set_artifact(
                     "ambivalence_recognition_face", None if signal is None else tuple(x.cpu() for x in signal)
                 )
                 ctx.set_artifact("ambivalence_recognition_scene_frames", scene_frames)
-                ctx.set_artifact("ambivalence_recognition_duration", info.duration)
+                ctx.set_artifact("ambivalence_recognition_duration", metadata.get("duration"))
         finally:
             if frames is not None:
                 frames.close()
@@ -69,7 +74,6 @@ class ExtractSceneFeaturesStep:
 
     def _init_extractors(self, ctx: InferenceContext) -> None:
         if self._scene_extractor is None:
-            from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK, resolve_checkpoint_path
             from ambivalence_recognition.models.scene_model import SceneFeatureExtractor
 
             with MODEL_INITIALIZATION_LOCK:
@@ -77,8 +81,6 @@ class ExtractSceneFeaturesStep:
 
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
-        from ambivalence_recognition.inference.utils import StageTimings
-
         timings = StageTimings(ctx.device)
         try:
             with timings.measure("Scene"):
@@ -101,7 +103,6 @@ class ExtractAudioFeaturesStep:
 
     def _init_extractors(self, ctx: InferenceContext) -> None:
         if self._audio_extractor is None:
-            from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK, resolve_checkpoint_path
             from ambivalence_recognition.models.audio_model import AudioFeatureExtractor
 
             with MODEL_INITIALIZATION_LOCK:
@@ -109,8 +110,6 @@ class ExtractAudioFeaturesStep:
 
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
-        from ambivalence_recognition.inference.utils import StageTimings
-
         timings = StageTimings(ctx.device)
         try:
             with timings.measure("Audio features"):
@@ -138,7 +137,6 @@ class ExtractTextFeaturesStep:
 
     def _init_extractors(self, ctx: InferenceContext) -> None:
         if self._text_extractor is None:
-            from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK, resolve_checkpoint_path
             from ambivalence_recognition.models.text_model import TextFeatureExtractor
 
             with MODEL_INITIALIZATION_LOCK:
@@ -152,8 +150,6 @@ class ExtractTextFeaturesStep:
 
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
-        from ambivalence_recognition.inference.utils import StageTimings
-
         timings = StageTimings(ctx.device)
         transcript = ctx.get_artifact("transcription", "")
         try:

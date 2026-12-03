@@ -77,3 +77,14 @@ write or print the \`predictions\` artifact.
 ::: chimera_ml.inference.steps.output_steps.PrintJsonPredictionsStep
 
 ::: chimera_ml.inference.steps.output_steps.print_json_predictions_step
+
+
+## Ambivalence Recognition plugin contract
+
+The optional example registers `ambivalence_recognition_fusion_model` with a
+`checkpoint_path` argument. `inference.fusion.FusionModel.forward(Batch)`
+returns `ModelOutput.preds` of shape `[B, 2]`, ordered Absence, Presence.
+Inputs are packed `[B, 4*D+2]` statistics and internal logits, keyed by `face`,
+`scene`, `audio`, `text`. Canonical `<modality>_mask` values have shape `[B]`.
+`ambivalence_recognition_fusion_step` exposes `on_prediction(model, batch, output)`
+for the built-in XAI wrapper. See the [example overview](../user-guide/inference.md#ambivalence-recognition-example).

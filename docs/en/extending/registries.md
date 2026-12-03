@@ -26,3 +26,13 @@ Verify both discovery and keys:
 chimera-ml plugins list
 chimera-ml registry list --type models
 ```
+
+
+The optional Ambivalence Recognition example uses the
+`ambivalence_recognition_fusion_model` model key and inference step keys
+`ambivalence_recognition_extract_audio_step`,
+`ambivalence_recognition_extract_{face,scene,audio,text}_features_step`,
+`ambivalence_recognition_fusion_step`.
+Its YAML reuses the built-in checkpoint resolver, XAI and output registries.
+These keys are disjoint from ORAGEN, Affective States Recognition and the generic
+built-in `tomar_fusion_model`.

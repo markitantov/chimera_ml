@@ -1,0 +1,69 @@
+"""Build real distributions and discover their Studio task outside the checkout."""
+
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import zipfile
+from pathlib import Path
+
+import pytest
+
+EXAMPLE = Path(__file__).resolve().parents[2] / "examples/ambivalence_recognition"
+
+
+def test_wheel_and_sdist_ship_one_config_and_discover_installed_task(tmp_path):
+    pytest.importorskip("setuptools")
+    pytest.importorskip("wheel")
+    project = tmp_path / "project"
+    shutil.copytree(EXAMPLE, project, ignore=shutil.ignore_patterns("build", "dist", "*.egg-info", "__pycache__"))
+    artifacts = tmp_path / "dist"
+    artifacts.mkdir()
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from setuptools.build_meta import build_sdist, build_wheel; "
+            f"build_sdist({str(artifacts)!r}); build_wheel({str(artifacts)!r})",
+        ],
+        cwd=project,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    target = tmp_path / "installed"
+    with zipfile.ZipFile(next(artifacts.glob("*.whl"))) as wheel:
+        names = wheel.namelist()
+        assert [name for name in names if name.endswith("inference.yaml")] == [
+            "ambivalence_recognition/configs/inference.yaml"
+        ]
+        assert "ambivalence_recognition/models/videomae_v2/LICENSE" in names
+        assert not any("_vendor" in name or name.endswith((".pt", ".pth", ".safetensors", ".mp4")) for name in names)
+        wheel.extractall(target)
+
+    with tarfile.open(next(artifacts.glob("*.tar.gz"))) as archive:
+        names = archive.getnames()
+        assert len([name for name in names if name.endswith("configs/inference.yaml")]) == 1
+        assert not any("_vendor" in name or name.endswith((".pt", ".pth", ".safetensors", ".mp4")) for name in names)
+
+    environment = dict(os.environ, PYTHONPATH=str(target))
+    code = """
+from importlib.metadata import entry_points
+from ambivalence_recognition.studio_config import INFERENCE_CONFIG
+from chimera_ml.studio.discovery import discover_tasks
+from chimera_ml.core.registry import INFERENCE_STEPS, MODELS
+assert INFERENCE_CONFIG[0] == "Ambivalence Recognition"
+entries = {entry.name for entry in entry_points(group="chimera_ml.plugins")}
+assert "ambivalence_recognition" in entries
+choices, diagnostics = discover_tasks(search_root="nonexistent")
+assert any(label == "Ambivalence Recognition" for label, path in choices), diagnostics
+assert INFERENCE_STEPS.get("ambivalence_recognition_fusion_step")
+assert MODELS.get("ambivalence_recognition_fusion_model")
+for name in ("oragen", "affective_states_recognition"):
+    if name in entries:
+        assert INFERENCE_STEPS.get(f"{name}_fusion_step")
+"""
+    subprocess.run(
+        [sys.executable, "-c", code], cwd=tmp_path, env=environment, check=True, capture_output=True, text=True
+    )

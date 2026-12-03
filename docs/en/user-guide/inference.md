@@ -41,3 +41,29 @@ Steps communicate through the context:
 A prediction step normally loads a model in evaluation mode, constructs `Batch` objects from prepared data, runs `ModelOutput` under `torch.inference_mode()`, and publishes JSON-compatible predictions. Output steps then print or write those predictions.
 
 Continue with [Run inference](../inference/run.md), [pipeline configuration](../inference/pipeline.md), [built-in steps](../inference/built-in-steps.md), and [XAI](xai.md).
+
+
+## Ambivalence Recognition example
+
+The separately installed `examples/ambivalence_recognition` package implements
+four-modality video-level TOMAR inference. Its registry prefix and Python
+namespace are `ambivalence_recognition`. Install it with
+`pip install -e 'examples/ambivalence_recognition[inference]'` from the repository.
+Studio discovers **Ambivalence Recognition** through the standard inference-config
+entry point, including outside the repository. The canonical YAML uses built-in
+`resolve_checkpoints_step`, `xai_step` and JSON output steps. It enables
+`pipeline.parallel: true` by default, with dependencies referring to step names.
+Transformers and Ultralytics first-use initialization is serialized by the
+example's initialization lock because both can mutate global PyTorch state;
+ordinary feature inference remains parallel and Chimera remains the only DAG
+scheduler.
+
+The planned `markitantov/TOMAR` HF repository must be populated before its URLs
+work. Until then, replace checkpoint URLs with local filenames in a configuration
+copy. The example README lists all ten files to upload, preprocessing contracts,
+DAG dependencies and the CLI/Studio commands. Its `VALIDATION.md` records measured
+results and limits. Predictions are video-level, with Absence/Presence class
+probabilities; XAI ablates complete feature/logit bundles without rerunning the
+extractors. This checkpoint adapter differs from the built-in generic
+`ambivalence_recognition_fusion_model`; it does not replace the built-in
+`tomar_fusion_model`.

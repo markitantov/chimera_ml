@@ -1,11 +1,9 @@
 """Inference orchestration for TOMAR fusion and the standard XAI callback."""
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from time import perf_counter
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import torch
 from chimera_ml.core.batch import Batch
@@ -13,12 +11,9 @@ from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.core.types import ModelOutput
 from chimera_ml.inference import InferenceContext
 
-from ambivalence_recognition.inference.utils import resolve_checkpoint_path
+from ambivalence_recognition.inference.utils import StageTimings, resolve_checkpoint_path
+from ambivalence_recognition.models.fusion_model import MODALITIES, FusionModel, summarize_temporal
 
-if TYPE_CHECKING:
-    from ambivalence_recognition.models.fusion_model import FusionModel
-
-MODALITIES = ("audio", "text", "face", "scene")
 CLASS_NAMES = ("Absence", "Presence")
 
 
@@ -32,16 +27,11 @@ class FusionStep:
     _model: FusionModel | None = field(default=None, init=False, repr=False)
 
     def _load_model(self, ctx: InferenceContext) -> FusionModel:
-        from ambivalence_recognition.models.fusion_model import FusionModel
-
         checkpoint = torch.load(resolve_checkpoint_path(ctx, "fusion"), map_location="cpu", weights_only=True)
         return FusionModel(checkpoint).to(ctx.device).eval()
 
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
-        from ambivalence_recognition.inference.utils import StageTimings
-        from ambivalence_recognition.models.fusion_model import summarize_temporal
-
         timings = StageTimings(ctx.device)
         duration = ctx.get_artifact("ambivalence_recognition_duration")
         try:

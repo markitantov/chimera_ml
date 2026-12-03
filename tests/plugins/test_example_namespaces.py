@@ -7,10 +7,11 @@ from pathlib import Path
 import yaml
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
-EXAMPLE_PACKAGES = ("affective_states_recognition", "oragen", "va_estimation")
+EXAMPLE_PACKAGES = ("affective_states_recognition", "oragen", "va_estimation", "ambivalence_recognition")
 EXAMPLE_DISTRIBUTIONS = {
     "affective_states_recognition": "chimera-ml-affective_states_recognition",
     "oragen": "chimera-ml-oragen",
+    "ambivalence_recognition": "chimera-ml-ambivalence-recognition",
     "va_estimation": "chimera-ml-va-estimation",
 }
 
@@ -44,7 +45,7 @@ def test_example_packages_and_imports_are_isolated():
 
 def test_example_inference_keys_are_disjoint_and_configs_resolve():
     registered = set()
-    for name in ("affective_states_recognition", "oragen"):
+    for name in ("affective_states_recognition", "oragen", "ambivalence_recognition"):
         project = EXAMPLES / name
         keys = set()
         for source in (project / "src").rglob("*.py"):
@@ -69,7 +70,7 @@ def test_example_inference_keys_are_disjoint_and_configs_resolve():
             "print_json_predictions_step",
         }
         steps = config["steps"]
-        names = {step["name"] for step in steps}
+        names = {step.get("id", step["name"]) for step in steps}
         for step in steps:
             assert step["name"] in keys | builtins
             assert set(step.get("after", [])) <= names

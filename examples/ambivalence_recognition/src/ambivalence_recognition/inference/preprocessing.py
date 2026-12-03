@@ -7,14 +7,14 @@ import torch
 from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.inference import InferenceContext
 
+from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK, StageTimings, read_audio
+
 
 @dataclass
 class ExtractAudioStep:
     """Use the reference FFmpeg decoder without VAD or resampling changes."""
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
-        from ambivalence_recognition.inference.utils import StageTimings, read_audio
-
         timings = StageTimings(ctx.device)
         ctx.set_artifact("ambivalence_recognition_started_at", timings.started_at)
         with timings.measure("Extract audio"):
@@ -41,8 +41,6 @@ class TranscribeAudioStep:
     _pipeline: Any = field(default=None, init=False, repr=False)
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
-        from ambivalence_recognition.inference.utils import StageTimings
-
         waveform = ctx.get_artifact("audio_waveform")
         timings = StageTimings(ctx.device)
         try:
@@ -63,8 +61,6 @@ class TranscribeAudioStep:
             return self._pipeline
 
         from transformers import WhisperFeatureExtractor, pipeline
-
-        from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK
 
         class MaskedWhisperFeatures(WhisperFeatureExtractor):
             def __call__(self, *args, **kwargs):

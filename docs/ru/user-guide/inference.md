@@ -35,3 +35,28 @@ YAML обучения с разделами `data`, `loss`, `optimizer` и `trai
 Шаг предсказания обычно загружает модель в режиме оценки, создаёт объекты `Batch` из подготовленных данных, выполняет `ModelOutput` внутри `torch.inference_mode()` и публикует предсказания, совместимые с JSON. Последующие шаги печатают или записывают их.
 
 Начните с [запуска инференса](../inference/run.md), затем изучите [конфигурацию конвейера](../inference/pipeline.md), [встроенные шаги](../inference/built-in-steps.md) и [XAI](xai.md).
+
+
+## Пример Ambivalence Recognition
+
+Отдельный пакет `examples/ambivalence_recognition` реализует четырёхмодальный
+video-level inference TOMAR. Namespace и префикс registry —
+`ambivalence_recognition`. Установка из репозитория:
+`pip install -e 'examples/ambivalence_recognition[inference]'`.
+Studio обнаруживает **Ambivalence Recognition** через стандартный entry point
+конфигураций, в том числе вне каталога репозитория. Канонический YAML использует
+встроенные `resolve_checkpoints_step`, `xai_step` и вывод JSON. По умолчанию
+включён `pipeline.parallel: true`, зависимости ссылаются на имена шагов.
+Первая инициализация Transformers и Ultralytics защищена lock из-за изменения
+глобального состояния PyTorch; обычный inference ветвей остаётся параллельным,
+а единственным планировщиком DAG остаётся Chimera.
+
+Запланированный HF-репозиторий `markitantov/TOMAR` необходимо наполнить перед
+использованием URL. До этого замените URL checkpoints локальными путями в копии
+конфигурации. README примера содержит список десяти файлов для загрузки,
+контракты preprocessing, DAG и команды CLI/Studio. Результаты измерений и
+ограничения приведены в `VALIDATION.md`. Предсказание относится ко всему видео:
+вероятности Absence/Presence. XAI исключает весь набор признаков и внутренних
+logits модальности без повторного запуска экстракторов. Этот адаптер checkpoints
+регистрирует `ambivalence_recognition_fusion_model` и не заменяет встроенный
+`tomar_fusion_model`.

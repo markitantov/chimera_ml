@@ -1,26 +1,21 @@
-from __future__ import annotations
-
 import os
 import subprocess
 import sys
 from collections import Counter
 from contextlib import contextmanager
-from dataclasses import dataclass
 from math import isfinite
 from pathlib import Path
 from random import Random
 from threading import Lock
 from time import perf_counter
-from typing import TYPE_CHECKING
 
 import numpy as np
 import torch
-
-if TYPE_CHECKING:
-    from chimera_ml.inference import InferenceContext
-
+from chimera_ml.inference import InferenceContext
 
 SAMPLE_RATE = 16000
+# Transformers and Ultralytics mutate process-global torch/model state while loading.
+# Serialize only their first initialization; ordinary inference remains parallel.
 MODEL_INITIALIZATION_LOCK = Lock()
 
 
@@ -65,12 +60,7 @@ class StageTimings:
         report(f"  Total | {total:.3f} s | RTF {total_rtf}")
 
 
-@dataclass
-class VideoInfo:
-    duration: float | None = None
-
-
-def video_frames(video, frame_limit, seed, scene_frames, scene_count, info):
+def video_frames(video, frame_limit, seed, scene_frames, scene_count, metadata: dict[str, float | None]):
     """Yield face frames and collect scene frames in the same decode pass."""
     import cv2
 
@@ -110,7 +100,7 @@ def video_frames(video, frame_limit, seed, scene_frames, scene_count, info):
                         yield frame
             index += 1
         if isfinite(fps) and fps > 0 and (total or index):
-            info.duration = (total or index) / fps
+            metadata["duration"] = (total or index) / fps
     finally:
         capture.release()
 

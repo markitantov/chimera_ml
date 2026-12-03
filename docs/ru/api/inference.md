@@ -77,3 +77,14 @@ JSON записывают или печатают артефакт `predictions`
 ::: chimera_ml.inference.steps.output_steps.PrintJsonPredictionsStep
 
 ::: chimera_ml.inference.steps.output_steps.print_json_predictions_step
+
+
+## Контракт плагина Ambivalence Recognition
+
+Отдельный пример регистрирует `ambivalence_recognition_fusion_model` с аргументом
+`checkpoint_path`. `inference.fusion.FusionModel.forward(Batch)` возвращает
+`ModelOutput.preds` формы `[B, 2]` в порядке Absence, Presence. Входы — статистики
+и внутренние logits формы `[B, 4*D+2]` под ключами `face`, `scene`, `audio`, `text`.
+Канонические `<modality>_mask` имеют форму `[B]`.
+`ambivalence_recognition_fusion_step` предоставляет `on_prediction(model, batch, output)`
+для встроенного XAI. См. [описание примера](../user-guide/inference.md#ambivalence-recognition).

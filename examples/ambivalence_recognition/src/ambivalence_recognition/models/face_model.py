@@ -16,7 +16,7 @@ from chimera_ml.models.base import BaseModel
 from PIL import Image
 from torch import nn
 
-from ambivalence_recognition.inference.utils import report
+from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK, report
 
 
 class FaceEncoderLayer(nn.Module):
@@ -132,12 +132,7 @@ class FaceFeatureExtractor:
         config = self.config["data"]
         for frame in frames:
             processed += 1
-            if self._detector_initialized:
-                lock_context = nullcontext()
-            else:
-                from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK
-
-                lock_context = MODEL_INITIALIZATION_LOCK
+            lock_context = nullcontext() if self._detector_initialized else MODEL_INITIALIZATION_LOCK
             with lock_context:
                 result = self.detector.predict(frame, conf=config["min_face_conf"], device=self.device, verbose=False)[
                     0
