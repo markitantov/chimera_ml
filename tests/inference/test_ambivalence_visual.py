@@ -16,6 +16,7 @@ EXAMPLE = Path(__file__).resolve().parents[2] / "examples/ambivalence_recognitio
 
 @pytest.fixture
 def visual_modules(monkeypatch):
+    pytest.importorskip("cv2", reason="visual preprocessing dependency is optional")
     monkeypatch.syspath_prepend(str(EXAMPLE / "src"))
     return (
         importlib.import_module("ambivalence_recognition.models.face_model"),
@@ -89,6 +90,7 @@ def test_face_model_uses_batch_contract_and_strict_checkpoint(visual_modules):
 
 
 def test_scene_model_uses_batch_contract_and_strict_checkpoint(visual_modules):
+    pytest.importorskip("mamba_ssm", reason="scene reference backend is optional")
     _, scene_model = visual_modules
     checkpoint = synthetic_scene_checkpoint(scene_model)
     model = scene_model.SceneModel(checkpoint)

@@ -4,7 +4,11 @@
 # https://github.com/rwightman/pytorch-image-models/tree/master/timm
 # https://github.com/facebookresearch/deit
 # https://github.com/facebookresearch/dino
-# --------------------------------------------------------'
+# --------------------------------------------------------
+# Derived from OpenGVLab/VideoMAEv2 at revision 78c337a418cc4adaf7f1ff6c7ba343418393966b.
+# Original project: https://github.com/OpenGVLab/VideoMAEv2
+# Copyright (c) 2023 OpenGVLab. Licensed under the MIT License.
+# --------------------------------------------------------
 import logging
 from functools import partial
 
@@ -24,20 +28,6 @@ class VideoMAEv2Config(PretrainedConfig):
     """Hugging Face configuration marker used by the local VideoMAEv2 model."""
 
     model_type = "VideoMAEv2_Base"
-
-
-def _cfg(url="", **kwargs):
-    return {
-        "url": url,
-        "num_classes": 400,
-        "input_size": (3, 224, 224),
-        "pool_size": None,
-        "crop_pct": 0.9,
-        "interpolation": "bicubic",
-        "mean": (0.5, 0.5, 0.5),
-        "std": (0.5, 0.5, 0.5),
-        **kwargs,
-    }
 
 
 class DropPath(nn.Module):
@@ -426,65 +416,3 @@ class VideoMAEv2(PreTrainedModel):
 
     def extract_features(self, pixel_values):
         return self.model.forward_features(pixel_values)
-
-
-def vit_small_patch16_224(pretrained=False, **kwargs):
-    model = VisionTransformer(
-        patch_size=16,
-        embed_dim=384,
-        depth=12,
-        num_heads=6,
-        mlp_ratio=4,
-        qkv_bias=True,
-        norm_layer=partial(nn.LayerNorm, eps=1e-6),
-        **kwargs,
-    )
-    model.default_cfg = _cfg()
-    return model
-
-
-def vit_base_patch16_224(pretrained=False, **kwargs):
-    model = VisionTransformer(
-        patch_size=16,
-        embed_dim=768,
-        depth=12,
-        num_heads=12,
-        mlp_ratio=4,
-        qkv_bias=True,
-        norm_layer=partial(nn.LayerNorm, eps=1e-6),
-        **kwargs,
-    )
-    model.default_cfg = _cfg()
-    return model
-
-
-# @register_model
-def vit_huge_patch16_224(pretrained=False, **kwargs):
-    model = VisionTransformer(
-        patch_size=16,
-        embed_dim=1280,
-        depth=32,
-        num_heads=16,
-        mlp_ratio=4,
-        qkv_bias=True,
-        norm_layer=partial(nn.LayerNorm, eps=1e-6),
-        **kwargs,
-    )
-    model.default_cfg = _cfg()
-    return model
-
-
-# @register_model
-def vit_giant_patch14_224(pretrained=False, **kwargs):
-    model = VisionTransformer(
-        patch_size=14,
-        embed_dim=1408,
-        depth=40,
-        num_heads=16,
-        mlp_ratio=48 / 11,
-        qkv_bias=True,
-        norm_layer=partial(nn.LayerNorm, eps=1e-6),
-        **kwargs,
-    )
-    model.default_cfg = _cfg()
-    return model

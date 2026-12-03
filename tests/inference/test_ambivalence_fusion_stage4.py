@@ -111,3 +111,20 @@ def test_all_missing_modalities_are_finite_and_xai_reports_already_missing(fusio
     assert all(
         item["status"] == "already_missing" for sample in result["samples"] for item in sample["modalities"].values()
     )
+
+
+def test_xai_marks_rows_without_remaining_signal_unsupported(fusion_module, checkpoint, batch):
+    model = fusion_module.FusionModel(checkpoint).eval()
+    batch.masks = {
+        "audio_mask": torch.tensor([True, True]),
+        "text_mask": torch.tensor([True, False]),
+        "face_mask": torch.tensor([True, False]),
+        "scene_mask": torch.tensor([True, False]),
+    }
+    result = explain_batch(model, batch, modalities=("audio",), ablation_policy="remove")
+
+    assert result["samples"][0]["modalities"]["audio"]["status"] == "evaluated"
+    unsupported = result["samples"][1]["modalities"]["audio"]
+    assert unsupported["status"] == "unsupported"
+    assert unsupported["delta"] is None
+    assert unsupported["reason"]

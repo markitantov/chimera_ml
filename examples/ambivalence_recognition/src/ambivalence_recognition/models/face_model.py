@@ -1,6 +1,7 @@
 """Checkpoint-compatible TOMAR face model and feature extractor."""
 
 from collections.abc import Iterable
+from contextlib import nullcontext
 from io import BytesIO
 from pathlib import Path
 from time import monotonic
@@ -131,23 +132,17 @@ class FaceFeatureExtractor:
         config = self.config["data"]
         for frame in frames:
             processed += 1
-            if not self._detector_initialized:
+            if self._detector_initialized:
+                lock_context = nullcontext()
+            else:
                 from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK
 
-                with MODEL_INITIALIZATION_LOCK:
-                    if not self._detector_initialized:
-                        result = self.detector.predict(
-                            frame, conf=config["min_face_conf"], device=self.device, verbose=False
-                        )[0]
-                        self._detector_initialized = True
-                    else:
-                        result = self.detector.predict(
-                            frame, conf=config["min_face_conf"], device=self.device, verbose=False
-                        )[0]
-            else:
+                lock_context = MODEL_INITIALIZATION_LOCK
+            with lock_context:
                 result = self.detector.predict(frame, conf=config["min_face_conf"], device=self.device, verbose=False)[
                     0
                 ]
+                self._detector_initialized = True
             if len(result.boxes):
                 boxes = result.boxes.xyxy
                 areas = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])

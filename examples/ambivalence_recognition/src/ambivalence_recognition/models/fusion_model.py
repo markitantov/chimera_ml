@@ -107,6 +107,27 @@ class FusionModel(BaseModel):
 
         return ModelOutput(preds=self.classifier(self.fuse_norm(fused)))
 
+    def validate_intervention(
+        self, batch: Batch, intervention: Batch, modality: str, ablation_policy: str
+    ) -> str | None:
+        """Explain why an ablation leaves a sample without any usable signal."""
+        del batch, modality, ablation_policy
+        if not intervention.inputs:
+            return "ablation leaves no available modality signal"
+
+        available = None
+        for name in self.modalities:
+            if name not in intervention.inputs:
+                continue
+
+            current = get_modality_validity(intervention, name)
+            available = current if available is None else available | current
+
+        if available is None or not bool(available.all()):
+            return "ablation leaves no available modality signal"
+
+        return None
+
 
 def summarize_temporal(temporal: torch.Tensor) -> torch.Tensor:
     """Aggregate temporal features using the TOMAR statistics contract."""
