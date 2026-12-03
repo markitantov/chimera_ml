@@ -14,7 +14,7 @@ A model checkpoint is a file containing model state, while an inference artifact
       fusion: https://example.org/models/fusion.pt
 ```
 
-Local paths must exist and point to files. HTTP(S) references are downloaded to `ctx.work_dir/model_cache` by default or to the configured absolute cache directory. The generated remote filename includes a short hash of the URL. Existing cached files are reused when `force_download: false`; `true` downloads again. Downloads stream in chunks of `chunk_size` bytes (default `8192`) and use a 30-second requests timeout. A failed download removes the partial `.part` file.
+Local paths must exist and point to files. HTTP(S) references are downloaded to `ctx.work_dir/model_cache` by default or to the configured absolute cache directory. The generated remote filename includes a short hash of the URL. Existing cached files are reused when `force_download: false`; `true` downloads again. Downloads stream in chunks of `chunk_size` bytes (default `8192`) and use a 30-second requests timeout. Each download uses a unique temporary file in the cache directory and atomically replaces the target only after closing the file. A failed download removes only its own temporary file. Concurrent requests for one URL are not deduplicated. The resolver does not detect remote content changes when the URL is unchanged.
 
 The step publishes:
 

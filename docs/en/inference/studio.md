@@ -61,9 +61,15 @@ chimera-ml studio --search-root /absolute/path/to/pipelines
 Studio creates a new temporary `work_dir` for every inference. The canonical
 example configurations use the persistent `~/.cache/chimera_ml/checkpoints/`
 directory, so resolver downloads can be reused between runs while intermediate
-artifacts remain isolated. A custom relative `cache_dir` is resolved inside
-that run's `work_dir`; external model libraries may maintain their own caches.
-No training corpora are downloaded for inference.
+artifacts remain isolated. The temporary directory is removed after successful
+or failed Studio execution; the input video, user output files, and absolute
+checkpoint cache are not removed. A custom relative `cache_dir` is resolved
+inside that run's `work_dir`. Concurrent downloads may make multiple requests,
+but each uses a unique temporary file and atomically publishes a complete
+checkpoint. `force_download: true` explicitly replaces a cached file; unchanged
+URLs are not checked for remote content changes. External model libraries may
+maintain separate model caches. No training corpora are downloaded for
+inference.
 
 ## Interface
 
@@ -158,4 +164,7 @@ For XAI, the prediction step exposes `on_prediction` and calls it with the model
 | Wrong XAI units | Verify metadata against the actual model output, not the postprocessed display prediction. |
 | Long video is slow | Inference/extraction cost is model-dependent. Waveform peaks are bounded (2048), but raw windows, exact overlap intervals, XAI, and Plotly traces still consume memory and browser time. Local stress coverage uses 2000 synthetic windows over 120 seconds; this is not a guarantee for arbitrarily long recordings. |
 
-Each inference uses its own temporary working directory; temporary outputs and model caches are not an unbounded in-memory Studio result cache, but may consume disk space. Follow the pipeline's checkpoint/cache settings and remove unneeded temporary run directories when no longer in use. Changing inputs discards stale UI results; it does not forcibly interrupt a model forward or remove its output files.
+Each inference uses its own temporary working directory; Studio removes it when
+the run finishes, including failed runs. Persistent checkpoint and external
+model caches remain on disk. Changing inputs discards stale UI results; it does
+not forcibly interrupt a model forward or remove its output files.

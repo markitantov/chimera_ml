@@ -160,15 +160,21 @@ artifact before downstream steps run:
 
 On the first run, `resolve_checkpoints_step` prints where each checkpoint is
 downloaded and stores it under `~/.cache/chimera_ml/checkpoints/`. Files can be
-reused across runs because this is independent of the per-run `work_dir`. Studio creates a new temporary `work_dir`
-for each inference, so reuse between Studio runs is not guaranteed.
+reused across runs because this is independent of the per-run `work_dir`. Studio
+deletes that temporary `work_dir` after each successful or failed inference,
+while the persistent checkpoint cache remains. The cache is a disk cache for
+downloaded files; it is separate from model objects loaded into memory. A
+concurrent download may issue more than one HTTP request, but each writer uses
+its own temporary file and atomically publishes a complete result. Set
+`force_download: true` to replace a cached file explicitly. The resolver does
+not detect remote content changes when the URL is unchanged.
 
 If a checkpoint key is missing from `artifacts["checkpoints"]`, or the resolved
 path is not a file, inference now fails early with a direct message from the
 step that requested it.
 
-`yolo26n.pt` is still resolved separately by Ultralytics. In this ORAGEN config,
-that ends up under the same inference work-directory `checkpoints/` area.
+`yolo26n.pt` is still resolved separately by Ultralytics and may use its own
+model cache.
 
 DAG inference:
 

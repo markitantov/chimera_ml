@@ -1,4 +1,5 @@
 from pathlib import Path
+from threading import Barrier, Thread
 
 import pytest
 import requests
@@ -121,6 +122,82 @@ def test_resolve_checkpoints_step_downloads_with_progress_and_saves_to_cache(tmp
     assert f"Checkpoint 'fusion': saved to {target_path.resolve()}" in out
 
 
+def test_resolve_checkpoints_step_expands_user_cache_dir(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(checkpoint_steps.requests, "get", lambda *args, **kwargs: _FakeResponse(chunks=[b"ok"]))
+    monkeypatch.setattr(checkpoint_steps, "tqdm", lambda **kwargs: _FakeProgress(**kwargs))
+
+    step = ResolveCheckpointsStep(
+        checkpoints={"fusion": "https://example.com/fusion.pt"},
+        cache_dir="~/.cache/chimera_ml/checkpoints",
+    )
+    ctx = step.run(_make_ctx(tmp_path / "run"))
+
+    resolved = Path(ctx.get_artifact("checkpoints")["fusion"])
+    assert resolved == tmp_path / ".cache/chimera_ml/checkpoints" / resolved.name
+    assert resolved.read_bytes() == b"ok"
+
+
+def test_resolve_checkpoints_step_concurrent_downloads_publish_complete_files(tmp_path, monkeypatch):
+    barrier = Barrier(2)
+
+    def _fake_get(url: str, *, stream: bool, timeout: int):
+        del url, stream, timeout
+        barrier.wait(timeout=5)
+        return _FakeResponse(chunks=[b"complete"])
+
+    monkeypatch.setattr(checkpoint_steps.requests, "get", _fake_get)
+    monkeypatch.setattr(checkpoint_steps, "tqdm", lambda **kwargs: _FakeProgress(**kwargs))
+    cache_dir = tmp_path / "cache"
+    step = ResolveCheckpointsStep(
+        checkpoints={"fusion": "https://example.com/fusion.pt"},
+        cache_dir=cache_dir,
+    )
+    contexts = [_make_ctx(tmp_path / "run-a"), _make_ctx(tmp_path / "run-b")]
+    errors: list[BaseException] = []
+
+    def _run(context):
+        try:
+            step.run(context)
+        except BaseException as exc:  # pragma: no cover - diagnostic assertion below
+            errors.append(exc)
+
+    threads = [Thread(target=_run, args=(context,)) for context in contexts]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=5)
+
+    assert errors == []
+    target = cache_dir / _checkpoint_filename("fusion", "https://example.com/fusion.pt")
+    assert target.read_bytes() == b"complete"
+    assert list(cache_dir.glob("*.part")) == []
+
+
+def test_interrupted_download_removes_only_its_own_temporary_file(tmp_path, monkeypatch):
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    other_partial = cache_dir / ".other.part"
+    other_partial.write_bytes(b"other")
+
+    def _failing_get(url: str, *, stream: bool, timeout: int):
+        del url, stream, timeout
+        return _FakeResponse(chunks=[b"partial"], error=requests.RequestException("interrupted"))
+
+    monkeypatch.setattr(checkpoint_steps.requests, "get", _failing_get)
+    monkeypatch.setattr(checkpoint_steps, "tqdm", lambda **kwargs: _FakeProgress(**kwargs))
+    step = ResolveCheckpointsStep(
+        checkpoints={"fusion": "https://example.com/fusion.pt"},
+        cache_dir=cache_dir,
+    )
+
+    with pytest.raises(FileNotFoundError):
+        step.run(_make_ctx(tmp_path / "run"))
+
+    assert other_partial.read_bytes() == b"other"
+    assert list(cache_dir.glob("*.part")) == [other_partial]
+
+
 def test_resolve_checkpoints_step_uses_cached_file_without_redownloading(tmp_path, monkeypatch, capsys):
     cached_path = tmp_path / "model_cache" / _checkpoint_filename("fusion", "https://example.com/fusion.pt")
     cached_path.parent.mkdir(parents=True, exist_ok=True)
@@ -139,6 +216,57 @@ def test_resolve_checkpoints_step_uses_cached_file_without_redownloading(tmp_pat
 
     assert ctx.get_artifact("checkpoints") == {"fusion": str(cached_path.resolve())}
     assert "Checkpoint 'fusion': using cached file" in capsys.readouterr().out
+
+
+def test_resolve_checkpoints_step_force_download_replaces_cached_file(tmp_path, monkeypatch):
+    calls = 0
+
+    def _fake_get(url: str, *, stream: bool, timeout: int):
+        nonlocal calls
+        del url, stream, timeout
+        calls += 1
+        return _FakeResponse(chunks=[b"replacement"])
+
+    monkeypatch.setattr(checkpoint_steps.requests, "get", _fake_get)
+    monkeypatch.setattr(checkpoint_steps, "tqdm", lambda **kwargs: _FakeProgress(**kwargs))
+    cache_dir = tmp_path / "persistent"
+    target = cache_dir / _checkpoint_filename("fusion", "https://example.com/fusion.pt")
+    cache_dir.mkdir()
+    target.write_bytes(b"old")
+
+    step = ResolveCheckpointsStep(
+        checkpoints={"fusion": "https://example.com/fusion.pt"},
+        cache_dir=cache_dir,
+        force_download=True,
+    )
+    step.run(_make_ctx(tmp_path / "first"))
+
+    assert calls == 1
+    assert target.read_bytes() == b"replacement"
+
+
+def test_resolve_checkpoints_step_reuses_absolute_cache_across_work_dirs(tmp_path, monkeypatch):
+    calls = 0
+
+    def _fake_get(url: str, *, stream: bool, timeout: int):
+        nonlocal calls
+        del url, stream, timeout
+        calls += 1
+        return _FakeResponse(chunks=[b"shared"])
+
+    monkeypatch.setattr(checkpoint_steps.requests, "get", _fake_get)
+    monkeypatch.setattr(checkpoint_steps, "tqdm", lambda **kwargs: _FakeProgress(**kwargs))
+    cache_dir = tmp_path / "persistent"
+    step = ResolveCheckpointsStep(
+        checkpoints={"fusion": "https://example.com/fusion.pt"},
+        cache_dir=cache_dir,
+    )
+
+    first = step.run(_make_ctx(tmp_path / "run-a"))
+    second = step.run(_make_ctx(tmp_path / "run-b"))
+
+    assert calls == 1
+    assert first.get_artifact("checkpoints") == second.get_artifact("checkpoints")
 
 
 def test_resolve_checkpoints_step_uses_distinct_cache_paths_for_same_basename_urls(tmp_path, monkeypatch):

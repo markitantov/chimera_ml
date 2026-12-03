@@ -49,36 +49,39 @@ def run_inference(
     if not config_file.is_file():
         raise FileNotFoundError(f"Inference config does not exist: {config_file}")
 
-    work_dir = Path(tempfile.mkdtemp(prefix="chimera-studio-", dir=str(work_dir_root) if work_dir_root else None))
-    config = InferenceConfig.from_yaml(str(config_file))
-    context = InferenceContext(
-        input_path=input_file,
-        work_dir=work_dir,
-        device=resolve_inference_device(device or config.runtime_device()),
-        config=config.raw,
-    )
-    result = build_inference_pipeline(config).run(context)
-    try:
-        import cv2
+    with tempfile.TemporaryDirectory(
+        prefix="chimera-studio-", dir=str(work_dir_root) if work_dir_root else None
+    ) as temporary_work_dir:
+        work_dir = Path(temporary_work_dir)
+        config = InferenceConfig.from_yaml(str(config_file))
+        context = InferenceContext(
+            input_path=input_file,
+            work_dir=work_dir,
+            device=resolve_inference_device(device or config.runtime_device()),
+            config=config.raw,
+        )
+        result = build_inference_pipeline(config).run(context)
+        try:
+            import cv2
 
-        capture = cv2.VideoCapture(str(input_file))
-        frame_count = capture.get(cv2.CAP_PROP_FRAME_COUNT)
-        frame_rate = capture.get(cv2.CAP_PROP_FPS)
-        capture.release()
-        duration_sec = frame_count / frame_rate if frame_count > 0 and frame_rate > 0 else None
-    except (ImportError, OSError):
-        duration_sec = None
+            capture = cv2.VideoCapture(str(input_file))
+            frame_count = capture.get(cv2.CAP_PROP_FRAME_COUNT)
+            frame_rate = capture.get(cv2.CAP_PROP_FPS)
+            capture.release()
+            duration_sec = frame_count / frame_rate if frame_count > 0 and frame_rate > 0 else None
+        except (ImportError, OSError):
+            duration_sec = None
 
-    predictions = json_safe(result.predictions)
-    artifacts = json_safe(result.artifacts)
-    return {
-        "predictions": predictions,
-        "artifacts": artifacts,
-        "overview": build_prediction_overview(predictions),
-        "timeline": extract_timeline(artifacts, predictions),
-        "xai": artifacts.get("xai") if isinstance(artifacts, dict) else None,
-        "xai_timeline": extract_xai_timeline(artifacts.get("xai"), artifacts, predictions),
-        "xai_sample_ranges": extract_xai_sample_ranges(artifacts.get("xai"), artifacts, predictions),
-        "timeline_duration": duration_sec,
-        "work_dir": str(work_dir),
-    }
+        predictions = json_safe(result.predictions)
+        artifacts = json_safe(result.artifacts)
+        return {
+            "predictions": predictions,
+            "artifacts": artifacts,
+            "overview": build_prediction_overview(predictions),
+            "timeline": extract_timeline(artifacts, predictions),
+            "xai": artifacts.get("xai") if isinstance(artifacts, dict) else None,
+            "xai_timeline": extract_xai_timeline(artifacts.get("xai"), artifacts, predictions),
+            "xai_sample_ranges": extract_xai_sample_ranges(artifacts.get("xai"), artifacts, predictions),
+            "timeline_duration": duration_sec,
+            "work_dir": str(work_dir),
+        }
