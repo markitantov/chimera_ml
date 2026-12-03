@@ -36,7 +36,8 @@ Registered components:
   `gender_prf_macro_metric`, `mask_uar_metric`
 - callback: `grouping_callback`
 - inference steps: `oragen_extract_audio_step`, `oragen_vad_step`, `oragen_face_detection_step`,
-  `oragen_build_windows_step`, `oragen_extract_features_step`, `oragen_fusion_step`,
+  `oragen_build_windows_step`, `oragen_extract_audio_features_step`,
+  `oragen_extract_image_features_step`, `oragen_fusion_step`,
   `oragen_aggregate_windows_step`
 - built-in inference output steps used by the config:
   `print_json_predictions_step`, `write_json_predictions_step`
@@ -132,7 +133,7 @@ Current inference flow:
 - detect the best face on each sampled frame with `YOLO("yolo26n.pt")`
 - build fixed `4s` windows
 - resolve ORAGEN audio/image/fusion checkpoints with `resolve_checkpoints_step`
-- extract audio and image features
+- extract audio and image features in independent DAG branches
 - run `agender_multimodal_model_v3`
 - aggregate window predictions for the whole video
 
@@ -148,14 +149,19 @@ artifact before downstream steps run:
       image: "https://huggingface.co/markitantov/ORAGEN/resolve/main/image_model.pt"
       fusion: "https://huggingface.co/markitantov/ORAGEN/resolve/main/multimodal_model.pt"
 
-- name: "oragen_extract_features_step"
+- name: "oragen_extract_audio_features_step"
+  after: ["oragen_build_windows_step", "resolve_checkpoints_step"]
   params:
-    audio_checkpoint_key: "audio"
-    image_checkpoint_key: "image"
+    gender_class_names: ["female", "male"]
+
+- name: "oragen_extract_image_features_step"
+  after: ["oragen_build_windows_step", "resolve_checkpoints_step"]
 
 - name: "oragen_fusion_step"
+  after: ["oragen_extract_audio_features_step", "oragen_extract_image_features_step"]
   params:
-    checkpoint_key: "fusion"
+    gender_class_names: ["female", "male"]
+    age_scale: 100.0
 ```
 
 On the first run, `resolve_checkpoints_step` prints where each checkpoint is
@@ -184,7 +190,10 @@ list of steps. For that, annotate steps with:
 - each step still has the same shape as before: `name` plus optional `params`
 - set `pipeline.parallel: true` to switch the whole inference config into DAG mode
 - without `pipeline.parallel: true`, steps still run sequentially in config order
-- `after`: which earlier steps must finish before this one starts in DAG mode
+- `after`: which earlier steps must finish before this one starts in DAG mode.
+  The canonical pipeline runs audio and image feature extraction concurrently
+  after the shared windows and checkpoint stages; Fusion joins records by
+  explicit window index.
 
 By default, a DAG node is identified by its step `name`. If the same step name
 is reused multiple times in one DAG, assign explicit `id` values only to those

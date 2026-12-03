@@ -8,6 +8,7 @@ from chimera_ml.core.batch import Batch
 from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.core.types import ModelOutput
 from chimera_ml.inference import InferenceContext
+from oragen.common.utils import FeaturesType
 from oragen.fusion.models.fusion_models import AVModelV3
 from oragen.inference.utils import resolve_checkpoint_path
 
@@ -15,17 +16,15 @@ from oragen.inference.utils import resolve_checkpoint_path
 @dataclass
 class FusionStep:
     batch_size: int = 8
+    features_type: FeaturesType = FeaturesType.INTERMEDIATE
     gender_class_names: list[str] = field(default_factory=lambda: ["female", "male"])
     age_scale: float = 100.0
     _model: Any = field(default=None, init=False, repr=False)
     on_prediction: Callable[[Any, Batch, ModelOutput], None] | None = field(default=None, init=False, repr=False)
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
-        self.age_scale = float(ctx.get_artifact("age_scale"))
-        self.gender_class_names = ctx.get_artifact("gender_class_names")
-
         model = self._load_model(ctx)
-        features = ctx.get_artifact("features", [])
+        features = self._merge_features(ctx)
         predictions: list[dict[str, Any]] = []
 
         for offset in range(0, len(features), self.batch_size):
@@ -75,6 +74,28 @@ class FusionStep:
         ctx.set_artifact("window_predictions", predictions)
         return ctx
 
+    def _merge_features(self, ctx: InferenceContext) -> list[dict[str, Any]]:
+        audio_features = list(ctx.get_artifact("audio_features", []))
+        image_features = list(ctx.get_artifact("image_features", []))
+        audio_by_index = {int(item["index"]): item for item in audio_features}
+        image_by_index = {int(item["index"]): item for item in image_features}
+        if len(audio_by_index) != len(audio_features) or len(image_by_index) != len(image_features):
+            raise ValueError("ORAGEN feature artifacts must not contain duplicate window indices.")
+        if set(audio_by_index) != set(image_by_index):
+            raise ValueError("ORAGEN audio and image feature artifacts contain different window indices.")
+
+        merged: list[dict[str, Any]] = []
+        for index in sorted(audio_by_index):
+            audio_item = audio_by_index[index]
+            image_item = image_by_index[index]
+            for key in ("start_sec", "end_sec"):
+                if float(audio_item[key]) != float(image_item[key]):
+                    raise ValueError(f"ORAGEN feature artifact window {index} has mismatched {key}.")
+
+            merged.append({**audio_item, **image_item})
+
+        return merged
+
     def _load_model(self, ctx: InferenceContext) -> Any:
         if self._model is not None:
             return self._model
@@ -85,7 +106,7 @@ class FusionStep:
         )
 
         checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
-        model = AVModelV3(features_type=ctx.get_artifact("features_type"))
+        model = AVModelV3(features_type=self.features_type)
         model.load_state_dict(checkpoint.get("model_state_dict", checkpoint))
         model.to(ctx.device)
         model.eval()

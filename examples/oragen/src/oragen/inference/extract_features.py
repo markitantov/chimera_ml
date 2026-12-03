@@ -73,68 +73,46 @@ class BuildWindowsStep:
 
 
 @dataclass
-class ExtractFeaturesStep:
+class ExtractAudioFeaturesStep:
     sample_rate: int = 16000
     win_max_length: float = 4.0
     features_type: FeaturesType = FeaturesType.INTERMEDIATE
     gender_class_names: list[str] = field(default_factory=lambda: ["female", "male"])
     age_scale: float = 100.0
 
-    _audio_extractor: Any = field(default=None, init=False, repr=False)
-    _image_extractor: Any = field(default=None, init=False, repr=False)
     _zero_audio_features: torch.Tensor | None = field(default=None, init=False, repr=False)
-    _zero_image_features: torch.Tensor | None = field(default=None, init=False, repr=False)
+    _audio_extractor: AudioFeatureExtractor | None = field(default=None, init=False, repr=False)
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
         self.sample_rate = int(ctx.get_artifact("audio_sample_rate"))
         self.win_max_length = int(ctx.get_artifact("win_max_length"))
         self.device = ctx.device
-        ctx.set_artifact("features_type", self.features_type)
-        ctx.set_artifact("gender_class_names", self.gender_class_names)
-        ctx.set_artifact("age_scale", self.age_scale)
-
-        self._init_extractors(ctx)
-
         audio_waveform = ctx.get_artifact("audio_waveform")
         if audio_waveform is None:
             raise ValueError("Expected 'audio_waveform' artifact from extract_audio_step.")
 
+        self._init_extractor(ctx)
         features: list[dict[str, Any]] = []
         for window in ctx.get_artifact("windows", []):
             wave = audio_waveform[int(window["start"]) : int(window["end"])].clone()
             audio_features = (
                 self._audio_extractor(wave) if bool(window["has_speech"]) else self._zero_audio_features.clone()
             )
-
-            image_features = self._zero_image_features.clone()
-            present_slots = [
-                (slot_index, image) for slot_index, image in enumerate(window["face_slots"]) if image is not None
-            ]
-
-            if present_slots:
-                slot_indices = [slot_index for slot_index, _ in present_slots]
-                slot_images = [image for _, image in present_slots]
-                slot_features = self._image_extractor(slot_images)[: len(slot_indices)]
-                image_features[slot_indices] = slot_features
-
             features.append(
                 {
                     "index": int(window["index"]),
                     "start_sec": float(window["start_sec"]),
                     "end_sec": float(window["end_sec"]),
                     "audio": audio_features,
-                    "image": image_features,
-                    "num_faces": sum(image is not None for image in window["face_slots"]),
-                    "num_frames": len(window["face_slots"]),
                     "has_speech": bool(window["has_speech"]),
                 }
             )
 
-        ctx.set_artifact("features", features)
+        ctx.set_artifact("audio_features", features)
         return ctx
 
-    def _init_extractors(self, ctx: InferenceContext) -> None:
-        if self._audio_extractor is not None and self._image_extractor is not None:
+    def _init_extractor(self, ctx: InferenceContext) -> None:
+        if self._audio_extractor is not None:
             return
 
         audio_checkpoint_path = resolve_checkpoint_path(ctx, checkpoint_key="audio")
@@ -149,21 +127,58 @@ class ExtractFeaturesStep:
             device=self.device,
         )
 
-        image_checkpoint_path = resolve_checkpoint_path(
-            ctx,
-            checkpoint_key="image",
-        )
+        dummy_wave = torch.zeros(self.sample_rate * self.win_max_length, dtype=torch.float32)
+        self._zero_audio_features = torch.zeros_like(self._audio_extractor(dummy_wave))
 
+
+@dataclass
+class ExtractImageFeaturesStep:
+    win_max_length: float = 4.0
+    features_type: FeaturesType = FeaturesType.INTERMEDIATE
+    _image_extractor: ImageFeatureExtractor | None = field(default=None, init=False, repr=False)
+    _zero_image_features: torch.Tensor | None = field(default=None, init=False, repr=False)
+
+    def run(self, ctx: InferenceContext) -> InferenceContext:
+        self.win_max_length = int(ctx.get_artifact("win_max_length"))
+        self._init_extractor(ctx)
+        features: list[dict[str, Any]] = []
+        for window in ctx.get_artifact("windows", []):
+            image_features = self._zero_image_features.clone()
+            present_slots = [
+                (slot_index, image) for slot_index, image in enumerate(window["face_slots"]) if image is not None
+            ]
+            if present_slots:
+                slot_indices = [slot_index for slot_index, _ in present_slots]
+                slot_images = [image for _, image in present_slots]
+                slot_features = self._image_extractor(slot_images)[: len(slot_indices)]
+                image_features[slot_indices] = slot_features
+
+            features.append(
+                {
+                    "index": int(window["index"]),
+                    "start_sec": float(window["start_sec"]),
+                    "end_sec": float(window["end_sec"]),
+                    "image": image_features,
+                    "num_faces": sum(image is not None for image in window["face_slots"]),
+                    "num_frames": len(window["face_slots"]),
+                }
+            )
+
+        ctx.set_artifact("image_features", features)
+        return ctx
+
+    def _init_extractor(self, ctx: InferenceContext) -> None:
+        if self._image_extractor is not None:
+            return
+
+        image_checkpoint_path = resolve_checkpoint_path(ctx, checkpoint_key="image")
         self._image_extractor = ImageFeatureExtractor(
             hf_model_name="nateraw/vit-age-classifier",
             checkpoint_path=image_checkpoint_path,
             features_type=self.features_type,
-            win_max_length=self.win_max_length,
-            device=self.device,
+            win_max_length=int(self.win_max_length),
+            device=ctx.device,
         )
-
-        dummy_wave = torch.zeros(self.sample_rate * self.win_max_length, dtype=torch.float32)
-        self._zero_audio_features = torch.zeros_like(self._audio_extractor(dummy_wave))
         dummy_image = Image.new("RGB", (224, 224), color=0)
         self._zero_image_features = torch.zeros_like(self._image_extractor([dummy_image]))
 
@@ -173,6 +188,11 @@ def build_windows_step(**params: Any) -> BuildWindowsStep:
     return BuildWindowsStep(**params)
 
 
-@INFERENCE_STEPS.register("oragen_extract_features_step")
-def extract_features_step(**params: Any) -> ExtractFeaturesStep:
-    return ExtractFeaturesStep(**params)
+@INFERENCE_STEPS.register("oragen_extract_audio_features_step")
+def extract_audio_features_step(**params: Any) -> ExtractAudioFeaturesStep:
+    return ExtractAudioFeaturesStep(**params)
+
+
+@INFERENCE_STEPS.register("oragen_extract_image_features_step")
+def extract_image_features_step(**params: Any) -> ExtractImageFeaturesStep:
+    return ExtractImageFeaturesStep(**params)

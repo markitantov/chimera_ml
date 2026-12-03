@@ -1,6 +1,6 @@
 pipeline:
   name: "oragen_inference"
-  parallel: false
+  parallel: true
 
 steps:
   - name: "oragen_extract_audio_step"
@@ -8,6 +8,7 @@ steps:
       sample_rate: 16000
 
   - name: "oragen_vad_step"
+    after: ["oragen_extract_audio_step"]
 
   - name: "resolve_checkpoints_step"
     params:
@@ -18,23 +19,28 @@ steps:
         fusion: "https://huggingface.co/markitantov/ORAGEN/resolve/main/multimodal_model.pt"
 
   - name: "oragen_face_detection_step"
+    after: ["resolve_checkpoints_step"]
     params:
       model: "yolo26n.pt"
       fps: 1.0
 
   - name: "oragen_build_windows_step"
+    after: ["oragen_vad_step", "oragen_face_detection_step"]
     params:
       win_max_length: 4
       win_shift: 2
       win_min_length: 1
 
-  - name: "oragen_extract_features_step"
+  - name: "oragen_extract_audio_features_step"
+    after: ["oragen_build_windows_step", "resolve_checkpoints_step"]
     params:
       gender_class_names: ["female", "male"]
-      age_scale: 100.0
+
+  - name: "oragen_extract_image_features_step"
+    after: ["oragen_build_windows_step", "resolve_checkpoints_step"]
 
   - name: "xai_step"
-    after: ["oragen_extract_features_step"]
+    after: ["oragen_extract_audio_features_step", "oragen_extract_image_features_step"]
     params:
       ablation_policy: "mask"
       output_metadata:
@@ -44,6 +50,9 @@ steps:
       modalities: ["audio", "image"]
       step:
         name: "oragen_fusion_step"
+        params:
+          gender_class_names: ["female", "male"]
+          age_scale: 100.0
 
   - name: "oragen_aggregate_windows_step"
     after: ["xai_step"]

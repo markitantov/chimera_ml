@@ -40,10 +40,11 @@ chimera-ml eval --config-path examples/oragen/configs/multimodal_test.yaml --che
 
 ## Видеоинференс
 
-Конвейер из `inference.yaml` выполняется последовательно:
+Конвейер из `inference.yaml` использует параллельный DAG:
 
-    oragen_extract_audio_step -> oragen_vad_step -> resolve_checkpoints_step
-    -> oragen_face_detection_step -> oragen_build_windows_step -> oragen_extract_features_step
+    {oragen_extract_audio_step, resolve_checkpoints_step}
+    -> {oragen_vad_step, oragen_face_detection_step} -> oragen_build_windows_step
+    -> {oragen_extract_audio_features_step, oragen_extract_image_features_step}
     -> xai_step(oragen_fusion_step) -> oragen_aggregate_windows_step -> print_json_predictions_step
 
 ~~~bash
