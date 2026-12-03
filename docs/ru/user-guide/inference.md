@@ -53,10 +53,31 @@ Studio обнаруживает **Ambivalence Recognition** через стан�
 
 Запланированный HF-репозиторий `markitantov/TOMAR` необходимо наполнить перед
 использованием URL. До этого замените URL checkpoints локальными путями в копии
-конфигурации. README примера содержит список десяти файлов для загрузки,
-контракты preprocessing, DAG и команды CLI/Studio. Результаты измерений и
-ограничения приведены в `VALIDATION.md`. Предсказание относится ко всему видео:
+конфигурации. README примера содержит список файлов для загрузки, контракты
+preprocessing, DAG и команды CLI/Studio. Предсказание относится ко всему видео:
 вероятности Absence/Presence. XAI исключает весь набор признаков и внутренних
-logits модальности без повторного запуска экстракторов. Этот адаптер checkpoints
-регистрирует `ambivalence_recognition_fusion_model` и не заменяет встроенный
+logits модальности без повторного запуска экстракторов. Пример использует шаг
+слияния с ключом `ambivalence_recognition_fusion_model` и не заменяет встроенный
 `tomar_fusion_model`.
+
+Предварительное сравнение Whisper выполнено на трёх локальных видео без
+разметки, при неизменных чекпоинтах Face, Scene, Audio, RoBERTa и fusion. Оно
+измеряет время работы и чувствительность мультимодальных предсказаний; разметка
+TOMAR для development/validation отсутствует, поэтому нельзя заявлять WER,
+accuracy, F1 или сохранение качества классификации. По умолчанию остаётся
+`openai/whisper-large-v3` (revision
+`06f233fe06e710322aca913c1bc4249a0d71fce1`). Turbo оказался быстрее и потреблял
+меньше VRAM на этой выборке, но остаётся кандидатом до проверки на размеченных
+данных.
+
+Для browser acceptance Studio при наличии HTTP-прокси нужно явно разрешить
+loopback для обеих форм переменных и один раз установить Chromium:
+
+```bash
+NO_PROXY=127.0.0.1,localhost,::1 \\
+no_proxy=127.0.0.1,localhost,::1 \\
+STUDIO_BROWSER_TESTS=1 python -m pytest tests/studio/test_browser.py -v
+playwright install chromium
+```
+
+Studio не отключает proxy автоматически.

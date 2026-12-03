@@ -48,8 +48,6 @@ and upload these **ten files**, preserving the relative paths:
 | `text/roberta_bah/tokenizer.json` | same path; `text_tokenizer` |
 | `text/roberta_bah/tokenizer_config.json` | same path; `text_tokenizer_config` |
 
-Checksums for these ten files are in `HF_UPLOAD_MANIFEST.sha256`.
-
 Do not upload the three-modality fusion checkpoint for this pipeline. Source
 modules, videos and pretrained backbone copies are not needed in this repository.
 The pretrained backbones retain their original upstream repositories and revisions:
@@ -70,8 +68,8 @@ local file paths. No custom resolver or credential handling is added.
 For local verification before publishing, copy `configs/inference.yaml` to an
 ignored `inference.local.yaml` and replace each checkpoint URL with the matching
 local filename. Paths must be absolute if Studio is launched from another working
-directory. The four RoBERTa files are linked into a run-local directory with their
-canonical filenames (using symlinks across filesystems; copied only if neither link type is available).
+directory. The four RoBERTa files are copied into a run-local directory with their
+canonical filenames.
 
 ## CLI and Studio
 
@@ -101,11 +99,15 @@ errors visible in CLI/Studio diagnostics.
 
 ```mermaid
 flowchart LR
-    extract[extract_audio_step] --> weights[resolve_checkpoints_step]
+    extract[extract_audio_step]
+    weights[resolve_checkpoints_step]
+    extract --> transcribe[transcribe_audio_step]
     weights --> face[extract_face_features_step]
     face --> scene[extract_scene_features_step]
-    weights --> audio[extract_audio_features_step]
-    weights --> text[extract_text_features_step]
+    extract --> audio[extract_audio_features_step]
+    weights --> audio
+    transcribe --> text[extract_text_features_step]
+    weights --> text
     face --> xai[xai_step wrapping fusion_step]
     scene --> xai
     audio --> xai
@@ -114,8 +116,10 @@ flowchart LR
 ```
 
 The canonical YAML uses `pipeline.parallel: true`. Dependencies refer directly to
-step names; there are no `id` fields or separate runtime section. Audio is
-extracted first, then checkpoints are resolved before feature branches start.
+step names; there are no `id` fields or separate runtime section. Audio extraction
+and checkpoint resolution are independent roots. Whisper depends on extracted
+audio, text features depend on Whisper and resolved checkpoints, and audio
+features depend on both extracted audio and resolved checkpoints.
 Scene waits for face's shared video decode. Set `pipeline.parallel: false` in a
 configuration copy for a sequential comparison. To disable XAI, replace the
 `xai_step` node with `name: "ambivalence_recognition_fusion_step"`, remove its
@@ -149,11 +153,11 @@ rather than assuming parallel execution is faster.
 | `ambivalence_recognition_extract_scene_features_step` | Existing image/scene extractors do not implement this VideoMAEv2 token path, sixteen frames, 14×14 spatial pooling and checkpoint-specific Mamba head |
 | `ambivalence_recognition_extract_audio_features_step` | Existing emotion/audio extractors differ in PCM16 round trip, full-track sample-standard-deviation normalization, layer 10 selection, pair pooling and BiMamba/head logits |
 | `ambivalence_recognition_extract_text_features_step` | Must preserve Whisper revision/settings, silence behavior and RoBERTa hidden states for valid tokens plus classifier logits |
-| `ambivalence_recognition_fusion_step` | Built-in `tomar_fusion_model` uses different projection, residual/gate activations and head; this adapter loads the actual checkpoint strictly and preserves its parameter keys |
+| `ambivalence_recognition_fusion_step` | Built-in `tomar_fusion_model` uses different projection, residual/gate activations and head; this example-specific step loads the actual checkpoint strictly and preserves its parameter keys |
 | XAI | Existing `xai_step` and `on_prediction(model, batch, output)`; only compact features are reevaluated |
 
 All custom inference keys above use `name` plus optional `params`. The registered
-model factory is `fusion_model(checkpoint_path=...)`.
+model factory is `ambivalence_recognition_fusion_model(checkpoint_path=...)`.
 `inference.fusion.FusionStep` loads `models.fusion_model.FusionModel`, which
 accepts a checkpoint mapping and implements `BaseModel.forward(Batch) -> ModelOutput`.
 
@@ -168,13 +172,42 @@ function is called, avoiding empty-sequence NaNs without changing that function.
 Every mask/remove intervention excludes the complete modality bundle. The actual
 reference supports an absent text anchor by setting its base to zero, so text
 ablation is evaluated. Present modalities report `evaluated`; missing modalities
-report `already_missing`. Signed delta is baseline minus ablated **class logit**,
-with class labels and units declared in YAML. Gate values and residual magnitudes
-are not advertised as importance. Heavy extractors do not rerun during ablation.
+report `already_missing`. A modality that the model cannot ablate is reported as
+`unsupported` with a reason; it is not treated as a zero contribution. Signed
+delta is baseline minus ablated **class logit**, with class labels and units
+declared in YAML. Gate values and residual magnitudes are not advertised as
+importance. Heavy extractors do not rerun during ablation.
 
 Measured CPU/CUDA results and known limitations are recorded in the project
 review reports; rerun the supplied local configuration before publishing new
 weights.
+
+## Preliminary transcription evaluation
+
+The Stage 7 comparison used three unlabelled local videos (`f_25.mp4`,
+`f_26.mp4`, and `m_21.mp4`) with the same Face, Scene, Audio, RoBERTa and
+fusion checkpoints. It is a runtime and sensitivity study, not a classification
+accuracy evaluation: no labelled TOMAR development or validation split was
+available, so WER, CER, accuracy, F1 and claims of preserved quality cannot be
+reported. `openai/whisper-large-v3` remains the default (revision
+`06f233fe06e710322aca913c1bc4249a0d71fce1`). Turbo was faster in this sample
+(median end-to-end CUDA wall time 5.399 s versus 5.895 s for large-v3) and used
+less peak VRAM, but remains a candidate pending labelled validation. All 15
+model/video fusion runs produced the same predicted label as large-v3; this is
+not evidence of unchanged classification quality.
+
+For local Studio browser acceptance in an environment with an HTTP proxy,
+allow loopback connections explicitly and install the Chromium runtime once:
+
+```bash
+NO_PROXY=127.0.0.1,localhost,::1 \\
+no_proxy=127.0.0.1,localhost,::1 \\
+STUDIO_BROWSER_TESTS=1 python -m pytest tests/studio/test_browser.py -v
+playwright install chromium
+```
+
+The application does not bypass proxy settings automatically. Browser tests
+also require a locally installed Chromium runtime.
 
 ## Source preservation
 

@@ -60,10 +60,30 @@ scheduler.
 
 The planned `markitantov/TOMAR` HF repository must be populated before its URLs
 work. Until then, replace checkpoint URLs with local filenames in a configuration
-copy. The example README lists all ten files to upload, preprocessing contracts,
-DAG dependencies and the CLI/Studio commands. Its `VALIDATION.md` records measured
-results and limits. Predictions are video-level, with Absence/Presence class
-probabilities; XAI ablates complete feature/logit bundles without rerunning the
-extractors. This checkpoint adapter differs from the built-in generic
-`ambivalence_recognition_fusion_model`; it does not replace the built-in
+copy. The example README lists the files to upload, preprocessing contracts, DAG
+dependencies and the CLI/Studio commands. Predictions are video-level, with
+Absence/Presence class probabilities; XAI ablates complete feature/logit bundles
+without rerunning the extractors. The example-specific fusion step uses
+`ambivalence_recognition_fusion_model` and does not replace the built-in
 `tomar_fusion_model`.
+
+The preliminary Whisper comparison used three unlabelled local videos with
+fixed Face, Scene, Audio, RoBERTa and fusion checkpoints. It measured runtime
+and multimodal prediction sensitivity only; no labelled TOMAR development or
+validation split was available, so it does not establish WER, accuracy, F1, or
+preserved classification quality. `openai/whisper-large-v3` remains the
+default (revision `06f233fe06e710322aca913c1bc4249a0d71fce1`). Turbo was faster
+and used less VRAM in this sample, but remains a candidate pending labelled
+validation.
+
+For Studio browser acceptance behind an HTTP proxy, set loopback exclusions
+for both proxy variable spellings and install Chromium once:
+
+```bash
+NO_PROXY=127.0.0.1,localhost,::1 \\
+no_proxy=127.0.0.1,localhost,::1 \\
+STUDIO_BROWSER_TESTS=1 python -m pytest tests/studio/test_browser.py -v
+playwright install chromium
+```
+
+Studio does not bypass proxy settings automatically.
