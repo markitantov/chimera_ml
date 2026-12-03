@@ -82,7 +82,8 @@ and JSON output.
 chimera-ml inference   --input examples/affective_states_recognition/samples/01_neutral_neutral_cmumosei.mp4   --output prediction.json   --config-path examples/affective_states_recognition/configs/inference.yaml   --work-dir runs/affective
 ~~~
 
-The configured pipeline resolves emoaffectnet and lefsa into `model_cache`. Whisper and YOLO
+The configured pipeline resolves emoaffectnet and lefsa into
+`~/.cache/chimera_ml/checkpoints/`. Whisper and YOLO
 also need their external weights. CPU is supported but can be slow.
 
 ## Prediction artifact

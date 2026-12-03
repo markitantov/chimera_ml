@@ -82,7 +82,8 @@ affective_states_recognition_transcribe_segments_step    resolve_checkpoints_ste
 chimera-ml inference   --input examples/affective_states_recognition/samples/01_neutral_neutral_cmumosei.mp4   --output prediction.json   --config-path examples/affective_states_recognition/configs/inference.yaml   --work-dir runs/affective
 ~~~
 
-Настроенный конвейер кэширует `emoaffectnet` и `lefsa` в `model_cache`; Whisper и YOLO требуют
+Настроенный конвейер кэширует `emoaffectnet` и `lefsa` в
+`~/.cache/chimera_ml/checkpoints/`; Whisper и YOLO требуют
 внешние веса. CPU поддерживается, но выполнение может быть медленным.
 
 ## Артефакт предсказаний

@@ -10,6 +10,7 @@ steps:
 
   - name: "resolve_checkpoints_step"
     params:
+      cache_dir: "~/.cache/chimera_ml/checkpoints"
       # Planned repository; upload the README manifest before using these URLs.
       # Replace URL values with local files for offline verification.
       checkpoints:

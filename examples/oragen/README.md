@@ -121,7 +121,8 @@ The ready-to-run inference config expects:
 - Python dependencies from `examples/oragen/pyproject.toml` installed
 - either a working `torchcodec` runtime for your platform, or `ffmpeg` available as a fallback
 - network access for the first checkpoint download, or already cached/local ORAGEN checkpoints
-- enough writable space in the inference work directory for `checkpoints/`
+- enough writable space in `~/.cache/chimera_ml/checkpoints/` (or an explicitly
+  configured cache directory)
 
 Current inference flow:
 
@@ -141,7 +142,7 @@ artifact before downstream steps run:
 ```yaml
 - name: "resolve_checkpoints_step"
   params:
-    cache_dir: "checkpoints"
+    cache_dir: "~/.cache/chimera_ml/checkpoints"
     checkpoints:
       audio: "https://huggingface.co/markitantov/ORAGEN/resolve/main/audio_model.pt"
       image: "https://huggingface.co/markitantov/ORAGEN/resolve/main/image_model.pt"
@@ -158,8 +159,8 @@ artifact before downstream steps run:
 ```
 
 On the first run, `resolve_checkpoints_step` prints where each checkpoint is
-downloaded and stores it under `<work_dir>/checkpoints/`. Files can be reused
-when the same cache directory is used. Studio creates a new temporary `work_dir`
+downloaded and stores it under `~/.cache/chimera_ml/checkpoints/`. Files can be
+reused across runs because this is independent of the per-run `work_dir`. Studio creates a new temporary `work_dir`
 for each inference, so reuse between Studio runs is not guaranteed.
 
 If a checkpoint key is missing from `artifacts["checkpoints"]`, or the resolved

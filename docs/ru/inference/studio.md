@@ -54,11 +54,17 @@ chimera-ml studio --search-root /absolute/path/to/pipelines
 
 | Пример | Установка и конфигурация | Веса при первом запуске и вход | Результат Studio |
 | --- | --- | --- | --- |
-| Affective States Recognition | `python -m pip install ./examples/affective_states_recognition`; `examples/affective_states_recognition/configs/inference.yaml` | Скачивает `emoaffectnet.pt` и `lefsa.pt` с Hugging Face в `model_cache/`; Whisper и Ultralytics YOLO также могут скачать свои pretrained-файлы. Нужен читаемый видеофайл; речь и видимые лица дают наиболее полезные сегменты. | Метки/вероятности эмоций и тональности по сегментам, транскрипция и доступность модальностей; signed delta XAI для логитов audio, video и text. |
-| ORAGEN | `python -m pip install ./examples/oragen`; `examples/oragen/configs/inference.yaml` | Скачивает `audio_model.pt`, `image_model.pt` и `multimodal_model.pt` с Hugging Face в `<work_dir>/checkpoints/`; Ultralytics YOLO может скачать `yolo26n.pt`. Нужен читаемый аудиовизуальный файл с речью и обнаруживаемыми лицами. | Вероятности пола, оценка возраста, окна и число лиц; signed delta XAI для gender logits audio/image и pre-sigmoid age score. |
+| Affective States Recognition | `python -m pip install ./examples/affective_states_recognition`; `examples/affective_states_recognition/configs/inference.yaml` | Скачивает `emoaffectnet.pt` и `lefsa.pt` с Hugging Face в `~/.cache/chimera_ml/checkpoints/`; Whisper и Ultralytics YOLO также могут скачать свои pretrained-файлы. Нужен читаемый видеофайл; речь и видимые лица дают наиболее полезные сегменты. | Метки/вероятности эмоций и тональности по сегментам, транскрипция и доступность модальностей; signed delta XAI для логитов audio, video и text. |
+| ORAGEN | `python -m pip install ./examples/oragen`; `examples/oragen/configs/inference.yaml` | Скачивает `audio_model.pt`, `image_model.pt` и `multimodal_model.pt` с Hugging Face в `~/.cache/chimera_ml/checkpoints/`; Ultralytics YOLO может скачать `yolo26n.pt`. Нужен читаемый аудиовизуальный файл с речью и обнаруживаемыми лицами. | Вероятности пола, оценка возраста, окна и число лиц; signed delta XAI для gender logits audio/image и pre-sigmoid age score. |
 | VA Estimation | `python -m pip install ./examples/va_estimation` | Поставляемого `inference.yaml` и готового Studio-сценария нет. Для обучения/оценки нужны данные задачи и совместимые checkpoints. | В Studio недоступен. |
 
-Studio создаёт новый временный `work_dir` для каждого inference. Resolver повторно использует файлы только в заданном каталоге кэша; повторное использование checkpoint cache между запусками Studio не гарантировано. Следующий запуск может снова скачать те же checkpoints. Внешние библиотеки моделей могут вести собственные кэши. Тренировочные корпуса для inference не скачиваются.
+Studio создаёт новый временный `work_dir` для каждого inference. Канонические
+конфигурации примеров используют постоянный
+`~/.cache/chimera_ml/checkpoints/`, поэтому скачанные resolver-файлы можно
+повторно использовать между запусками, а промежуточные артефакты остаются
+изолированными. Относительный пользовательский `cache_dir` разрешается внутри
+текущего `work_dir`; внешние библиотеки моделей могут иметь собственные кэши.
+Тренировочные корпуса для inference не скачиваются.
 
 ## Интерфейс
 

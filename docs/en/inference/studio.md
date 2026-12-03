@@ -54,11 +54,16 @@ chimera-ml studio --search-root /absolute/path/to/pipelines
 
 | Example | Install and configuration | First-run weights and input | Studio result |
 | --- | --- | --- | --- |
-| Affective States Recognition | `python -m pip install ./examples/affective_states_recognition`; `examples/affective_states_recognition/configs/inference.yaml` | Downloads `emoaffectnet.pt` and `lefsa.pt` from Hugging Face into `model_cache/`; Whisper and Ultralytics YOLO may also download their pretrained files. Provide a readable video; speech and visible faces produce the most useful segments. | Emotion and sentiment labels/probabilities by segment, transcript and modality availability; XAI signed deltas for audio, video, and text logits. |
-| ORAGEN | `python -m pip install ./examples/oragen`; `examples/oragen/configs/inference.yaml` | Downloads `audio_model.pt`, `image_model.pt`, and `multimodal_model.pt` from Hugging Face into `<work_dir>/checkpoints/`; Ultralytics YOLO may download `yolo26n.pt`. Provide a readable audio-video file with speech and detectable faces. | Gender probabilities, age prediction, windows and face counts; XAI signed deltas for audio/image gender logits and the pre-sigmoid age score. |
+| Affective States Recognition | `python -m pip install ./examples/affective_states_recognition`; `examples/affective_states_recognition/configs/inference.yaml` | Downloads `emoaffectnet.pt` and `lefsa.pt` from Hugging Face into `~/.cache/chimera_ml/checkpoints/`; Whisper and Ultralytics YOLO may also download their pretrained files. Provide a readable video; speech and visible faces produce the most useful segments. | Emotion and sentiment labels/probabilities by segment, transcript and modality availability; XAI signed deltas for audio, video, and text logits. |
+| ORAGEN | `python -m pip install ./examples/oragen`; `examples/oragen/configs/inference.yaml` | Downloads `audio_model.pt`, `image_model.pt`, and `multimodal_model.pt` from Hugging Face into `~/.cache/chimera_ml/checkpoints/`; Ultralytics YOLO may download `yolo26n.pt`. Provide a readable audio-video file with speech and detectable faces. | Gender probabilities, age prediction, windows and face counts; XAI signed deltas for audio/image gender logits and the pre-sigmoid age score. |
 | VA Estimation | `python -m pip install ./examples/va_estimation` | No supplied `inference.yaml` or ready pretrained Studio flow. It needs its task data and compatible checkpoints for training/evaluation. | Not available in Studio. |
 
-Studio creates a new temporary `work_dir` for every inference. The resolver reuses files only within the configured cache location; reuse of checkpoint caches between Studio runs is not guaranteed. A later run may download the same checkpoints again. External model libraries may maintain their own caches. No training corpora are downloaded for inference.
+Studio creates a new temporary `work_dir` for every inference. The canonical
+example configurations use the persistent `~/.cache/chimera_ml/checkpoints/`
+directory, so resolver downloads can be reused between runs while intermediate
+artifacts remain isolated. A custom relative `cache_dir` is resolved inside
+that run's `work_dir`; external model libraries may maintain their own caches.
+No training corpora are downloaded for inference.
 
 ## Interface
 

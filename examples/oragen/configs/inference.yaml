@@ -11,6 +11,7 @@ steps:
 
   - name: "resolve_checkpoints_step"
     params:
+      cache_dir: "~/.cache/chimera_ml/checkpoints"
       checkpoints:
         audio: "https://huggingface.co/markitantov/ORAGEN/resolve/main/audio_model.pt"
         image: "https://huggingface.co/markitantov/ORAGEN/resolve/main/image_model.pt"

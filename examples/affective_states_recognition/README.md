@@ -73,12 +73,13 @@ chimera-ml inference \
   --work-dir examples/affective_states_recognition/123
 ```
 
-The inference config resolves checkpoints into `model_cache/` and runs:
+The inference config resolves checkpoints into
+`~/.cache/chimera_ml/checkpoints/` and runs:
 
 ```yaml
 - name: "resolve_checkpoints_step"
   params:
-    cache_dir: "model_cache"
+    cache_dir: "~/.cache/chimera_ml/checkpoints"
     checkpoints:
       emoaffectnet: "https://huggingface.co/markitantov/lefsa/resolve/main/emoaffectnet.pt"
       lefsa: "https://huggingface.co/markitantov/lefsa/resolve/main/lefsa.pt"
