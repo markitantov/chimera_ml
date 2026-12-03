@@ -125,7 +125,7 @@ def summarize_temporal(temporal: torch.Tensor) -> torch.Tensor:
 
 
 @MODELS.register("ambivalence_recognition_fusion_model")
-def ambivalence_recognition_fusion_model(checkpoint_path: str | Path) -> FusionModel:
+def fusion_model(checkpoint_path: str | Path) -> FusionModel:
     """Load a TOMAR fusion checkpoint with strict state-dict validation."""
     checkpoint = torch.load(Path(checkpoint_path).expanduser(), map_location="cpu", weights_only=True)
     return FusionModel(checkpoint)

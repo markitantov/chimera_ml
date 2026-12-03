@@ -1,6 +1,7 @@
 pipeline:
   name: "ambivalence_recognition"
-  parallel: true
+  # Third-party model initializers mutate process-global state; use the safe default.
+  parallel: false
 
 steps:
   - name: "ambivalence_recognition_extract_audio_step"
@@ -9,7 +10,6 @@ steps:
     after: ["ambivalence_recognition_extract_audio_step"]
 
   - name: "resolve_checkpoints_step"
-    after: ["ambivalence_recognition_extract_audio_step"]
     params:
       # Planned repository; upload the README manifest before using these URLs.
       # Replace URL values with local files for offline verification.
@@ -32,10 +32,21 @@ steps:
     after: ["ambivalence_recognition_extract_face_features_step"]
 
   - name: "ambivalence_recognition_extract_audio_features_step"
-    after: ["resolve_checkpoints_step"]
+    # Keep heavyweight initializers ordered when users opt into parallel mode.
+    after:
+      [
+        "ambivalence_recognition_extract_audio_step",
+        "resolve_checkpoints_step",
+        "ambivalence_recognition_extract_scene_features_step",
+      ]
 
   - name: "ambivalence_recognition_extract_text_features_step"
-    after: ["ambivalence_recognition_transcribe_audio_step", "resolve_checkpoints_step"]
+    after:
+      [
+        "ambivalence_recognition_transcribe_audio_step",
+        "resolve_checkpoints_step",
+        "ambivalence_recognition_extract_audio_features_step",
+      ]
 
   - name: "xai_step"
     after:

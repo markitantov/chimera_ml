@@ -90,7 +90,7 @@ def test_fusion_model_is_base_model_and_preserves_state_keys(fusion_module, chec
 
 
 def test_fusion_model_registry_uses_example_namespace(fusion_module):
-    assert MODELS.get("ambivalence_recognition_fusion_model") is fusion_module.ambivalence_recognition_fusion_model
+    assert MODELS.get("ambivalence_recognition_fusion_model") is fusion_module.fusion_model
 
 
 @pytest.mark.parametrize("modality", MODALITIES)

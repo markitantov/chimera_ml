@@ -45,11 +45,14 @@ class TranscribeAudioStep:
 
         waveform = ctx.get_artifact("audio_waveform")
         timings = StageTimings(ctx.device)
-        with timings.measure("Whisper"):
-            if waveform is None or waveform.numel() == 0 or not torch.any(waveform):
-                transcription = ""
-            else:
-                transcription = self._transcribe(waveform, int(ctx.get_artifact("audio_sample_rate")), ctx.device)
+        try:
+            with timings.measure("Whisper"):
+                if waveform is None or waveform.numel() == 0 or not torch.any(waveform):
+                    transcription = ""
+                else:
+                    transcription = self._transcribe(waveform, int(ctx.get_artifact("audio_sample_rate")), ctx.device)
+        finally:
+            self._pipeline = None
 
         ctx.set_artifact("transcription", transcription.strip())
         ctx.set_artifact("ambivalence_recognition_transcription_timings", timings.steps)

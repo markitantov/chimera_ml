@@ -35,26 +35,26 @@ class ExtractFaceFeaturesStep:
 
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
-        from ambivalence_recognition.inference.feature_worker import run_in_subprocess
-
-        if ctx.config.get("pipeline", {}).get("parallel", False):
-            return run_in_subprocess(self, ctx)
-
         from ambivalence_recognition.inference.utils import StageTimings, VideoInfo, video_frames
 
         timings = StageTimings(ctx.device)
-        with timings.measure("Face"):
-            self._init_extractors(ctx)
-            info, scene_frames = VideoInfo(), []
-            frames = video_frames(ctx.input_path, self.frame_limit, self.seed, scene_frames, 16, info)
-            try:
+        info, scene_frames = VideoInfo(), []
+        frames = None
+        try:
+            with timings.measure("Face"):
+                self._init_extractors(ctx)
+                frames = video_frames(ctx.input_path, self.frame_limit, self.seed, scene_frames, 16, info)
                 signal = self._face_extractor(frames)
-            finally:
+                ctx.set_artifact(
+                    "ambivalence_recognition_face", None if signal is None else tuple(x.cpu() for x in signal)
+                )
+                ctx.set_artifact("ambivalence_recognition_scene_frames", scene_frames)
+                ctx.set_artifact("ambivalence_recognition_duration", info.duration)
+        finally:
+            if frames is not None:
                 frames.close()
-                self._face_extractor = None
-            ctx.set_artifact("ambivalence_recognition_face", None if signal is None else tuple(x.cpu() for x in signal))
-            ctx.set_artifact("ambivalence_recognition_scene_frames", scene_frames)
-            ctx.set_artifact("ambivalence_recognition_duration", info.duration)
+
+            self._face_extractor = None
 
         ctx.set_artifact("ambivalence_recognition_face_timings", timings.steps)
         return ctx
@@ -75,20 +75,17 @@ class ExtractSceneFeaturesStep:
 
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
-        from ambivalence_recognition.inference.feature_worker import run_in_subprocess
-
-        if ctx.config.get("pipeline", {}).get("parallel", False):
-            return run_in_subprocess(self, ctx)
-
         from ambivalence_recognition.inference.utils import StageTimings
 
         timings = StageTimings(ctx.device)
-        with timings.measure("Scene"):
-            self._init_extractors(ctx)
-            signal = self._scene_extractor(ctx.get_artifact("ambivalence_recognition_scene_frames"))
+        try:
+            with timings.measure("Scene"):
+                self._init_extractors(ctx)
+                signal = self._scene_extractor(ctx.get_artifact("ambivalence_recognition_scene_frames"))
+                ctx.set_artifact("ambivalence_recognition_scene", tuple(x.cpu() for x in signal))
+                ctx.set_artifact("ambivalence_recognition_scene_frames", [])
+        finally:
             self._scene_extractor = None
-            ctx.set_artifact("ambivalence_recognition_scene", tuple(x.cpu() for x in signal))
-            ctx.set_artifact("ambivalence_recognition_scene_frames", [])
 
         ctx.set_artifact("ambivalence_recognition_scene_timings", timings.steps)
         return ctx
@@ -109,25 +106,22 @@ class ExtractAudioFeaturesStep:
 
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
-        from ambivalence_recognition.inference.feature_worker import run_in_subprocess
-
-        if ctx.config.get("pipeline", {}).get("parallel", False):
-            return run_in_subprocess(self, ctx)
-
         from ambivalence_recognition.inference.utils import StageTimings
 
         timings = StageTimings(ctx.device)
-        with timings.measure("Audio features"):
-            samples = ctx.get_artifact("audio_waveform")
-            signal = None
-            if samples is not None and samples.numel():
-                self._init_extractors(ctx)
-                signal = self._audio_extractor(samples)
-                self._audio_extractor = None
+        try:
+            with timings.measure("Audio features"):
+                samples = ctx.get_artifact("audio_waveform")
+                signal = None
+                if samples is not None and samples.numel():
+                    self._init_extractors(ctx)
+                    signal = self._audio_extractor(samples)
 
-            ctx.set_artifact(
-                "ambivalence_recognition_audio", None if signal is None else tuple(x.cpu() for x in signal)
-            )
+                ctx.set_artifact(
+                    "ambivalence_recognition_audio", None if signal is None else tuple(x.cpu() for x in signal)
+                )
+        finally:
+            self._audio_extractor = None
 
         ctx.set_artifact("ambivalence_recognition_audio_timings", timings.steps)
         return ctx
@@ -154,24 +148,22 @@ class ExtractTextFeaturesStep:
 
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
-        from ambivalence_recognition.inference.feature_worker import run_in_subprocess
-
-        if ctx.config.get("pipeline", {}).get("parallel", False):
-            return run_in_subprocess(self, ctx)
-
         from ambivalence_recognition.inference.utils import StageTimings
 
         timings = StageTimings(ctx.device)
         transcript = ctx.get_artifact("transcription", "")
+        try:
+            with timings.measure("Text features"):
+                signal = None
+                if transcript:
+                    self._init_extractors(ctx)
+                    signal = self._text_extractor(transcript)
 
-        with timings.measure("Text features"):
-            signal = None
-            if transcript:
-                self._init_extractors(ctx)
-                signal = self._text_extractor(transcript)
-                self._text_extractor = None
-
-            ctx.set_artifact("ambivalence_recognition_text", None if signal is None else tuple(x.cpu() for x in signal))
+                ctx.set_artifact(
+                    "ambivalence_recognition_text", None if signal is None else tuple(x.cpu() for x in signal)
+                )
+        finally:
+            self._text_extractor = None
 
         ctx.set_artifact("ambivalence_recognition_text_timings", timings.steps)
         return ctx
