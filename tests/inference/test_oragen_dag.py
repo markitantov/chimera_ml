@@ -79,6 +79,7 @@ def test_merge_preserves_windows_order_and_sample_ids(oragen_modules, tmp_path):
         (lambda artifacts: artifacts["windows"].append(artifacts["windows"][0].copy()), "duplicate"),
         (lambda artifacts: artifacts["image_features"][0].__setitem__("start_sec", 99.0), "mismatched start_sec"),
         (lambda artifacts: artifacts["image_features"][0].__setitem__("features_type", 1), "features_type"),
+        (lambda artifacts: artifacts["audio_features"][0].__setitem__("sample_id", "wrong"), "sample_id"),
     ],
 )
 def test_merge_rejects_invalid_feature_contract(oragen_modules, tmp_path, mutate, message):

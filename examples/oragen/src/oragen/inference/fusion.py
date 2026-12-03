@@ -123,13 +123,19 @@ class FusionStep:
             index = int(window["index"])
             audio_item = audio_by_index[index]
             image_item = image_by_index[index]
+            sample_id = str(window.get("sample_id", index))
+            for branch_name, branch_item in (("audio", audio_item), ("image", image_item)):
+                branch_sample_id = branch_item.get("sample_id")
+                if branch_sample_id is not None and str(branch_sample_id) != sample_id:
+                    raise ValueError(f"ORAGEN {branch_name} feature window {index} has mismatched sample_id.")
+
             for key in ("start_sec", "end_sec"):
                 if abs(float(audio_item[key]) - float(image_item[key])) > 1e-6:
                     raise ValueError(f"ORAGEN feature artifact window {index} has mismatched {key}.")
                 if abs(float(audio_item[key]) - float(window[key])) > 1e-6:
                     raise ValueError(f"ORAGEN feature artifact window {index} does not match windows artifact.")
 
-            merged.append({**window, **audio_item, **image_item, "sample_id": str(window.get("sample_id", index))})
+            merged.append({**window, **audio_item, **image_item, "sample_id": sample_id})
 
         return merged
 
