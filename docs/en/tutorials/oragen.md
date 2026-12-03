@@ -58,10 +58,13 @@ Run it with shipped media:
 ~~~bash
 chimera-ml inference \
   --input examples/oragen/samples/f_25.mp4 \
-  --output prediction.json \
   --config-path examples/oragen/configs/inference.yaml \
   --work-dir runs/oragen
 ~~~
+
+The canonical parallel configuration prints the JSON envelope to stdout. To
+use `--output`, provide a copy of the configuration with an explicit
+`write_json_predictions_step` after `oragen_aggregate_windows_step`.
 
 `resolve_checkpoints_step` uses the persistent `cache_dir:
 ~/.cache/chimera_ml/checkpoints`, so audio, image, and fusion weights can be

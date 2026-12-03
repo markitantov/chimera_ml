@@ -57,6 +57,9 @@ class AudioFeatureExtractor:
             )
 
         _reset_custom_buffers(self.model)
+        if any(parameter.is_meta for parameter in self.model.parameters()):
+            self.model.to_empty(device="cpu")
+
         checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
         self.model.load_state_dict(checkpoint.get("model_state_dict", checkpoint))
         self.model.to(self.device)

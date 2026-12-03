@@ -49,9 +49,13 @@ chimera-ml eval --config-path examples/oragen/configs/multimodal_test.yaml --che
 
 ~~~bash
 chimera-ml inference --input examples/oragen/samples/f_25.mp4 \
-  --output prediction.json --config-path examples/oragen/configs/inference.yaml \
+  --config-path examples/oragen/configs/inference.yaml \
   --work-dir runs/oragen
 ~~~
+
+Каноническая параллельная конфигурация печатает JSON-оболочку в stdout. Для
+`--output` используйте копию конфигурации с явно добавленным
+`write_json_predictions_step` после `oragen_aggregate_windows_step`.
 
 `resolve_checkpoints_step` использует постоянный `cache_dir:
 ~/.cache/chimera_ml/checkpoints`, поэтому веса аудио, изображения и слияния

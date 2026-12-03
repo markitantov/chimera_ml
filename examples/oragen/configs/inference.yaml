@@ -51,10 +51,10 @@ steps:
       step:
         name: "oragen_fusion_step"
         params:
-          gender_class_names: ["female", "male"]
           age_scale: 100.0
 
   - name: "oragen_aggregate_windows_step"
     after: ["xai_step"]
 
   - name: "print_json_predictions_step"
+    after: ["oragen_aggregate_windows_step"]

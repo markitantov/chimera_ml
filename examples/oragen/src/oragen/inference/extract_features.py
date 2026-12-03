@@ -58,6 +58,7 @@ class BuildWindowsStep:
             prepared_windows.append(
                 {
                     "index": index,
+                    "sample_id": str(window.get("sample_id", index)),
                     "start": start_sample,
                     "end": end_sample,
                     "start_sec": start_sec,
@@ -78,7 +79,6 @@ class ExtractAudioFeaturesStep:
     win_max_length: float = 4.0
     features_type: FeaturesType = FeaturesType.INTERMEDIATE
     gender_class_names: list[str] = field(default_factory=lambda: ["female", "male"])
-    age_scale: float = 100.0
 
     _zero_audio_features: torch.Tensor | None = field(default=None, init=False, repr=False)
     _audio_extractor: AudioFeatureExtractor | None = field(default=None, init=False, repr=False)
@@ -91,25 +91,32 @@ class ExtractAudioFeaturesStep:
         if audio_waveform is None:
             raise ValueError("Expected 'audio_waveform' artifact from extract_audio_step.")
 
-        self._init_extractor(ctx)
-        features: list[dict[str, Any]] = []
-        for window in ctx.get_artifact("windows", []):
-            wave = audio_waveform[int(window["start"]) : int(window["end"])].clone()
-            audio_features = (
-                self._audio_extractor(wave) if bool(window["has_speech"]) else self._zero_audio_features.clone()
-            )
-            features.append(
-                {
-                    "index": int(window["index"]),
-                    "start_sec": float(window["start_sec"]),
-                    "end_sec": float(window["end_sec"]),
-                    "audio": audio_features,
-                    "has_speech": bool(window["has_speech"]),
-                }
-            )
+        try:
+            self._init_extractor(ctx)
+            features: list[dict[str, Any]] = []
+            for window in ctx.get_artifact("windows", []):
+                wave = audio_waveform[int(window["start"]) : int(window["end"])]
+                audio_features = (
+                    self._audio_extractor(wave) if bool(window["has_speech"]) else self._zero_audio_features.clone()
+                )
+                features.append(
+                    {
+                        "index": int(window["index"]),
+                        "start_sec": float(window["start_sec"]),
+                        "end_sec": float(window["end_sec"]),
+                        "sample_id": str(window.get("sample_id", window["index"])),
+                        "audio": audio_features,
+                        "has_speech": bool(window["has_speech"]),
+                        "features_type": int(self.features_type),
+                        "gender_class_names": list(self.gender_class_names),
+                    }
+                )
 
-        ctx.set_artifact("audio_features", features)
-        return ctx
+            ctx.set_artifact("audio_features", features)
+            return ctx
+        finally:
+            self._audio_extractor = None
+            self._zero_audio_features = None
 
     def _init_extractor(self, ctx: InferenceContext) -> None:
         if self._audio_extractor is not None:
@@ -140,32 +147,38 @@ class ExtractImageFeaturesStep:
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
         self.win_max_length = int(ctx.get_artifact("win_max_length"))
-        self._init_extractor(ctx)
-        features: list[dict[str, Any]] = []
-        for window in ctx.get_artifact("windows", []):
-            image_features = self._zero_image_features.clone()
-            present_slots = [
-                (slot_index, image) for slot_index, image in enumerate(window["face_slots"]) if image is not None
-            ]
-            if present_slots:
-                slot_indices = [slot_index for slot_index, _ in present_slots]
-                slot_images = [image for _, image in present_slots]
-                slot_features = self._image_extractor(slot_images)[: len(slot_indices)]
-                image_features[slot_indices] = slot_features
+        try:
+            self._init_extractor(ctx)
+            features: list[dict[str, Any]] = []
+            for window in ctx.get_artifact("windows", []):
+                image_features = self._zero_image_features.clone()
+                present_slots = [
+                    (slot_index, image) for slot_index, image in enumerate(window["face_slots"]) if image is not None
+                ]
+                if present_slots:
+                    slot_indices = [slot_index for slot_index, _ in present_slots]
+                    slot_images = [image for _, image in present_slots]
+                    slot_features = self._image_extractor(slot_images)[: len(slot_indices)]
+                    image_features[slot_indices] = slot_features
 
-            features.append(
-                {
-                    "index": int(window["index"]),
-                    "start_sec": float(window["start_sec"]),
-                    "end_sec": float(window["end_sec"]),
-                    "image": image_features,
-                    "num_faces": sum(image is not None for image in window["face_slots"]),
-                    "num_frames": len(window["face_slots"]),
-                }
-            )
+                features.append(
+                    {
+                        "index": int(window["index"]),
+                        "start_sec": float(window["start_sec"]),
+                        "end_sec": float(window["end_sec"]),
+                        "sample_id": str(window.get("sample_id", window["index"])),
+                        "image": image_features,
+                        "num_faces": sum(image is not None for image in window["face_slots"]),
+                        "num_frames": len(window["face_slots"]),
+                        "features_type": int(self.features_type),
+                    }
+                )
 
-        ctx.set_artifact("image_features", features)
-        return ctx
+            ctx.set_artifact("image_features", features)
+            return ctx
+        finally:
+            self._image_extractor = None
+            self._zero_image_features = None
 
     def _init_extractor(self, ctx: InferenceContext) -> None:
         if self._image_extractor is not None:

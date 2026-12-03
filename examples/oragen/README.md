@@ -112,9 +112,12 @@ Inference from video:
 ```bash
 chimera-ml inference \
   --input video.mp4 \
-  --output out.json \
   --config-path examples/oragen/configs/inference.yaml
 ```
+
+The canonical parallel configuration prints the JSON envelope to stdout. To
+write a file with `--output`, use a copy of the configuration that explicitly
+adds `write_json_predictions_step` after `oragen_aggregate_windows_step`.
 
 The ready-to-run inference config expects:
 

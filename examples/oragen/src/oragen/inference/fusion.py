@@ -23,76 +23,113 @@ class FusionStep:
     on_prediction: Callable[[Any, Batch, ModelOutput], None] | None = field(default=None, init=False, repr=False)
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
-        model = self._load_model(ctx)
         features = self._merge_features(ctx)
-        predictions: list[dict[str, Any]] = []
+        try:
+            model = self._load_model(ctx)
+            predictions: list[dict[str, Any]] = []
 
-        for offset in range(0, len(features), self.batch_size):
-            batch_items = features[offset : offset + self.batch_size]
-            batch = Batch(
-                inputs={
-                    "audio": torch.stack([torch.as_tensor(item["audio"], dtype=torch.float32) for item in batch_items]),
-                    "image": torch.stack([torch.as_tensor(item["image"], dtype=torch.float32) for item in batch_items]),
-                },
-                targets=None,
-                meta={"sample_ids": [str(item["index"]) for item in batch_items]},
-            )
-            batch.inputs = {key: value.to(torch.device(ctx.device)) for key, value in batch.inputs.items()}
-
-            with torch.no_grad():
-                model_output = model(batch)
-
-                if self.on_prediction is not None:
-                    self.on_prediction(model, batch, model_output)
-
-                outputs = model_output.preds.detach().cpu()
-
-            gender_logits = outputs[:, : len(self.gender_class_names)]
-            gender_probs = torch.softmax(gender_logits, dim=-1)
-            age_values = torch.sigmoid(outputs[:, len(self.gender_class_names)]) * self.age_scale
-
-            for item, probs, age in zip(batch_items, gender_probs, age_values, strict=True):
-                predicted_index = int(torch.argmax(probs).item())
-                predictions.append(
-                    {
-                        "index": int(item["index"]),
-                        "sample_id": str(item["index"]),
-                        "start_sec": round(float(item["start_sec"]), 6),
-                        "end_sec": round(float(item["end_sec"]), 6),
-                        "gender_probs": {
-                            class_name: round(float(probs[class_index].item()), 6)
-                            for class_index, class_name in enumerate(self.gender_class_names)
-                        },
-                        "gender_pred_index": predicted_index,
-                        "gender_pred_label": self.gender_class_names[predicted_index],
-                        "age_pred": round(float(age.item()), 6),
-                        "num_faces": int(item["num_faces"]),
-                        "num_frames": int(item["num_frames"]),
-                    }
+            for offset in range(0, len(features), self.batch_size):
+                batch_items = features[offset : offset + self.batch_size]
+                batch = Batch(
+                    inputs={
+                        "audio": torch.stack(
+                            [torch.as_tensor(item["audio"], dtype=torch.float32) for item in batch_items]
+                        ),
+                        "image": torch.stack(
+                            [torch.as_tensor(item["image"], dtype=torch.float32) for item in batch_items]
+                        ),
+                    },
+                    targets=None,
+                    meta={"sample_ids": [str(item["sample_id"]) for item in batch_items]},
                 )
+                batch.inputs = {key: value.to(torch.device(ctx.device)) for key, value in batch.inputs.items()}
 
-        ctx.set_artifact("window_predictions", predictions)
-        return ctx
+                with torch.no_grad():
+                    model_output = model(batch)
+
+                    if self.on_prediction is not None:
+                        self.on_prediction(model, batch, model_output)
+
+                    outputs = model_output.preds.detach().cpu()
+
+                gender_logits = outputs[:, : len(self.gender_class_names)]
+                gender_probs = torch.softmax(gender_logits, dim=-1)
+                age_values = torch.sigmoid(outputs[:, len(self.gender_class_names)]) * self.age_scale
+
+                for item, probs, age in zip(batch_items, gender_probs, age_values, strict=True):
+                    predicted_index = int(torch.argmax(probs).item())
+                    predictions.append(
+                        {
+                            "index": int(item["index"]),
+                            "sample_id": str(item["sample_id"]),
+                            "start_sec": round(float(item["start_sec"]), 6),
+                            "end_sec": round(float(item["end_sec"]), 6),
+                            "gender_probs": {
+                                class_name: round(float(probs[class_index].item()), 6)
+                                for class_index, class_name in enumerate(self.gender_class_names)
+                            },
+                            "gender_pred_index": predicted_index,
+                            "gender_pred_label": self.gender_class_names[predicted_index],
+                            "age_pred": round(float(age.item()), 6),
+                            "num_faces": int(item["num_faces"]),
+                            "num_frames": int(item["num_frames"]),
+                        }
+                    )
+
+            ctx.set_artifact("window_predictions", predictions)
+            return ctx
+        finally:
+            self._model = None
 
     def _merge_features(self, ctx: InferenceContext) -> list[dict[str, Any]]:
         audio_features = list(ctx.get_artifact("audio_features", []))
         image_features = list(ctx.get_artifact("image_features", []))
+        windows = list(ctx.get_artifact("windows", []))
+        expected: dict[int, dict[str, Any]] = {}
+        for window in windows:
+            index = int(window["index"])
+            if index in expected:
+                raise ValueError("ORAGEN windows artifact must not contain duplicate window indices.")
+            expected[index] = window
+
         audio_by_index = {int(item["index"]): item for item in audio_features}
         image_by_index = {int(item["index"]): item for item in image_features}
         if len(audio_by_index) != len(audio_features) or len(image_by_index) != len(image_features):
             raise ValueError("ORAGEN feature artifacts must not contain duplicate window indices.")
         if set(audio_by_index) != set(image_by_index):
             raise ValueError("ORAGEN audio and image feature artifacts contain different window indices.")
+        if set(audio_by_index) != set(expected):
+            raise ValueError("ORAGEN feature artifacts contain unknown or missing window indices.")
+
+        if expected:
+            feature_types = {int(audio_by_index[index].get("features_type", self.features_type)) for index in expected}
+            feature_types.update(
+                int(image_by_index[index].get("features_type", self.features_type)) for index in expected
+            )
+            if len(feature_types) != 1 or next(iter(feature_types)) != int(self.features_type):
+                raise ValueError("ORAGEN audio, image, and fusion features_type values must match.")
+
+            class_names = {
+                tuple(audio_by_index[index].get("gender_class_names", self.gender_class_names)) for index in expected
+            }
+            if len(class_names) != 1:
+                raise ValueError("ORAGEN audio feature artifacts must use one gender_class_names configuration.")
+            configured_names = next(iter(class_names))
+            if list(configured_names) != self.gender_class_names:
+                raise ValueError("ORAGEN audio and fusion gender_class_names values must match.")
 
         merged: list[dict[str, Any]] = []
-        for index in sorted(audio_by_index):
+        for window in windows:
+            index = int(window["index"])
             audio_item = audio_by_index[index]
             image_item = image_by_index[index]
             for key in ("start_sec", "end_sec"):
-                if float(audio_item[key]) != float(image_item[key]):
+                if abs(float(audio_item[key]) - float(image_item[key])) > 1e-6:
                     raise ValueError(f"ORAGEN feature artifact window {index} has mismatched {key}.")
+                if abs(float(audio_item[key]) - float(window[key])) > 1e-6:
+                    raise ValueError(f"ORAGEN feature artifact window {index} does not match windows artifact.")
 
-            merged.append({**audio_item, **image_item})
+            merged.append({**window, **audio_item, **image_item, "sample_id": str(window.get("sample_id", index))})
 
         return merged
 
