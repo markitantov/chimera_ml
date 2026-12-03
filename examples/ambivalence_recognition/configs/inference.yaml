@@ -1,7 +1,6 @@
 pipeline:
   name: "ambivalence_recognition"
-  # Third-party model initializers mutate process-global state; use the safe default.
-  parallel: false
+  parallel: true
 
 steps:
   - name: "ambivalence_recognition_extract_audio_step"
@@ -32,21 +31,10 @@ steps:
     after: ["ambivalence_recognition_extract_face_features_step"]
 
   - name: "ambivalence_recognition_extract_audio_features_step"
-    # Keep heavyweight initializers ordered when users opt into parallel mode.
-    after:
-      [
-        "ambivalence_recognition_extract_audio_step",
-        "resolve_checkpoints_step",
-        "ambivalence_recognition_extract_scene_features_step",
-      ]
+    after: ["ambivalence_recognition_extract_audio_step", "resolve_checkpoints_step"]
 
   - name: "ambivalence_recognition_extract_text_features_step"
-    after:
-      [
-        "ambivalence_recognition_transcribe_audio_step",
-        "resolve_checkpoints_step",
-        "ambivalence_recognition_extract_audio_features_step",
-      ]
+    after: ["ambivalence_recognition_transcribe_audio_step", "resolve_checkpoints_step"]
 
   - name: "xai_step"
     after:

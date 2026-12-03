@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from math import isfinite
 from pathlib import Path
 from random import Random
+from threading import Lock
 from time import perf_counter
 from typing import TYPE_CHECKING
 
@@ -20,6 +21,7 @@ if TYPE_CHECKING:
 
 
 SAMPLE_RATE = 16000
+MODEL_INITIALIZATION_LOCK = Lock()
 
 
 def report(message: str) -> None:

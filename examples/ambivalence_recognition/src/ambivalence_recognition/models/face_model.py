@@ -118,6 +118,7 @@ class FaceFeatureExtractor:
 
         self.device = torch.device(device)
         self.detector = YOLO(str(detector_path), task="detect")
+        self._detector_initialized = False
         self.extractor = torch.jit.load(str(extractor_path), map_location=self.device).eval()
         checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
         self.config = checkpoint["config"]
@@ -130,7 +131,23 @@ class FaceFeatureExtractor:
         config = self.config["data"]
         for frame in frames:
             processed += 1
-            result = self.detector.predict(frame, conf=config["min_face_conf"], device=self.device, verbose=False)[0]
+            if not self._detector_initialized:
+                from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK
+
+                with MODEL_INITIALIZATION_LOCK:
+                    if not self._detector_initialized:
+                        result = self.detector.predict(
+                            frame, conf=config["min_face_conf"], device=self.device, verbose=False
+                        )[0]
+                        self._detector_initialized = True
+                    else:
+                        result = self.detector.predict(
+                            frame, conf=config["min_face_conf"], device=self.device, verbose=False
+                        )[0]
+            else:
+                result = self.detector.predict(frame, conf=config["min_face_conf"], device=self.device, verbose=False)[
+                    0
+                ]
             if len(result.boxes):
                 boxes = result.boxes.xyxy
                 areas = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])

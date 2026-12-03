@@ -64,20 +64,23 @@ class TranscribeAudioStep:
 
         from transformers import WhisperFeatureExtractor, pipeline
 
+        from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK
+
         class MaskedWhisperFeatures(WhisperFeatureExtractor):
             def __call__(self, *args, **kwargs):
                 kwargs["return_attention_mask"] = True
                 return super().__call__(*args, **kwargs)
 
-        self._pipeline = pipeline(
-            "automatic-speech-recognition",
-            model=self.model_name,
-            revision=self.revision,
-            device=torch.device(device),
-            feature_extractor=MaskedWhisperFeatures.from_pretrained(self.model_name, revision=self.revision),
-            chunk_length_s=self.chunk_length_s,
-            model_kwargs={"use_safetensors": True},
-        )
+        with MODEL_INITIALIZATION_LOCK:
+            self._pipeline = pipeline(
+                "automatic-speech-recognition",
+                model=self.model_name,
+                revision=self.revision,
+                device=torch.device(device),
+                feature_extractor=MaskedWhisperFeatures.from_pretrained(self.model_name, revision=self.revision),
+                chunk_length_s=self.chunk_length_s,
+                model_kwargs={"use_safetensors": True},
+            )
         self._pipeline.model.config.forced_decoder_ids = None
         self._pipeline.generation_config.forced_decoder_ids = None
         return self._pipeline

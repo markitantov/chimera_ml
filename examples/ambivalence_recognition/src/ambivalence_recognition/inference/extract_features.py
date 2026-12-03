@@ -23,15 +23,16 @@ class ExtractFaceFeaturesStep:
     @torch.inference_mode()
     def _init_extractors(self, ctx: InferenceContext) -> None:
         if self._face_extractor is None:
-            from ambivalence_recognition.inference.utils import resolve_checkpoint_path
+            from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK, resolve_checkpoint_path
             from ambivalence_recognition.models.face_model import FaceFeatureExtractor
 
-            self._face_extractor = FaceFeatureExtractor(
-                resolve_checkpoint_path(ctx, "face_detector"),
-                resolve_checkpoint_path(ctx, "face_extractor"),
-                resolve_checkpoint_path(ctx, "face"),
-                ctx.device,
-            )
+            with MODEL_INITIALIZATION_LOCK:
+                self._face_extractor = FaceFeatureExtractor(
+                    resolve_checkpoint_path(ctx, "face_detector"),
+                    resolve_checkpoint_path(ctx, "face_extractor"),
+                    resolve_checkpoint_path(ctx, "face"),
+                    ctx.device,
+                )
 
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
@@ -68,10 +69,11 @@ class ExtractSceneFeaturesStep:
 
     def _init_extractors(self, ctx: InferenceContext) -> None:
         if self._scene_extractor is None:
-            from ambivalence_recognition.inference.utils import resolve_checkpoint_path
+            from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK, resolve_checkpoint_path
             from ambivalence_recognition.models.scene_model import SceneFeatureExtractor
 
-            self._scene_extractor = SceneFeatureExtractor(resolve_checkpoint_path(ctx, "scene"), ctx.device)
+            with MODEL_INITIALIZATION_LOCK:
+                self._scene_extractor = SceneFeatureExtractor(resolve_checkpoint_path(ctx, "scene"), ctx.device)
 
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
@@ -99,10 +101,11 @@ class ExtractAudioFeaturesStep:
 
     def _init_extractors(self, ctx: InferenceContext) -> None:
         if self._audio_extractor is None:
-            from ambivalence_recognition.inference.utils import resolve_checkpoint_path
+            from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK, resolve_checkpoint_path
             from ambivalence_recognition.models.audio_model import AudioFeatureExtractor
 
-            self._audio_extractor = AudioFeatureExtractor(resolve_checkpoint_path(ctx, "audio"), ctx.device)
+            with MODEL_INITIALIZATION_LOCK:
+                self._audio_extractor = AudioFeatureExtractor(resolve_checkpoint_path(ctx, "audio"), ctx.device)
 
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
@@ -135,16 +138,17 @@ class ExtractTextFeaturesStep:
 
     def _init_extractors(self, ctx: InferenceContext) -> None:
         if self._text_extractor is None:
-            from ambivalence_recognition.inference.utils import resolve_checkpoint_path
+            from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK, resolve_checkpoint_path
             from ambivalence_recognition.models.text_model import TextFeatureExtractor
 
-            self._text_extractor = TextFeatureExtractor(
-                resolve_checkpoint_path(ctx, "text"),
-                resolve_checkpoint_path(ctx, "text_config"),
-                resolve_checkpoint_path(ctx, "text_tokenizer"),
-                resolve_checkpoint_path(ctx, "text_tokenizer_config"),
-                ctx.device,
-            )
+            with MODEL_INITIALIZATION_LOCK:
+                self._text_extractor = TextFeatureExtractor(
+                    resolve_checkpoint_path(ctx, "text"),
+                    resolve_checkpoint_path(ctx, "text_config"),
+                    resolve_checkpoint_path(ctx, "text_tokenizer"),
+                    resolve_checkpoint_path(ctx, "text_tokenizer_config"),
+                    ctx.device,
+                )
 
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:

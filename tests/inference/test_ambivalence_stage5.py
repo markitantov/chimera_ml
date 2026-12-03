@@ -14,19 +14,17 @@ def test_inference_yaml_declares_native_dag_dependencies():
     config = InferenceConfig.from_yaml(str(EXAMPLE / "configs/inference.yaml"))
     steps = {item["name"]: tuple(item.get("after", ())) for item in config.steps}
 
-    assert config.parallel is False
+    assert config.parallel is True
     assert steps["ambivalence_recognition_extract_audio_step"] == ()
     assert steps["resolve_checkpoints_step"] == ()
     assert steps["ambivalence_recognition_transcribe_audio_step"] == ("ambivalence_recognition_extract_audio_step",)
     assert steps["ambivalence_recognition_extract_audio_features_step"] == (
         "ambivalence_recognition_extract_audio_step",
         "resolve_checkpoints_step",
-        "ambivalence_recognition_extract_scene_features_step",
     )
     assert steps["ambivalence_recognition_extract_text_features_step"] == (
         "ambivalence_recognition_transcribe_audio_step",
         "resolve_checkpoints_step",
-        "ambivalence_recognition_extract_audio_features_step",
     )
 
 
@@ -46,11 +44,13 @@ def test_native_parallel_pipeline_builds_with_explicit_resource_order(monkeypatc
 
     assert pipeline.parallel_mode is True
     assert nodes["resolve_checkpoints_step"].after == ()
-    assert nodes["ambivalence_recognition_extract_audio_features_step"].after[-1] == (
-        "ambivalence_recognition_extract_scene_features_step"
+    assert nodes["ambivalence_recognition_extract_audio_features_step"].after == (
+        "ambivalence_recognition_extract_audio_step",
+        "resolve_checkpoints_step",
     )
-    assert nodes["ambivalence_recognition_extract_text_features_step"].after[-1] == (
-        "ambivalence_recognition_extract_audio_features_step"
+    assert nodes["ambivalence_recognition_extract_text_features_step"].after == (
+        "ambivalence_recognition_transcribe_audio_step",
+        "resolve_checkpoints_step",
     )
 
 
