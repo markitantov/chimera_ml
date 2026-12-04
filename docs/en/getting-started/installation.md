@@ -71,6 +71,51 @@ python -c "import torch; print(torch.__version__); print(torch.cuda.is_available
 
 A CUDA-capable PyTorch wheel and a compatible driver are prerequisites for GPU execution. A CPU run is still a supported way to validate configuration and plugin registration.
 
+## Platform notes
+
+The core package and Studio smoke tests run on Ubuntu x86_64, Windows x86_64,
+and macOS Apple Silicon with Python 3.12. Install the PyTorch wheel that matches
+the machine before installing an example plugin. The core package does not
+install NVIDIA drivers, the CUDA toolkit, or Apple GPU runtimes.
+
+For Windows PowerShell, create and activate the environment as follows:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install "chimera-ml[studio]"
+```
+
+For Ubuntu NVIDIA systems, install the CUDA-enabled PyTorch build recommended
+by the [PyTorch selector](https://pytorch.org/get-started/locally/) and verify
+`nvidia-smi`, `torch.cuda.is_available()`, and `chimera-ml doctor` before using
+`--device cuda`. On Windows, CUDA inference additionally requires a compatible
+NVIDIA driver and the matching PyTorch wheel. `auto` selects CUDA only when
+PyTorch reports it as available; a requested unavailable device is not silently
+relabelled as another device by the CLI resolver.
+
+On macOS Apple Silicon, use the macOS PyTorch wheel. The current inference
+contract explicitly supports `cpu` and `cuda`; MPS is not advertised as a
+working default because the complete example pipelines and XAI paths have not
+been validated on Apple GPU hardware. Use `--device cpu` on macOS until that
+verification is available.
+
+Audio/video examples also need a system FFmpeg and ffprobe executable on
+`PATH`. `torchcodec` is attempted first where its compatible FFmpeg runtime is
+available; the example fallback invokes FFmpeg directly and then decodes the
+temporary WAV with the installed audio backend. Paths containing spaces and
+Unicode are supported by the subprocess path arguments.
+
+The Ambivalence Recognition example currently ships the portable
+`mamba-ssm-macos==1.0.2` reference-compatible backend. Its optional CUDA
+extensions (`selective_scan_cuda` and `causal_conv1d`) are not part of the
+portable installation, so importing `mamba_ssm` does not imply optimized CUDA
+kernels. The official optimized `mamba-ssm` distribution is not installed
+alongside it because both provide the `mamba_ssm` namespace; an optimized
+backend remains an experimental, separately isolated option until strict
+checkpoint and numerical equivalence have been demonstrated.
+
 ## Main CLI entry points
 
 ```text

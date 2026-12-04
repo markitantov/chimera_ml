@@ -67,6 +67,49 @@ python -c "import torch; print(torch.__version__); print(torch.cuda.is_available
 
 Для GPU нужны совместимые CUDA-сборка PyTorch и драйвер. Режим CPU подходит для проверки конфигурации и регистрации плагинов.
 
+## Особенности платформ
+
+Ядро и smoke-проверки Studio запускаются на Ubuntu x86_64, Windows x86_64 и
+macOS Apple Silicon с Python 3.12. Перед установкой плагина примера установите
+сборку PyTorch, соответствующую машине. Ядро не устанавливает драйвер NVIDIA,
+CUDA Toolkit или runtime Apple GPU.
+
+Для Windows PowerShell:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install "chimera-ml[studio]"
+```
+
+На Ubuntu с NVIDIA установите CUDA-сборку PyTorch, рекомендованную
+[селектором PyTorch](https://pytorch.org/get-started/locally/), и проверьте
+`nvidia-smi`, `torch.cuda.is_available()` и `chimera-ml doctor` перед
+использованием `--device cuda`. На Windows нужны совместимый драйвер NVIDIA и
+соответствующая сборка PyTorch. `auto` выбирает CUDA только когда PyTorch
+сообщает о её доступности; CLI не переименовывает явно запрошенное недоступное
+устройство в другое.
+
+На macOS Apple Silicon используйте сборку PyTorch для macOS. Текущий контракт
+инференса явно поддерживает `cpu` и `cuda`; MPS не заявляется рабочим режимом по
+умолчанию, поскольку полные pipeline примеров и XAI не проверены на Apple GPU.
+До такой проверки используйте `--device cpu`.
+
+Для аудио-видео примеров нужны системные `ffmpeg` и `ffprobe` в `PATH`.
+Сначала используется `torchcodec`, если доступен совместимый runtime FFmpeg;
+fallback примера вызывает FFmpeg напрямую и декодирует временный WAV имеющимся
+аудио backend. Аргументы subprocess передаются как пути, поэтому поддерживаются
+пробелы и Unicode в именах файлов.
+
+Пример Ambivalence Recognition использует переносимый backend
+`mamba-ssm-macos==1.0.2`. Его дополнительные CUDA-расширения
+(`selective_scan_cuda` и `causal_conv1d`) не входят в portable-установку, поэтому
+сам импорт `mamba_ssm` не доказывает использование оптимизированных CUDA-ядер.
+Официальный `mamba-ssm` не устанавливается одновременно: оба дистрибутива
+предоставляют namespace `mamba_ssm`. Оптимизированный backend остаётся отдельным
+экспериментом до строгой проверки checkpoint и численной эквивалентности.
+
 ## Основные точки входа CLI
 
 ```text

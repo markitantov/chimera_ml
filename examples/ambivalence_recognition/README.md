@@ -28,6 +28,16 @@ not proof of numerical equivalence. CPU execution is supported. CUDA retains the
 reference's float16 wav2vec2/VideoMAEv2 backbones and float32 temporal heads; no
 additional precision conversion is introduced.
 
+The portable installation uses `mamba-ssm-macos==1.0.2` for the checkpoint-
+compatible `mamba_ssm.modules.mamba_simple.Mamba` API on CPU and CUDA. The
+installed package in the supported portable setup does not provide
+`selective_scan_cuda` or `causal_conv1d` extensions, so this is the reference
+PyTorch execution path. Do not install the official `mamba-ssm` distribution in
+the same environment: it exports the same `mamba_ssm` namespace. An optimized
+CUDA backend may be tested only in a separate environment after strict
+state-dict, output, XAI and performance comparisons; no such backend is enabled
+by default.
+
 ## Hugging Face upload manifest
 
 The planned repository is `markitantov/TOMAR` (Git remote
