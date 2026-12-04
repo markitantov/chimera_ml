@@ -1,5 +1,11 @@
 """Packaged inference task metadata; no model imports."""
 
 from importlib.resources import files
+from pathlib import Path
 
-INFERENCE_CONFIG = ("ORAGEN — Age & Gender", files("oragen.configs").joinpath("inference.yaml"))
+try:
+    inference_config = files("oragen.configs").joinpath("inference.yaml")
+except ModuleNotFoundError:
+    inference_config = Path(__file__).resolve().parents[2] / "configs" / "inference.yaml"
+
+INFERENCE_CONFIG = ("ORAGEN — Age & Gender", inference_config)
