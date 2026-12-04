@@ -1,0 +1,72 @@
+"""Run dependency-light checks against separately installed example wheels."""
+
+from __future__ import annotations
+
+import importlib.metadata
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import soundfile
+import torch
+
+from chimera_ml.core.registry import INFERENCE_STEPS
+from chimera_ml.inference import InferenceConfig, build_inference_pipeline
+
+EXPECTED_TASKS = {
+    "Affective States Recognition",
+    "ORAGEN — Age & Gender",
+    "Ambivalence Recognition",
+}
+EXPECTED_PLUGINS = {"affective_states_recognition", "oragen", "ambivalence_recognition", "va_estimation"}
+
+
+def load_entry_points(group: str) -> dict[str, importlib.metadata.EntryPoint]:
+    return {entry.name: entry for entry in importlib.metadata.entry_points(group=group)}
+
+
+def check_plugins_and_pipelines() -> None:
+    plugins = load_entry_points("chimera_ml.plugins")
+    assert plugins.keys() >= EXPECTED_PLUGINS, sorted(plugins)
+    for name in sorted(EXPECTED_PLUGINS):
+        plugins[name].load()()
+
+    configs = load_entry_points("chimera_ml.inference_configs")
+    tasks = {configs[name].load()[0] for name in configs}
+    assert tasks == EXPECTED_TASKS, sorted(tasks)
+    assert "va_estimation" not in configs
+    assert INFERENCE_STEPS.keys()
+
+    for name in sorted(configs):
+        _, resource = configs[name].load()
+        config = InferenceConfig.from_yaml(str(resource))
+        build_inference_pipeline(config)
+
+
+def check_ffmpeg_fallback() -> None:
+    from affective_states_recognition.inference.preprocessing import _decode_with_ffmpeg as decode_affective
+    from oragen.inference.preprocessing import _decode_with_ffmpeg as decode_oragen
+
+    with tempfile.TemporaryDirectory(prefix="chimera audio ") as directory:
+        root = Path(directory)
+        source = root / "input ü sample.wav"
+        soundfile.write(source, np.zeros(16000, dtype=np.float32), 16000, subtype="PCM_16")
+        for decode in (decode_oragen, decode_affective):
+            with tempfile.TemporaryDirectory(dir=root) as work_dir:
+                waveform, sample_rate = decode(
+                    input_path=source,
+                    work_dir=Path(work_dir),
+                    sample_rate=16000,
+                    mono=True,
+                    codec="pcm_s16le",
+                )
+                assert waveform.shape == (1, 16000)
+                assert waveform.dtype == torch.float32
+                assert sample_rate == 16000
+                assert not list(Path(work_dir).iterdir())
+
+
+if __name__ == "__main__":
+    check_plugins_and_pipelines()
+    check_ffmpeg_fallback()
+    print("platform example smoke checks passed")

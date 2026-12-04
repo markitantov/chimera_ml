@@ -116,6 +116,18 @@ alongside it because both provide the `mamba_ssm` namespace; an optimized
 backend remains an experimental, separately isolated option until strict
 checkpoint and numerical equivalence have been demonstrated.
 
+The repository CI verifies core and Studio installation on Ubuntu, Windows,
+and macOS, and runs lightweight CPU checks after installing all four example
+packages together. Those checks cover plugin discovery, Registry loading,
+packaged inference configurations, DAG construction, temporary work-directory
+cleanup, and the FFmpeg fallback without downloading model checkpoints. They
+are installation and integration checks, not model-quality evaluation.
+
+Real model-level inference has been run on Ubuntu with the original local
+checkpoints. CUDA execution has been physically verified on the project's RTX
+4080 environment. Windows CUDA, macOS inference, and MPS remain unverified;
+the CI smoke jobs do not establish support for those devices.
+
 ## Main CLI entry points
 
 ```text

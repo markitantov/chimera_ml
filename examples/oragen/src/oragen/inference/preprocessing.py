@@ -3,8 +3,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import soundfile
 import torch
-import torchaudio
 
 from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.inference import InferenceContext
@@ -51,7 +51,8 @@ def _decode_with_ffmpeg(
     subprocess.run(command, check=True, capture_output=True, text=True)
 
     try:
-        waveform, actual_sample_rate = torchaudio.load(str(output_path))
+        samples, actual_sample_rate = soundfile.read(output_path, dtype="float32", always_2d=True)
+        waveform = torch.from_numpy(samples.T.copy())
     finally:
         output_path.unlink(missing_ok=True)
 

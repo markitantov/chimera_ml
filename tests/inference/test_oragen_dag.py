@@ -11,13 +11,13 @@ pytest.importorskip("transformers", reason="ORAGEN regression tests require the 
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples/oragen"
 oragen_package = pytest.importorskip("oragen", reason="ORAGEN package is not installed")
-if not Path(oragen_package.__file__).resolve().is_relative_to(EXAMPLE / "src"):
-    pytest.skip("ORAGEN regression tests require the checkout source package", allow_module_level=True)
 
 
 @pytest.fixture
 def oragen_modules(monkeypatch):
-    monkeypatch.syspath_prepend(str(EXAMPLE / "src"))
+    package_path = Path(oragen_package.__file__).resolve()
+    if package_path.is_relative_to(EXAMPLE / "src"):
+        monkeypatch.syspath_prepend(str(EXAMPLE / "src"))
     from oragen.oragen_plugin import register
 
     register()
