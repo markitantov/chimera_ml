@@ -9,6 +9,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 ### Changed
 
 - Ambivalence Recognition now resolves its published TOMAR checkpoints from the immutable Hugging Face revision `587a5795b8381eaa496ea06aaeb5c51bb8844690`.
+- The 0.4.0 release includes the TOMAR inference example and published checkpoints, parallel ORAGEN feature extraction, persistent checkpoint caching, temporary Studio work-directory cleanup, concurrent-download protection, the FFmpeg fallback, and cross-platform installation and example-integration CI.
 
 ## [0.4.0] - 2026-12-01
 

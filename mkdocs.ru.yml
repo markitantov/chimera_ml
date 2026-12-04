@@ -65,6 +65,7 @@ nav:
       - Оценка VA: tutorials/va-estimation.md
       - ORAGEN: tutorials/oragen.md
       - Распознавание аффективных состояний: tutorials/affective-states-recognition.md
+      - Распознавание амбивалентности: tutorials/ambivalence-recognition.md
   - Расширение:
       - Обзор: extending/index.md
       - Реестры: extending/registries.md

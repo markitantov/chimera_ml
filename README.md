@@ -20,7 +20,9 @@ chimera-ml studio --help
 
 See the [installation guide](https://chimera-ml.readthedocs.io/en/latest/getting-started/installation/) and [Studio guide](https://chimera-ml.readthedocs.io/en/latest/inference/studio/).
 
-Ready inference tasks require separately installed example plugins (ORAGEN or Affective States Recognition). Their packaged configurations are discovered automatically by `chimera-ml studio`; see the Studio Quick Start in the documentation.
+Ready inference tasks require separately installed example plugins (ORAGEN, Affective States Recognition, or Ambivalence Recognition). Their packaged configurations are discovered automatically by `chimera-ml studio`; see the Studio Quick Start in the documentation.
+
+Ambivalence Recognition provides four-modality inference, XAI, and Studio support. Install it with `python -m pip install "chimera-ml-ambivalence-recognition[inference]"`; its published checkpoints are available in the [TOMAR Hugging Face repository](https://huggingface.co/markitantov/TOMAR). The implementation follows the [TOMAR paper](https://openreview.net/pdf?id=mdHET3onT2); this example documents inference and does not provide a ready-made training workflow.
 
 ## Documentation
 
@@ -48,6 +50,7 @@ See [architecture](https://chimera-ml.readthedocs.io/en/latest/concepts/architec
 | --- | --- | --- | --- | --- |
 | Affective States Recognition | Emotion and sentiment recognition | Training, evaluation, inference, XAI, Studio | [Tutorial](https://chimera-ml.readthedocs.io/en/latest/tutorials/affective-states-recognition/) | [Directory](https://github.com/markitantov/chimera_ml/tree/main/examples/affective_states_recognition/) · [README](https://github.com/markitantov/chimera_ml/blob/main/examples/affective_states_recognition/README.md) |
 | ORAGEN | Audio-visual gender recognition and age estimation | Training, evaluation, inference, XAI, Studio | [Tutorial](https://chimera-ml.readthedocs.io/en/latest/tutorials/oragen/) | [Directory](https://github.com/markitantov/chimera_ml/tree/main/examples/oragen/) · [README](https://github.com/markitantov/chimera_ml/blob/main/examples/oragen/README.md) |
+| Ambivalence Recognition | Four-modality video-level ambivalence recognition | Inference, XAI, Studio | [Tutorial](https://chimera-ml.readthedocs.io/en/latest/tutorials/ambivalence-recognition/) | [Directory](https://github.com/markitantov/chimera_ml/tree/main/examples/ambivalence_recognition/) · [README](https://github.com/markitantov/chimera_ml/blob/main/examples/ambivalence_recognition/README.md) |
 | VA Estimation | Valence-arousal estimation | Training, evaluation | [Tutorial](https://chimera-ml.readthedocs.io/en/latest/tutorials/va-estimation/) | [Directory](https://github.com/markitantov/chimera_ml/tree/main/examples/va_estimation/) · [README](https://github.com/markitantov/chimera_ml/blob/main/examples/va_estimation/README.md) |
 
 ## License
