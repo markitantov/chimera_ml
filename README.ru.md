@@ -22,7 +22,7 @@ chimera-ml studio --help
 
 Готовые задачи inference требуют отдельной установки example plugins (ORAGEN, Affective States Recognition или Ambivalence Recognition). Команда `chimera-ml studio` автоматически обнаруживает их конфигурации; см. быстрый старт Studio в документации.
 
-Ambivalence Recognition предоставляет четырёхмодальный inference, XAI и поддержку Studio. Установите плагин командой `python -m pip install "chimera-ml-ambivalence-recognition[inference]"`; опубликованные checkpoints доступны в [репозитории TOMAR на Hugging Face](https://huggingface.co/markitantov/TOMAR). Реализация следует [статье TOMAR](https://openreview.net/pdf?id=mdHET3onT2); пример документирует inference и не предоставляет готового сценария обучения.
+Ambivalence Recognition предоставляет четырёхмодальный inference, XAI и поддержку Studio. Из локального checkout установите плагин командой `python -m pip install "./examples/ambivalence_recognition[inference]"`. После публикации тега `v0.4.0` используйте `python -m pip install "chimera-ml-ambivalence-recognition[inference] @ git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/ambivalence_recognition"`; опубликованные checkpoints доступны в [репозитории TOMAR на Hugging Face](https://huggingface.co/markitantov/TOMAR). Реализация следует [статье TOMAR](https://openreview.net/pdf?id=mdHET3onT2); пример документирует inference и не предоставляет готового сценария обучения.
 
 ## Документация
 

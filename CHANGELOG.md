@@ -6,11 +6,6 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
-### Changed
-
-- Ambivalence Recognition now resolves its published TOMAR checkpoints from the immutable Hugging Face revision `587a5795b8381eaa496ea06aaeb5c51bb8844690`.
-- The 0.4.0 release includes the TOMAR inference example and published checkpoints, parallel ORAGEN feature extraction, persistent checkpoint caching, temporary Studio work-directory cleanup, concurrent-download protection, the FFmpeg fallback, and cross-platform installation and example-integration CI.
-
 ## [0.4.0] - 2026-12-01
 
 ### Added
@@ -22,8 +17,10 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Changed
 
+- Ambivalence Recognition resolves its published TOMAR checkpoints from immutable Hugging Face revision `587a5795b8381eaa496ea06aaeb5c51bb8844690`.
 - Declared support for Python 3.12–3.14 and aligned supported dependency ranges, including MLflow 2 and 3 compatibility coverage.
 - Isolated Affective States Recognition, ORAGEN, and VA Estimation example packages under their own import namespaces while retaining distribution names and training/model/component registry keys; Affective States Recognition and ORAGEN inference-step keys now use unique prefixes.
+- Added the TOMAR inference example and published checkpoints, parallel ORAGEN feature extraction, persistent checkpoint caching, temporary Studio work-directory cleanup, concurrent-download protection, the FFmpeg fallback, and cross-platform installation and example-integration CI.
 
 ### Fixed
 

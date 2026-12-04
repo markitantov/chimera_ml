@@ -9,7 +9,13 @@ inference; готового сценария обучения TOMAR пакет �
 
 ```bash
 python -m pip install "chimera-ml[studio]"
-python -m pip install "chimera-ml-ambivalence-recognition[inference]"
+python -m pip install "./examples/ambivalence_recognition[inference]"
+```
+
+После публикации тега `v0.4.0` плагин можно установить из GitHub:
+
+```bash
+python -m pip install "chimera-ml-ambivalence-recognition[inference] @ git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/ambivalence_recognition"
 ```
 
 Каноническая конфигурация использует [опубликованные checkpoints TOMAR на

@@ -20,15 +20,16 @@ Studio — необязательный интерфейс Gradio для сущ�
    .\.venv\Scripts\Activate.ps1
    ```
 
-2. Установите Studio и один или оба готовых example plugins:
+2. Установите Studio и любые из трёх готовых inference-плагинов:
 
    ```bash
    python -m pip install "chimera-ml[studio]"
    python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/oragen"
    python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/affective_states_recognition"
+   python -m pip install "chimera-ml-ambivalence-recognition[inference] @ git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/ambivalence_recognition"
    ```
 
-   Установка по Git URL требует Git и доступного релизного тега `v0.4.0`. Альтернатива из локального клона: `python -m pip install ./examples/oragen` и/или `python -m pip install ./examples/affective_states_recognition`. Poetry и editable installation не нужны. Основной wheel содержит Studio; wheel каждого примера содержит свой Python-плагин и inference YAML без весов моделей.
+   Установка по Git URL требует Git и доступного релизного тега `v0.4.0`. Альтернатива из локального клона: `python -m pip install ./examples/oragen`, `python -m pip install ./examples/affective_states_recognition` и/или `python -m pip install "./examples/ambivalence_recognition[inference]"`. Poetry и editable installation не нужны. Основной wheel содержит Studio; wheel каждого примера содержит свой Python-плагин и inference YAML без весов моделей.
 
 3. Установите системные **FFmpeg** и **ffprobe**, добавив оба исполняемых файла в `PATH`. Для Debian/Ubuntu: `sudo apt install ffmpeg`. Проверьте команды `ffmpeg -version` и `ffprobe -version`.
 

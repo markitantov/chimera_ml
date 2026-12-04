@@ -20,15 +20,16 @@ This path is for a new user who wants to run the supplied models in Studio. The 
    .\.venv\Scripts\Activate.ps1
    ```
 
-2. Install Studio and either or both ready example plugins:
+2. Install Studio and any of the three ready inference plugins:
 
    ```bash
    python -m pip install "chimera-ml[studio]"
    python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/oragen"
    python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/affective_states_recognition"
+   python -m pip install "chimera-ml-ambivalence-recognition[inference] @ git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/ambivalence_recognition"
    ```
 
-   Git URL installation requires Git and an available `v0.4.0` release tag. Alternatively, from a local clone, run `python -m pip install ./examples/oragen` and/or `python -m pip install ./examples/affective_states_recognition`. Neither Poetry nor editable installation is required. The core wheel contains Studio; each example wheel supplies its own Python plugin and inference YAML, without model weights.
+   Git URL installation requires Git and an available `v0.4.0` release tag. Alternatively, from a local clone, run `python -m pip install ./examples/oragen`, `python -m pip install ./examples/affective_states_recognition`, and/or `python -m pip install "./examples/ambivalence_recognition[inference]"`. Neither Poetry nor editable installation is required. The core wheel contains Studio; each example wheel supplies its own Python plugin and inference YAML, without model weights.
 
 3. Install system **FFmpeg** (including **ffprobe**) and put both executables on `PATH`. On Debian/Ubuntu use `sudo apt install ffmpeg`. Confirm with `ffmpeg -version` and `ffprobe -version`.
 

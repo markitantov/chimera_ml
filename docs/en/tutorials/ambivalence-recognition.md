@@ -9,7 +9,13 @@ Install the core Studio extra and the example inference extra:
 
 ```bash
 python -m pip install "chimera-ml[studio]"
-python -m pip install "chimera-ml-ambivalence-recognition[inference]"
+python -m pip install "./examples/ambivalence_recognition[inference]"
+```
+
+After the `v0.4.0` tag is published, the plugin can be installed from GitHub:
+
+```bash
+python -m pip install "chimera-ml-ambivalence-recognition[inference] @ git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/ambivalence_recognition"
 ```
 
 The canonical configuration uses the published [TOMAR checkpoints on Hugging
