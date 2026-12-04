@@ -38,12 +38,11 @@ CUDA backend may be tested only in a separate environment after strict
 state-dict, output, XAI and performance comparisons; no such backend is enabled
 by default.
 
-## Hugging Face upload manifest
+## Published TOMAR checkpoints
 
-The planned repository is `markitantov/TOMAR` (Git remote
-`git@hf.co:markitantov/TOMAR`). It does **not** exist yet. The canonical YAML contains
-its planned HTTPS resolve URLs; they will work after you create the repository
-and upload these **ten files**, preserving the relative paths:
+The published model repository is [`markitantov/TOMAR`](https://huggingface.co/markitantov/TOMAR).
+The canonical YAML pins its public checkpoint URLs to revision
+`587a5795b8381eaa496ea06aaeb5c51bb8844690` and resolves these **ten files**:
 
 | Local source under your weight directory | HF repository path / checkpoint key |
 | --- | --- |
@@ -69,17 +68,15 @@ The pretrained backbones retain their original upstream repositories and revisio
 | Transcription | `openai/whisper-large-v3` | `06f233fe06e710322aca913c1bc4249a0d71fce1` |
 
 `resolve_checkpoints_step` handles every task checkpoint, using its normal cache
-and local-path support. For repeat runs, set its `cache_dir` to a persistent
-location. After publishing, replace `main` in URLs with a fixed commit SHA for
-reproducible runs. The current built-in HTTP resolver supports public URLs; for a
-private repository, download with authenticated HF tooling first and configure
-local file paths. No custom resolver or credential handling is added.
+and local-path support. The default `cache_dir` is persistent, so repeat runs
+reuse the downloaded files. The current built-in HTTP resolver supports public
+URLs; for a private repository, download with authenticated HF tooling first and
+configure local file paths. No custom resolver or credential handling is added.
 
-For local verification before publishing, copy `configs/inference.yaml` to an
-ignored `inference.local.yaml` and replace each checkpoint URL with the matching
-local filename. Paths must be absolute if Studio is launched from another working
-directory. The four RoBERTa files are copied into a run-local directory with their
-canonical filenames.
+For offline verification, copy `configs/inference.yaml` to an ignored local
+configuration and replace checkpoint URLs with matching local filenames. Paths
+must be absolute if Studio is launched from another working directory. The four
+RoBERTa files must retain their canonical filenames.
 
 ## CLI and Studio
 
@@ -92,11 +89,8 @@ chimera-ml studio
 After package installation, Studio discovers **Ambivalence Recognition** from any
 working directory via `chimera_ml.inference_configs`. The installed YAML is built
 from the single canonical `configs/inference.yaml`; there is no second source copy.
-Before HF publication, launch Studio with the local configuration:
-
-```bash
-chimera-ml studio --config-path /absolute/path/to/inference.local.yaml
-```
+For a local configuration, launch Studio with `--config-path` and the absolute
+path to that YAML.
 
 The result contains the final `Absence`/`Presence` probabilities (class indices
 0/1), modality availability and transcript. Studio shows the original input and
@@ -223,5 +217,5 @@ also require a locally installed Chromium runtime.
 
 The model modules, including the VideoMAEv2 sources, preserve the supplied
 architecture, state-dict names and preprocessing. The VideoMAEv2 source carries
-its upstream MIT notice in the package. There are no runtime imports from
-`_vendor`.
+its upstream MIT notice in the package. The published package contains all
+runtime sources it needs.

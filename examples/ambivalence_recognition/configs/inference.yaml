@@ -11,19 +11,17 @@ steps:
   - name: "resolve_checkpoints_step"
     params:
       cache_dir: "~/.cache/chimera_ml/checkpoints"
-      # Planned repository; upload the README manifest before using these URLs.
-      # Replace URL values with local files for offline verification.
       checkpoints:
-        face_detector: "https://huggingface.co/markitantov/TOMAR/resolve/main/face/yolov8n-face.pt"
-        face_extractor: "https://huggingface.co/markitantov/TOMAR/resolve/main/face/torchscript_model_0_66_37_wo_gl.pth"
-        face: "https://huggingface.co/markitantov/TOMAR/resolve/main/face/best_face_model.pt"
-        scene: "https://huggingface.co/markitantov/TOMAR/resolve/main/scene/mamba_trial_0758.pt"
-        audio: "https://huggingface.co/markitantov/TOMAR/resolve/main/audio/a_bimamba_bc2c58ce_24.pt"
-        fusion: "https://huggingface.co/markitantov/TOMAR/resolve/main/fusion/best_multimodal_model_four_modalities.pt"
-        text: "https://huggingface.co/markitantov/TOMAR/resolve/main/text/roberta_bah/model.safetensors"
-        text_config: "https://huggingface.co/markitantov/TOMAR/resolve/main/text/roberta_bah/config.json"
-        text_tokenizer: "https://huggingface.co/markitantov/TOMAR/resolve/main/text/roberta_bah/tokenizer.json"
-        text_tokenizer_config: "https://huggingface.co/markitantov/TOMAR/resolve/main/text/roberta_bah/tokenizer_config.json"
+        face_detector: "https://huggingface.co/markitantov/TOMAR/resolve/587a5795b8381eaa496ea06aaeb5c51bb8844690/face/yolov8n-face.pt"
+        face_extractor: "https://huggingface.co/markitantov/TOMAR/resolve/587a5795b8381eaa496ea06aaeb5c51bb8844690/face/torchscript_model_0_66_37_wo_gl.pth"
+        face: "https://huggingface.co/markitantov/TOMAR/resolve/587a5795b8381eaa496ea06aaeb5c51bb8844690/face/best_face_model.pt"
+        scene: "https://huggingface.co/markitantov/TOMAR/resolve/587a5795b8381eaa496ea06aaeb5c51bb8844690/scene/mamba_trial_0758.pt"
+        audio: "https://huggingface.co/markitantov/TOMAR/resolve/587a5795b8381eaa496ea06aaeb5c51bb8844690/audio/a_bimamba_bc2c58ce_24.pt"
+        fusion: "https://huggingface.co/markitantov/TOMAR/resolve/587a5795b8381eaa496ea06aaeb5c51bb8844690/fusion/best_multimodal_model_four_modalities.pt"
+        text: "https://huggingface.co/markitantov/TOMAR/resolve/587a5795b8381eaa496ea06aaeb5c51bb8844690/text/roberta_bah/model.safetensors"
+        text_config: "https://huggingface.co/markitantov/TOMAR/resolve/587a5795b8381eaa496ea06aaeb5c51bb8844690/text/roberta_bah/config.json"
+        text_tokenizer: "https://huggingface.co/markitantov/TOMAR/resolve/587a5795b8381eaa496ea06aaeb5c51bb8844690/text/roberta_bah/tokenizer.json"
+        text_tokenizer_config: "https://huggingface.co/markitantov/TOMAR/resolve/587a5795b8381eaa496ea06aaeb5c51bb8844690/text/roberta_bah/tokenizer_config.json"
 
   - name: "ambivalence_recognition_extract_face_features_step"
     after: ["resolve_checkpoints_step"]

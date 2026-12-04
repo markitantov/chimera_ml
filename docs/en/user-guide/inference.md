@@ -58,10 +58,11 @@ example's initialization lock because both can mutate global PyTorch state;
 ordinary feature inference remains parallel and Chimera remains the only DAG
 scheduler.
 
-The planned `markitantov/TOMAR` HF repository must be populated before its URLs
-work. Until then, replace checkpoint URLs with local filenames in a configuration
-copy. The example README lists the files to upload, preprocessing contracts, DAG
-dependencies and the CLI/Studio commands. Predictions are video-level, with
+The published [`markitantov/TOMAR`](https://huggingface.co/markitantov/TOMAR)
+repository provides the ten task checkpoints pinned by the canonical YAML to
+revision `587a5795b8381eaa496ea06aaeb5c51bb8844690`. The example README lists
+the files, preprocessing contracts, DAG dependencies and the CLI/Studio commands.
+Predictions are video-level, with
 Absence/Presence class probabilities; XAI ablates complete feature/logit bundles
 without rerunning the extractors. The example-specific fusion step uses
 `ambivalence_recognition_fusion_model` and does not replace the built-in

@@ -9,6 +9,7 @@ import torch
 from chimera_ml.inference import InferenceConfig, InferenceContext, build_inference_pipeline
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples/ambivalence_recognition"
+TOMAR_REVISION = "587a5795b8381eaa496ea06aaeb5c51bb8844690"
 
 
 @pytest.fixture
@@ -49,7 +50,7 @@ def test_canonical_yaml_uses_builtin_checkpoint_resolver(modules):
     resolver = next(node.step for node in pipeline.nodes if isinstance(node.step, ResolveCheckpointsStep))
     assert len(resolver.checkpoints) == 10
     assert all(
-        value.startswith("https://huggingface.co/markitantov/TOMAR/resolve/main/")
+        value.startswith(f"https://huggingface.co/markitantov/TOMAR/resolve/{TOMAR_REVISION}/")
         for value in resolver.checkpoints.values()
     )
 

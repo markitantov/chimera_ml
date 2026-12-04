@@ -6,6 +6,10 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
+### Changed
+
+- Ambivalence Recognition now resolves its published TOMAR checkpoints from the immutable Hugging Face revision `587a5795b8381eaa496ea06aaeb5c51bb8844690`.
+
 ## [0.4.0] - 2026-12-01
 
 ### Added
