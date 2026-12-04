@@ -120,7 +120,9 @@ configurations, построение DAG, очистка временного `w
 Реальный model-level inference с оригинальными локальными checkpoints выполнен
 на Ubuntu. CUDA физически проверена в окружении с RTX 4080. Windows CUDA,
 инференс на macOS и MPS остаются непроверенными; smoke jobs CI не подтверждают
-работу этих устройств.
+работу этих устройств. CI также открывает установленную Studio в headless
+Chromium на Windows и macOS; это проверка запуска и загрузки страницы, а не
+полный inference или screenshot acceptance.
 
 ## Основные точки входа CLI
 

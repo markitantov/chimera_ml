@@ -232,5 +232,13 @@ jobs:
           chimera-ml registry list --type inference_steps
           python scripts/platform_examples_smoke.py
           python -m pytest tests/inference/test_oragen_dag.py tests/inference/test_ambivalence_dag.py tests/studio/test_inference.py -q
+      - name: Install Chromium smoke tooling
+        if: runner.os != 'Linux'
+        run: |
+          python -m pip install playwright
+          playwright install chromium
+      - name: Open Studio in Chromium
+        if: runner.os != 'Linux'
+        run: python scripts/platform_studio_browser_smoke.py
       - name: Report platform
         run: python -c "import platform,sys; print(platform.platform()); print(platform.machine()); print(sys.version)"

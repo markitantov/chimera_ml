@@ -126,7 +126,9 @@ are installation and integration checks, not model-quality evaluation.
 Real model-level inference has been run on Ubuntu with the original local
 checkpoints. CUDA execution has been physically verified on the project's RTX
 4080 environment. Windows CUDA, macOS inference, and MPS remain unverified;
-the CI smoke jobs do not establish support for those devices.
+the CI smoke jobs do not establish support for those devices. CI also opens the
+installed Studio in headless Chromium on Windows and macOS; this is a startup
+and page-load check, not full model inference or screenshot acceptance.
 
 ## Main CLI entry points
 
