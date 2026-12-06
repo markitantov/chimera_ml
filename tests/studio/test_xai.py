@@ -9,7 +9,12 @@ from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.core.types import ModelOutput
 from chimera_ml.studio.inference import run_inference
 from chimera_ml.studio.timeline import build_xai_timeline_html
-from chimera_ml.studio.xai import extract_xai_timeline, render_current_segment, render_xai_overview
+from chimera_ml.studio.xai import (
+    extract_xai_sample_ranges,
+    extract_xai_timeline,
+    render_current_segment,
+    render_xai_overview,
+)
 
 
 def test_xai_overview_preserves_statuses_nulls_and_signed_deltas() -> None:
@@ -195,6 +200,20 @@ def test_prediction_ranges_are_authoritative_over_rounded_artifact_ranges() -> N
     timeline = extract_xai_timeline(xai, artifacts, predictions)
 
     assert timeline["audio"]["value"] == [{"start": 150.0, "end": 153.553562, "value": -0.2, "sample_id": "75"}]
+
+
+def test_prediction_ranges_win_over_every_temporal_artifact_source_and_fallback_id() -> None:
+    artifacts = {
+        "windows": [{"sample_id": "75", "start_sec": 150.0, "end_sec": 153.5535625}],
+        "audio_features": [{"sample_id": "75", "start_sec": 150.0, "end_sec": 153.5535625}],
+        "image_features": [{"sample_id": "75", "start_sec": 150.0, "end_sec": 153.5535625}],
+        "window_predictions": [{"sample_id": "75", "start_sec": 150.0, "end_sec": 153.553562}],
+        "predictions": {"windows": [{"sample_id": "75", "start_sec": 150.0, "end_sec": 153.553562}]},
+        "unrelated": [{"id": "75", "start_sec": 149.0, "end_sec": 149.5}],
+    }
+    predictions = {"windows": [{"sample_id": "75", "start": 150.0, "end": 153.553562}]}
+
+    assert extract_xai_sample_ranges({"samples": []}, artifacts, predictions) == {"75": [(150.0, 153.553562)]}
 
 
 def test_explicit_xai_and_artifact_only_ranges_are_preserved() -> None:

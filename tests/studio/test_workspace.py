@@ -87,6 +87,61 @@ def test_xai_status_policy_and_units_remain_separate():
         assert group["modalities"]["video"]["aggregated"][0]["valid_count"] == 1
 
 
+def test_xai_prediction_linking_uses_one_authoritative_interval_without_mutation():
+    result = {
+        "predictions": {"windows": [{"sample_id": "75", "start": 150.0, "end": 153.553562, "score": 0.8}]},
+        "artifacts": {
+            "windows": [{"sample_id": "75", "start_sec": 150.0, "end_sec": 153.5535625}],
+            "audio_features": [{"sample_id": "75", "start_sec": 150.0, "end_sec": 153.5535625}],
+        },
+        "xai": {
+            "samples": [
+                {
+                    "sample_id": "75",
+                    "baseline": {"score": 1.0},
+                    "modalities": {"audio": {"status": "evaluated", "delta": {"score": -0.2}}},
+                }
+            ]
+        },
+    }
+    original = deepcopy(result)
+
+    workspace = prepare_workspace(result, {})
+
+    audio = workspace["xai"][0]["modalities"]["audio"]["raw"]
+    assert audio == [
+        {
+            "start": 150.0,
+            "end": 153.553562,
+            "sample_id": "75",
+            "values": {"score": -0.2},
+            "baseline": {"score": 1.0},
+            "ablated": {"score": 1.2},
+            "status": "evaluated",
+            "reason": None,
+            "unit": "model units · unspecified",
+            "policy": "unknown",
+            "semantics": "unspecified",
+        }
+    ]
+    assert result == original
+
+
+def test_artifact_only_conflicting_xai_intervals_still_fail():
+    result = {
+        "artifacts": {
+            "segments": [
+                {"sample_id": "same", "start_sec": 1.0, "end_sec": 2.0},
+                {"sample_id": "same", "start_sec": 1.0, "end_sec": 3.0},
+            ]
+        },
+        "xai": {"samples": [{"sample_id": "same", "modalities": {"audio": {"status": "evaluated", "delta": 0.5}}}]},
+    }
+
+    with pytest.raises(ValueError, match="Conflicting temporal records"):
+        prepare_workspace(result, {})
+
+
 def test_conflicting_raw_prediction_ids_fail_instead_of_silent_merge():
     result = {
         "predictions": {
