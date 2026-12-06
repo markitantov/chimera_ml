@@ -60,7 +60,7 @@ class StageTimings:
         report(f"  Total | {total:.3f} s | RTF {total_rtf}")
 
 
-def video_frames(video, frame_limit, seed, scene_frames, scene_count, metadata: dict[str, float | int | None]):
+def video_frames(video, frame_limit, seed, scene_frames, scene_count, metadata: dict[str, float | None]):
     """Yield face frames and collect scene frames in the same decode pass."""
     import cv2
 
@@ -79,8 +79,6 @@ def video_frames(video, frame_limit, seed, scene_frames, scene_count, metadata: 
             if not capture.open(str(video)):
                 raise ValueError(f"Could not reopen video: {video}")
 
-        metadata["total_video_frames"] = total
-        metadata["source_fps"] = fps if isfinite(fps) and fps > 0 else None
         scene_indices = Counter(np.linspace(0, total - 1, scene_count).round().astype(int)) if total > 0 else Counter()
         face_indices = None
         if frame_limit is not None and frame_limit < total:
@@ -88,9 +86,6 @@ def video_frames(video, frame_limit, seed, scene_frames, scene_count, metadata: 
             face_indices = {
                 rng.randrange(i * total // frame_limit, (i + 1) * total // frame_limit) for i in range(frame_limit)
             }
-
-        metadata["selected_face_frames"] = total if face_indices is None else len(face_indices)
-        metadata["selected_scene_frames"] = sum(scene_indices.values())
         last_index = None if face_indices is None else max(face_indices.union(scene_indices))
         index = 0
         while (last_index is None or index <= last_index) and capture.grab():

@@ -78,10 +78,9 @@ validation split is available, so runtime and prediction-stability comparisons
 do not establish WER, accuracy, F1, or preserved classification quality.
 
 The canonical face step uses deterministic stratified `frame_limit: 500` with
-seed 42. It reports source frames, selected face frames, detected-face frames,
-face embeddings and final sequence length. Scene extraction independently uses
-16 evenly distributed frames, and audio/text use the complete audio track.
-Set `frame_limit: null` to reproduce all decoded face frames.
+seed 42. Scene extraction independently uses 16 evenly distributed frames, and
+audio/text use the complete audio track. Set `frame_limit: null` to process all
+decoded face frames.
 
 For Studio browser acceptance behind an HTTP proxy, set loopback exclusions
 for both proxy variable spellings and install Chromium once:

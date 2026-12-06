@@ -182,12 +182,6 @@ delta is baseline minus ablated **class logit**, with class labels and units
 declared in YAML. Gate values and residual magnitudes are not advertised as
 importance. Heavy extractors do not rerun during ablation.
 
-Measured CPU/CUDA results and known limitations are recorded in the [TOMAR
-optimization report](TOMAR_OPTIMIZATION.md); rerun the supplied local configuration before publishing new
-weights.
-
-## Preliminary transcription evaluation
-
 The inference configuration uses Whisper large-v3-turbo (revision
 `41f01f3fe87f28c78e2fbf8b568835947dd65ed9`) instead of the original research
 pipeline's large-v3 configuration. The original model remains available by
@@ -198,11 +192,9 @@ classification-quality claim: no labelled TOMAR development or validation
 split was available, so WER, CER, accuracy and F1 are not reported.
 
 The canonical face branch uses deterministic stratified `frame_limit: 500`
-with seed 42. The sampler reports source frame count, selected face frames,
-detected-face frames, extracted embeddings and the final checkpoint-limited
-sequence length. Scene extraction still receives 16 evenly distributed frames
+with seed 42. Scene extraction still receives 16 evenly distributed frames
 independently, while audio and text use the complete audio track. Set
-`frame_limit: null` to reproduce all decoded face frames.
+`frame_limit: null` to process all decoded face frames.
 
 For local Studio browser acceptance in an environment with an HTTP proxy,
 allow loopback connections explicitly and install the Chromium runtime once:

@@ -124,12 +124,6 @@ class FaceFeatureExtractor:
         checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
         self.config = checkpoint["config"]
         self.model = FaceModel(checkpoint).to(self.device).eval()
-        self.metrics: dict[str, int] = {
-            "frames_processed": 0,
-            "frames_with_detected_faces": 0,
-            "face_embeddings": 0,
-            "final_face_sequence_length": 0,
-        }
 
     def face_crops(self, frames: Iterable[np.ndarray]) -> Iterable[np.ndarray]:
         processed = 0
@@ -160,12 +154,6 @@ class FaceFeatureExtractor:
                 last_report = now
         if processed == 0:
             raise ValueError("Could not decode any of the selected face frames")
-
-        if not hasattr(self, "metrics"):
-            self.metrics = {}
-
-        self.metrics["frames_processed"] = processed
-        self.metrics["frames_with_detected_faces"] = detected
         report(f"  Video scan complete. Frames processed {processed}, frames with faces {detected}")
 
     def preprocess_face(self, crop: np.ndarray) -> torch.Tensor:
@@ -197,12 +185,10 @@ class FaceFeatureExtractor:
         if not features:
             return None
         sequence = torch.cat(features)
-        self.metrics["face_embeddings"] = len(sequence)
         limit = int(self.config["train"]["frames_per_video"])
         if len(sequence) > limit:
             indices = np.linspace(0, len(sequence) - 1, limit, dtype=np.int64)
             sequence = sequence[indices]
-        self.metrics["final_face_sequence_length"] = len(sequence)
         return sequence.unsqueeze(0).to(self.device)
 
     @torch.inference_mode()

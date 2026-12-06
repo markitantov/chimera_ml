@@ -14,12 +14,6 @@ from chimera_ml.inference import InferenceContext
 from ambivalence_recognition.inference.utils import StageTimings, resolve_checkpoint_path
 from ambivalence_recognition.models.fusion_model import MODALITIES, FusionModel, summarize_temporal
 
-try:
-    from resource import RUSAGE_SELF, getrusage
-except ImportError:  # pragma: no cover - resource is unavailable on Windows.
-    RUSAGE_SELF = None
-    getrusage = None
-
 CLASS_NAMES = ("Absence", "Presence")
 
 
@@ -107,7 +101,6 @@ class FusionStep:
             timings.started_at = ctx.get_artifact("ambivalence_recognition_started_at", timings.started_at)
             timings.report_summary(duration)
             total = perf_counter() - timings.started_at
-            device = torch.device(ctx.device)
             ctx.set_artifact(
                 "ambivalence_recognition_profile",
                 {
@@ -115,12 +108,6 @@ class FusionStep:
                     "total_rtf": total / duration if duration else None,
                     "stages": timings.steps,
                     "duration_seconds": duration,
-                    "peak_ram_mb": (getrusage(RUSAGE_SELF).ru_maxrss / 1024 if getrusage is not None else None),
-                    "peak_vram_mb": (
-                        torch.cuda.max_memory_allocated(device) / (1024**2)
-                        if device.type == "cuda" and torch.cuda.is_available()
-                        else None
-                    ),
                 },
             )
             return ctx
