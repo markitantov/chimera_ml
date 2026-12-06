@@ -72,7 +72,7 @@ class CosAttention(nn.Module):
         head_dim = dim // num_heads
         if attn_head_dim is not None:
             head_dim = attn_head_dim
-        
+
         all_head_dim = head_dim * self.num_heads
         # self.scale = qk_scale or head_dim**-0.5
         # DO NOT RENAME [self.scale] (for no weight decay)
@@ -202,7 +202,7 @@ class Block(nn.Module):
                 proj_drop=drop,
                 attn_head_dim=attn_head_dim,
             )
-        
+
         # NOTE: drop path for stochastic depth, we shall see if this is better than dropout here
         self.drop_path = DropPath(drop_path) if drop_path > 0.0 else nn.Identity()
         self.norm2 = norm_layer(dim)
@@ -222,7 +222,7 @@ class Block(nn.Module):
         else:
             x = x + self.drop_path(self.gamma_1 * self.attn(self.norm1(x)))
             x = x + self.drop_path(self.gamma_2 * self.mlp(self.norm2(x)))
-        
+
         return x
 
 
@@ -253,7 +253,7 @@ class PatchEmbed(nn.Module):
             f"Input image size ({H}*{W}) doesn't match model ({self.img_size[0]}*{self.img_size[1]})."
         )
         # b, c, l -> b, l, c
-        
+
         return self.proj(x).flatten(2).transpose(1, 2)
 
 
@@ -398,7 +398,7 @@ class VisionTransformer(nn.Module):
 
         if self.fc_norm is not None:
             return self.fc_norm(x.mean(1))
-        
+
         return self.norm(x[:, 0])
 
     def forward(self, x):

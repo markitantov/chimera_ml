@@ -24,7 +24,7 @@ class FusionModel(BaseModel):
         self.modalities = tuple(checkpoint["config"]["modalities"]["active"])
         if self.modalities != MODALITIES:
             raise ValueError(f"Expected four-modality checkpoint in order {MODALITIES}.")
-        
+
         self.input_type = config["input_type"]
         dim, hidden = config["d_model"], config["hidden_dim"]
         self.proj = nn.ModuleDict()
@@ -46,7 +46,7 @@ class FusionModel(BaseModel):
                     nn.Identity(),
                     nn.Linear(hidden, 1),
                 )
-        
+
         self.fuse_norm = nn.LayerNorm(dim)
         self.classifier = nn.Sequential(
             nn.Linear(dim, hidden),
@@ -60,7 +60,7 @@ class FusionModel(BaseModel):
         """Run fusion from one packed `[B, embedding_dim + 2]` tensor per modality."""
         if not batch.inputs:
             raise ValueError("Fusion requires at least one batch-aligned modality input.")
-        
+
         unknown = set(batch.inputs) - set(self.modalities)
         if unknown:
             raise ValueError(f"Unknown modalities: {sorted(unknown)}.")
@@ -68,7 +68,7 @@ class FusionModel(BaseModel):
         reference = next(iter(batch.inputs.values()))
         if reference.ndim != 2:
             raise ValueError(f"Expected packed inputs [B, embedding_dim + 2], got {tuple(reference.shape)}.")
-        
+
         batch_size = reference.shape[0]
         embeddings: dict[str, torch.Tensor] = {}
         logits: dict[str, torch.Tensor] = {}
@@ -84,10 +84,10 @@ class FusionModel(BaseModel):
                     raise ValueError(
                         f"Expected '{modality}' packed features [B, {expected_width}], got {tuple(values.shape)}."
                     )
-        
+
                 available = get_modality_validity(batch, modality).to(reference.device)
                 values = values.masked_fill(~available.unsqueeze(-1), 0)
-        
+
             embeddings[modality], logits[modality] = values[:, :-2], values[:, -2:]
             present[modality] = available
 
@@ -104,7 +104,7 @@ class FusionModel(BaseModel):
             modality: self.proj[modality].proj(torch.cat((embeddings[modality], scores[modality]), dim=-1))
             for modality in self.modalities
         }
-        
+
         text_available = present["text"].unsqueeze(-1)
         base = tokens["text"] * text_available
         fused = base
@@ -141,7 +141,7 @@ def summarize_temporal(temporal: torch.Tensor) -> torch.Tensor:
     delta = temporal[:, 1:] - temporal[:, :-1]
     if delta.shape[1] == 0:
         delta = torch.zeros_like(temporal[:, :1])
-    
+
     return torch.cat(
         (
             temporal.mean(dim=1),

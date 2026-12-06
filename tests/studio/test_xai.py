@@ -182,3 +182,42 @@ def test_xai_temporal_ranges_are_deduplicated_across_sources() -> None:
     timeline = extract_xai_timeline(xai, source, source)
 
     assert len(timeline["audio"]["value"]) == 1
+
+
+def test_prediction_ranges_are_authoritative_over_rounded_artifact_ranges() -> None:
+    xai = {"samples": [{"sample_id": "75", "modalities": {"audio": {"status": "evaluated", "delta": -0.2}}}]}
+    artifacts = {
+        "windows": [{"sample_id": "75", "start_sec": 150.0, "end_sec": 153.5535625}],
+        "audio_features": [{"sample_id": "75", "start_sec": 150.0, "end_sec": 153.5535625}],
+    }
+    predictions = {"windows": [{"sample_id": "75", "start": 150.0, "end": 153.553562}]}
+
+    timeline = extract_xai_timeline(xai, artifacts, predictions)
+
+    assert timeline["audio"]["value"] == [{"start": 150.0, "end": 153.553562, "value": -0.2, "sample_id": "75"}]
+
+
+def test_explicit_xai_and_artifact_only_ranges_are_preserved() -> None:
+    explicit_xai = {
+        "samples": [
+            {
+                "sample_id": "explicit",
+                "start_sec": 1.0,
+                "end_sec": 2.0,
+                "modalities": {"audio": {"status": "evaluated", "delta": 0.1}},
+            }
+        ]
+    }
+    artifact_only = {"segments": [{"sample_id": "artifact", "start_sec": 2.0, "end_sec": 3.0}]}
+
+    timeline = extract_xai_timeline(explicit_xai, artifact_only, {})
+
+    assert timeline["audio"]["value"][0]["start"] == 1.0
+    assert (
+        extract_xai_timeline(
+            {"samples": [{"sample_id": "artifact", "modalities": {"audio": {"status": "evaluated", "delta": 0.2}}}]},
+            artifact_only,
+            {},
+        )["audio"]["value"][0]["end"]
+        == 3.0
+    )

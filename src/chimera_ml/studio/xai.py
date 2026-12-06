@@ -92,12 +92,18 @@ def collect_temporal_records(value: Any, result: dict[str, list[tuple[float, flo
 
 def extract_xai_sample_ranges(xai: Any, artifacts: Any, predictions: Any) -> dict[str, list[tuple[float, float]]]:
     """Return explicit sample-id ranges independently of XAI delta values."""
-    ranges: dict[str, list[tuple[float, float]]] = {}
-    for source in (artifacts, predictions):
-        if isinstance(source, dict):
-            for key, value in source.items():
-                if key != "xai":
-                    collect_temporal_records(value, ranges)
+    artifact_ranges: dict[str, list[tuple[float, float]]] = {}
+    if isinstance(artifacts, dict):
+        for key, value in artifacts.items():
+            if key != "xai":
+                collect_temporal_records(value, artifact_ranges)
+
+    prediction_ranges: dict[str, list[tuple[float, float]]] = {}
+    if isinstance(predictions, dict):
+        for key in ("windows", "segments"):
+            collect_temporal_records(predictions.get(key), prediction_ranges)
+
+    xai_ranges: dict[str, list[tuple[float, float]]] = {}
     if isinstance(xai, dict):
         for sample in xai.get("samples", []):
             if not isinstance(sample, dict):
@@ -107,9 +113,19 @@ def extract_xai_sample_ranges(xai: Any, artifacts: Any, predictions: Any) -> dic
             end = sample.get("end_sec", sample.get("end", start))
             if sample_id is not None and isinstance(start, (int, float)) and isinstance(end, (int, float)):
                 time_range = (float(start), float(end))
-                sample_ranges = ranges.setdefault(str(sample_id), [])
+                sample_ranges = xai_ranges.setdefault(str(sample_id), [])
                 if time_range not in sample_ranges:
                     sample_ranges.append(time_range)
+
+    ranges: dict[str, list[tuple[float, float]]] = {}
+    for sample_id in artifact_ranges.keys() | prediction_ranges.keys() | xai_ranges.keys():
+        if sample_id in prediction_ranges:
+            ranges[sample_id] = prediction_ranges[sample_id]
+        elif sample_id in xai_ranges:
+            ranges[sample_id] = xai_ranges[sample_id]
+        else:
+            ranges[sample_id] = artifact_ranges[sample_id]
+
     return ranges
 
 

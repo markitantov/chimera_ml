@@ -42,7 +42,7 @@ class AudioModel(BaseModel):
         features = batch.inputs.get("audio_features")
         if features is None:
             raise ValueError("AudioModel requires 'audio_features' in Batch.inputs.")
-        
+
         if features.ndim != 3 or features.shape[-1] != 1024:
             raise ValueError(f"Expected audio_features with shape [batch, time, 1024], got {tuple(features.shape)}")
 
@@ -60,7 +60,7 @@ class AudioModel(BaseModel):
             ),
             dim=1,
         )
-        
+
         return ModelOutput(
             preds=self.video_head(pooled),
             aux={"temporal_features": temporal, "frame_probabilities": probabilities},
@@ -96,7 +96,7 @@ class AudioFeatureExtractor:
         waveform = (samples.detach().to(dtype=torch.float32) * 32768).round().clamp(-32768, 32767) / 32768
         if waveform.numel() > 1 and torch.any(waveform):
             waveform = (waveform - waveform.mean()) / waveform.std().clamp_min(1e-5)
-        
+
         waveform = F.pad(waveform, (0, max(0, 400 - waveform.numel())))
         hidden = (
             self.wav2vec(

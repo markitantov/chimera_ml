@@ -45,7 +45,7 @@ class FusionStep:
                         temporal, scores = signal
                         if temporal.ndim != 3 or temporal.shape[0] != 1 or scores.shape != (1, 2):
                             raise ValueError(f"Invalid {modality} signal: expected [1, T, D] and [1, 2].")
-                        
+
                         available = temporal.shape[1] > 0
 
                     availability[modality] = available

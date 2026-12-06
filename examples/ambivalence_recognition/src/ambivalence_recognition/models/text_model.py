@@ -21,7 +21,7 @@ class TextModel(BaseModel):
         )
         if any(loading_info.values()):
             raise RuntimeError(f"RoBERTa checkpoint did not load strictly: {loading_info}")
-        
+
         self.model = model
 
     def forward(self, batch: Batch) -> ModelOutput:
@@ -29,7 +29,7 @@ class TextModel(BaseModel):
         attention_mask = batch.inputs.get("attention_mask")
         if input_ids is None or attention_mask is None:
             raise ValueError("TextModel requires 'input_ids' and 'attention_mask' in Batch.inputs.")
-        
+
         outputs = self.model(input_ids=input_ids, attention_mask=attention_mask, output_hidden_states=True)
         return ModelOutput(preds=outputs.logits, aux={"hidden_states": outputs.hidden_states[-1]})
 
@@ -54,7 +54,7 @@ class TextFeatureExtractor:
             tokenizer_config["added_tokens_decoder"] = {
                 int(index): AddedToken(**token) for index, token in tokenizer_config["added_tokens_decoder"].items()
             }
-        
+
         self.tokenizer = RobertaTokenizerFast(tokenizer_file=str(tokenizer_path), **tokenizer_config)
         self.model = TextModel(config, checkpoint_path).to(self.device).eval()
 
