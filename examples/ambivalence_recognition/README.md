@@ -65,7 +65,7 @@ The pretrained backbones retain their original upstream repositories and revisio
 | --- | --- | --- |
 | Scene | `OpenGVLab/VideoMAEv2-Base` | `78c337a418cc4adaf7f1ff6c7ba343418393966b` |
 | Audio | `facebook/wav2vec2-large-robust` | `2493a2c576276145c3e066d9243b0e391fab673a` |
-| Transcription | `openai/whisper-large-v3` | `06f233fe06e710322aca913c1bc4249a0d71fce1` |
+| Transcription | `openai/whisper-large-v3-turbo` | `41f01f3fe87f28c78e2fbf8b568835947dd65ed9` |
 
 `resolve_checkpoints_step` handles every task checkpoint, using its normal cache
 and local-path support. The default `cache_dir` is persistent, so repeat runs
@@ -182,23 +182,27 @@ delta is baseline minus ablated **class logit**, with class labels and units
 declared in YAML. Gate values and residual magnitudes are not advertised as
 importance. Heavy extractors do not rerun during ablation.
 
-Measured CPU/CUDA results and known limitations are recorded in the project
-review reports; rerun the supplied local configuration before publishing new
+Measured CPU/CUDA results and known limitations are recorded in the [TOMAR
+optimization report](TOMAR_OPTIMIZATION.md); rerun the supplied local configuration before publishing new
 weights.
 
 ## Preliminary transcription evaluation
 
-The Stage 7 comparison used three unlabelled local videos (`f_25.mp4`,
-`f_26.mp4`, and `m_21.mp4`) with the same Face, Scene, Audio, RoBERTa and
-fusion checkpoints. It is a runtime and sensitivity study, not a classification
-accuracy evaluation: no labelled TOMAR development or validation split was
-available, so WER, CER, accuracy, F1 and claims of preserved quality cannot be
-reported. `openai/whisper-large-v3` remains the default (revision
-`06f233fe06e710322aca913c1bc4249a0d71fce1`). Turbo was faster in this sample
-(median end-to-end CUDA wall time 5.399 s versus 5.895 s for large-v3) and used
-less peak VRAM, but remains a candidate pending labelled validation. All 15
-model/video fusion runs produced the same predicted label as large-v3; this is
-not evidence of unchanged classification quality.
+The inference configuration uses Whisper large-v3-turbo (revision
+`41f01f3fe87f28c78e2fbf8b568835947dd65ed9`) instead of the original research
+pipeline's large-v3 configuration. The original model remains available by
+setting both `model_name: openai/whisper-large-v3` and its matching revision
+`06f233fe06e710322aca913c1bc4249a0d71fce1`; known model/revision mismatches are
+rejected. This is a runtime and prediction-stability optimization, not a
+classification-quality claim: no labelled TOMAR development or validation
+split was available, so WER, CER, accuracy and F1 are not reported.
+
+The canonical face branch uses deterministic stratified `frame_limit: 500`
+with seed 42. The sampler reports source frame count, selected face frames,
+detected-face frames, extracted embeddings and the final checkpoint-limited
+sequence length. Scene extraction still receives 16 evenly distributed frames
+independently, while audio and text use the complete audio track. Set
+`frame_limit: null` to reproduce all decoded face frames.
 
 For local Studio browser acceptance in an environment with an HTTP proxy,
 allow loopback connections explicitly and install the Chromium runtime once:

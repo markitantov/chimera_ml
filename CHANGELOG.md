@@ -6,6 +6,8 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
+- TOMAR inference now uses Whisper large-v3-turbo by default and canonical face sampling `frame_limit: 500`; the original large-v3 model and unlimited sampling remain configurable.
+
 ## [0.4.0] - 2026-12-01
 
 ### Added

@@ -25,6 +25,8 @@ steps:
 
   - name: "ambivalence_recognition_extract_face_features_step"
     after: ["resolve_checkpoints_step"]
+    params:
+      frame_limit: 500
 
   - name: "ambivalence_recognition_extract_scene_features_step"
     after: ["ambivalence_recognition_extract_face_features_step"]

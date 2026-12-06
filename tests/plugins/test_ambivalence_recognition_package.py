@@ -67,3 +67,9 @@ for name in ("oragen", "affective_states_recognition"):
     subprocess.run(
         [sys.executable, "-c", code], cwd=tmp_path, env=environment, check=True, capture_output=True, text=True
     )
+
+
+def test_canonical_config_selects_conservative_face_frame_limit():
+    config = (EXAMPLE / "configs" / "inference.yaml").read_text()
+
+    assert "frame_limit: 500" in config

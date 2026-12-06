@@ -43,7 +43,7 @@ class ExtractFaceFeaturesStep:
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
         timings = StageTimings(ctx.device)
-        metadata: dict[str, float | None] = {}
+        metadata: dict[str, float | int | None] = {}
         scene_frames = []
         frames = None
         try:
@@ -51,11 +51,13 @@ class ExtractFaceFeaturesStep:
                 self._init_extractors(ctx)
                 frames = video_frames(ctx.input_path, self.frame_limit, self.seed, scene_frames, 16, metadata)
                 signal = self._face_extractor(frames)
+                metadata.update(self._face_extractor.metrics)
                 ctx.set_artifact(
                     "ambivalence_recognition_face", None if signal is None else tuple(x.cpu() for x in signal)
                 )
                 ctx.set_artifact("ambivalence_recognition_scene_frames", scene_frames)
                 ctx.set_artifact("ambivalence_recognition_duration", metadata.get("duration"))
+                ctx.set_artifact("ambivalence_recognition_face_sampling", metadata)
         finally:
             if frames is not None:
                 frames.close()

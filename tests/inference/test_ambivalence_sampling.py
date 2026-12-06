@@ -94,6 +94,23 @@ def test_face_sampling_is_limited_and_reproducible(sampler):
     assert len(first[1]) == 16
 
 
+def test_sampling_metadata_distinguishes_source_face_and_scene_counts(sampler):
+    faces, scene, info = collect_frames(sampler, FakeCV2(10), frame_limit=3, seed=42, scene_count=16)
+
+    assert len(faces) == info["selected_face_frames"] == 3
+    assert len(scene) == info["selected_scene_frames"] == 16
+    assert info["total_video_frames"] == 10
+    assert info["source_fps"] == 10
+
+
+def test_frame_limit_larger_than_short_video_keeps_all_face_frames(sampler):
+    faces, scene, info = collect_frames(sampler, FakeCV2(3), frame_limit=128, seed=42, scene_count=16)
+
+    assert len(faces) == 3
+    assert len(scene) == 16
+    assert info["selected_face_frames"] == 3
+
+
 def test_scene_sampling_repeats_short_videos(sampler):
     faces, scene, _ = collect_frames(sampler, FakeCV2(3), scene_count=16)
     assert faces == [0, 1, 2]

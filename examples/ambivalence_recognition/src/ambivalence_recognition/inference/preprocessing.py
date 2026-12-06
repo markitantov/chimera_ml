@@ -35,10 +35,22 @@ def extract_audio_step(**params: Any) -> ExtractAudioStep:
 
 @dataclass
 class TranscribeAudioStep:
-    model_name: str = "openai/whisper-large-v3"
-    revision: str = "06f233fe06e710322aca913c1bc4249a0d71fce1"
+    model_name: str = "openai/whisper-large-v3-turbo"
+    revision: str = "41f01f3fe87f28c78e2fbf8b568835947dd65ed9"
     chunk_length_s: int = 30
     _pipeline: Any = field(default=None, init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        known_revisions = {
+            "openai/whisper-large-v3": "06f233fe06e710322aca913c1bc4249a0d71fce1",
+            "openai/whisper-large-v3-turbo": "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+        }
+        expected_revision = known_revisions.get(self.model_name)
+        if expected_revision is not None and self.revision != expected_revision:
+            raise ValueError(
+                f"Revision {self.revision!r} does not match Whisper model {self.model_name!r}; "
+                f"expected {expected_revision!r}."
+            )
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
         waveform = ctx.get_artifact("audio_waveform")

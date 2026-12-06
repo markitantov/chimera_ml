@@ -68,14 +68,20 @@ without rerunning the extractors. The example-specific fusion step uses
 `ambivalence_recognition_fusion_model` and does not replace the built-in
 `tomar_fusion_model`.
 
-The preliminary Whisper comparison used three unlabelled local videos with
-fixed Face, Scene, Audio, RoBERTa and fusion checkpoints. It measured runtime
-and multimodal prediction sensitivity only; no labelled TOMAR development or
-validation split was available, so it does not establish WER, accuracy, F1, or
-preserved classification quality. `openai/whisper-large-v3` remains the
-default (revision `06f233fe06e710322aca913c1bc4249a0d71fce1`). Turbo was faster
-and used less VRAM in this sample, but remains a candidate pending labelled
-validation.
+The canonical TOMAR configuration uses `openai/whisper-large-v3-turbo` at
+revision `41f01f3fe87f28c78e2fbf8b568835947dd65ed9`. This is an inference
+configuration change relative to the original research pipeline, not a change
+to TOMAR checkpoints or fusion architecture. The original large-v3 remains
+available by overriding both `model_name` and its matching revision; known
+model/revision mismatches are rejected. No labelled TOMAR development or
+validation split is available, so runtime and prediction-stability comparisons
+do not establish WER, accuracy, F1, or preserved classification quality.
+
+The canonical face step uses deterministic stratified `frame_limit: 500` with
+seed 42. It reports source frames, selected face frames, detected-face frames,
+face embeddings and final sequence length. Scene extraction independently uses
+16 evenly distributed frames, and audio/text use the complete audio track.
+Set `frame_limit: null` to reproduce all decoded face frames.
 
 For Studio browser acceptance behind an HTTP proxy, set loopback exclusions
 for both proxy variable spellings and install Chromium once:

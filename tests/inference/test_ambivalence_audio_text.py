@@ -48,6 +48,30 @@ def test_text_model_is_base_model_and_steps_are_registered(ambivalence_modules):
     assert hasattr(extract_features, "ExtractTextFeaturesStep")
 
 
+def test_whisper_defaults_to_turbo_and_preserves_large_v3_override(ambivalence_modules):
+    preprocessing = ambivalence_modules[2]
+
+    turbo = preprocessing.TranscribeAudioStep()
+    legacy = preprocessing.TranscribeAudioStep(
+        model_name="openai/whisper-large-v3",
+        revision="06f233fe06e710322aca913c1bc4249a0d71fce1",
+    )
+
+    assert turbo.model_name == "openai/whisper-large-v3-turbo"
+    assert turbo.revision == "41f01f3fe87f28c78e2fbf8b568835947dd65ed9"
+    assert legacy.model_name == "openai/whisper-large-v3"
+
+
+def test_whisper_rejects_mismatched_known_revision(ambivalence_modules):
+    preprocessing = ambivalence_modules[2]
+
+    with pytest.raises(ValueError, match="does not match Whisper model"):
+        preprocessing.TranscribeAudioStep(
+            model_name="openai/whisper-large-v3",
+            revision="41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+        )
+
+
 def test_transcribe_step_handles_empty_audio_without_loading_whisper(ambivalence_modules, tmp_path):
     preprocessing = ambivalence_modules[2]
     from chimera_ml.inference import InferenceContext
