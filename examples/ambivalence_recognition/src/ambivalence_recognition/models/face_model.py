@@ -93,6 +93,7 @@ class FaceModel(BaseModel):
         features = batch.inputs.get("face_features")
         if features is None:
             raise ValueError("FaceModel requires 'face_features' in Batch.inputs.")
+        
         if features.ndim != 3 or features.shape[-1] != self.temporal.proj[0].in_features:
             raise ValueError(
                 f"Expected face_features with shape [batch, time, {self.temporal.proj[0].in_features}], "
@@ -101,6 +102,7 @@ class FaceModel(BaseModel):
         projected = self.temporal.proj(features)
         for layer in self.temporal.layers:
             projected = projected + layer(projected)
+        
         temporal = self.feature_flow(torch.zeros_like(projected), projected, self.steps)
         logits = self.head(temporal.mean(dim=1))
         return ModelOutput(
@@ -138,6 +140,7 @@ class FaceFeatureExtractor:
                     0
                 ]
                 self._detector_initialized = True
+        
             if len(result.boxes):
                 boxes = result.boxes.xyxy
                 areas = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
@@ -148,12 +151,15 @@ class FaceFeatureExtractor:
                 if x2 > x1 and y2 > y1:
                     detected += 1
                     yield frame[y1:y2, x1:x2]
+        
             now = monotonic()
             if now - last_report >= 5:
                 report(f"  Frames processed {processed}, frames with faces {detected}")
                 last_report = now
+        
         if processed == 0:
             raise ValueError("Could not decode any of the selected face frames")
+        
         report(f"  Video scan complete. Frames processed {processed}, frames with faces {detected}")
 
     def preprocess_face(self, crop: np.ndarray) -> torch.Tensor:
@@ -165,6 +171,7 @@ class FaceFeatureExtractor:
             with Image.open(buffer) as image:
                 resized = image.resize((size, size), Image.Resampling.NEAREST)
                 bgr = np.array(resized)[:, :, ::-1].copy()
+        
         tensor = torch.from_numpy(bgr).permute(2, 0, 1).float()
         return tensor - tensor.new_tensor([91.4953, 103.8827, 131.0912])[:, None, None]
 
@@ -179,16 +186,20 @@ class FaceFeatureExtractor:
                 batch = torch.stack(images).to(self.device)
                 features.append(self.extractor.extract_features(batch).relu().cpu())
                 images.clear()
+        
         if images:
             batch = torch.stack(images).to(self.device)
             features.append(self.extractor.extract_features(batch).relu().cpu())
+        
         if not features:
             return None
+        
         sequence = torch.cat(features)
         limit = int(self.config["train"]["frames_per_video"])
         if len(sequence) > limit:
             indices = np.linspace(0, len(sequence) - 1, limit, dtype=np.int64)
             sequence = sequence[indices]
+        
         return sequence.unsqueeze(0).to(self.device)
 
     @torch.inference_mode()
@@ -196,5 +207,6 @@ class FaceFeatureExtractor:
         sequence = self.extract_sequence(frames)
         if sequence is None:
             return None
+        
         output = self.model(Batch(inputs={"face_features": sequence}, targets=None))
         return output.aux["temporal_features"].cpu(), output.preds.cpu()

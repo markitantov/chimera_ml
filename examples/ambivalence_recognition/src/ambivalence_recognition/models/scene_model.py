@@ -48,14 +48,17 @@ class SceneModel(BaseModel):
         features = batch.inputs.get("scene_features")
         if features is None:
             raise ValueError("SceneModel requires 'scene_features' in Batch.inputs.")
+        
         if features.ndim != 3 or features.shape[-1] != self.temporal.proj[0].in_features:
             raise ValueError(
                 f"Expected scene_features with shape [batch, time, {self.temporal.proj[0].in_features}], "
                 f"got {tuple(features.shape)}"
             )
+        
         temporal = self.temporal.proj(features)
         for block, norm in zip(self.temporal.blocks, self.temporal.norms, strict=True):
             temporal = norm(temporal + block(temporal))
+        
         return ModelOutput(
             preds=self.head(temporal.mean(dim=1)),
             aux={"temporal_features": temporal},
@@ -94,12 +97,14 @@ class SceneFeatureExtractor:
     def __call__(self, frames: Sequence[Any]) -> tuple[torch.Tensor, torch.Tensor]:
         if len(frames) != SCENE_FRAMES:
             raise ValueError(f"Expected {SCENE_FRAMES} scene frames, decoded {len(frames)}")
+        
         pixels = self.processor(frames, return_tensors="pt")["pixel_values"]
         pixels = pixels.permute(0, 2, 1, 3, 4).contiguous().to(device=self.device, dtype=self.dtype)
         tokens = self.backbone.patch_embed(pixels)
         tokens = self.backbone.pos_drop(tokens + self.backbone.pos_embed.to(tokens))
         for block in self.backbone.blocks:
             tokens = block(tokens)
+        
         tokens = self.backbone.fc_norm(tokens).float()
         features = tokens.reshape(1, 8, 14 * 14, 768).mean(dim=2)
         output = self.model(Batch(inputs={"scene_features": features}, targets=None))
