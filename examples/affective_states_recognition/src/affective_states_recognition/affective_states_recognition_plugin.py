@@ -23,6 +23,7 @@ def register() -> None:
             # Keep plugin registration usable for available components (e.g. fusion pipeline).
             if exc.name in {"torchaudio", "torchvision", "transformers", "pandas"}:
                 continue
+
             warnings.warn(f"Failed to import '{module_name}': {exc}", stacklevel=2)
         except Exception as exc:
             warnings.warn(f"Failed to import '{module_name}': {exc}", stacklevel=2)

@@ -19,6 +19,7 @@ class AudioUnfreezeBackboneCallback(BaseCallback):
     def on_train_epoch_start(self, trainer, pl_module, epoch: int, **kwargs):
         if self._done:
             return
+
         if epoch != self.unfreeze_epoch:
             return
 

@@ -99,6 +99,7 @@ class FaceModel(BaseModel):
                 f"Expected face_features with shape [batch, time, {self.temporal.proj[0].in_features}], "
                 f"got {tuple(features.shape)}"
             )
+
         projected = self.temporal.proj(features)
         for layer in self.temporal.layers:
             projected = projected + layer(projected)

@@ -20,6 +20,12 @@ def test_wheel_and_sdist_ship_one_config_and_discover_installed_task(tmp_path):
     shutil.copytree(EXAMPLE, project, ignore=shutil.ignore_patterns("build", "dist", "*.egg-info", "__pycache__"))
     artifacts = tmp_path / "dist"
     artifacts.mkdir()
+    build_environment = os.environ.copy()
+
+    for key in tuple(build_environment):
+        if key.startswith("COV_CORE_"):
+            build_environment.pop(key)
+
     subprocess.run(
         [
             sys.executable,
@@ -28,6 +34,7 @@ def test_wheel_and_sdist_ship_one_config_and_discover_installed_task(tmp_path):
             f"build_sdist({str(artifacts)!r}); build_wheel({str(artifacts)!r})",
         ],
         cwd=project,
+        env=build_environment,
         check=True,
         capture_output=True,
         text=True,
@@ -47,7 +54,7 @@ def test_wheel_and_sdist_ship_one_config_and_discover_installed_task(tmp_path):
         assert len([name for name in names if name.endswith("configs/inference.yaml")]) == 1
         assert not any("_vendor" in name or name.endswith((".pt", ".pth", ".safetensors", ".mp4")) for name in names)
 
-    environment = dict(os.environ, PYTHONPATH=str(target))
+    environment = dict(build_environment, PYTHONPATH=str(target))
     code = """
 from importlib.metadata import entry_points
 from ambivalence_recognition.studio_config import INFERENCE_CONFIG

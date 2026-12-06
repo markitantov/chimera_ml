@@ -127,6 +127,69 @@ def test_xai_prediction_linking_uses_one_authoritative_interval_without_mutation
     assert result == original
 
 
+def test_overlapping_prediction_windows_keep_distinct_xai_samples_and_signed_deltas():
+    result = {
+        "predictions": {
+            "windows": [
+                {"sample_id": "first", "start": 0.0, "end": 2.0, "score": 0.8},
+                {"sample_id": "second", "start": 1.0, "end": 3.0, "score": 0.4},
+            ]
+        },
+        "xai": {
+            "samples": [
+                {
+                    "sample_id": "first",
+                    "baseline": {"score": 1.0},
+                    "modalities": {"audio": {"status": "evaluated", "delta": {"score": -0.2}}},
+                },
+                {
+                    "sample_id": "second",
+                    "baseline": {"score": 0.5},
+                    "modalities": {"audio": {"status": "evaluated", "delta": {"score": 0.3}}},
+                },
+            ],
+        },
+    }
+
+    workspace = prepare_workspace(result, {})
+    audio = workspace["xai"][0]["modalities"]["audio"]
+
+    assert [(record["start"], record["end"], record["values"]["score"]) for record in audio["raw"]] == [
+        (0.0, 2.0, -0.2),
+        (1.0, 3.0, 0.3),
+    ]
+    overlap = next(record for record in audio["aggregated"] if record["start"] == 1.0 and record["end"] == 2.0)
+    assert overlap["values"]["score"] == pytest.approx(0.05)
+    assert set(overlap["sample_ids"]) == {"first", "second"}
+
+
+def test_identical_prediction_and_xai_records_are_not_double_counted():
+    result = {
+        "predictions": {"windows": [{"sample_id": "same", "start": 1.0, "end": 2.0, "score": 0.8}]},
+        "artifacts": {
+            "windows": [{"sample_id": "same", "start_sec": 1.0, "end_sec": 2.0}],
+            "window_predictions": [{"sample_id": "same", "start": 1.0, "end": 2.0}],
+        },
+        "xai": {
+            "samples": [
+                {
+                    "sample_id": "same",
+                    "start": 1.0,
+                    "end": 2.0,
+                    "baseline": {"score": 1.0},
+                    "modalities": {"audio": {"status": "evaluated", "delta": {"score": -0.2}}},
+                }
+            ]
+        },
+    }
+
+    workspace = prepare_workspace(result, {})
+    audio = workspace["xai"][0]["modalities"]["audio"]
+
+    assert len(audio["raw"]) == 1
+    assert audio["aggregated"][0]["values"] == {"score": -0.2}
+
+
 def test_artifact_only_conflicting_xai_intervals_still_fail():
     result = {
         "artifacts": {

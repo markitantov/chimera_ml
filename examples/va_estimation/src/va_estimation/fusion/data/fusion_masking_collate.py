@@ -18,6 +18,7 @@ def _pad_tensor_first_dim(
     """
     if x.shape[0] == target_len:
         return x
+
     if x.shape[0] > target_len:
         raise ValueError(f"Cannot pad tensor: current len={x.shape[0]} > target_len={target_len}")
 
@@ -61,6 +62,7 @@ def _batch_pad_optional_sequence_map(
     for x in seqs:
         if x is None:
             x = torch.empty((0,), dtype=dtype)
+
         filled.append(x)
 
     return _stack_padded_tensors(filled, pad_value=pad_value)
@@ -84,6 +86,7 @@ def _batch_pad_optional_input_tensors(
     for x in tensors:
         if x is None:
             x = torch.empty((0, *shape_tail), dtype=dtype)
+
         prepared.append(x)
 
     return _stack_padded_tensors(prepared, pad_value=0.0)

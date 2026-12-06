@@ -14,8 +14,10 @@ def get_modality_mask(batch: Batch, name: str, values: torch.Tensor) -> torch.Te
         result = torch.as_tensor(dedicated, device=values.device).bool()
         if result.ndim >= 2 and result.shape[0] == batch_size:
             result = result.reshape(batch_size, -1)
+
         if result.shape != (batch_size, time_steps):
             raise ValueError(f"Temporal mask for '{name}' must have shape {(batch_size, time_steps)}.")
+
         return result
 
     value = batch.get_masks(f"{name}_mask")

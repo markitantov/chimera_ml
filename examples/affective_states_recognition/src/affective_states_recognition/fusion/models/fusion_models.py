@@ -89,6 +89,7 @@ class LabelEncoderMeanSimpleFusion(BaseModel):
                     v_in = values * mask
                 else:
                     t_in = values * mask
+
         a = self.a_downsampler(a_in)
         v = self.v_downsampler(v_in)
         t = self.t_downsampler(t_in)

@@ -12,7 +12,7 @@ From the repository root:
 
 ~~~bash
 python -m pip install chimera-ml
-python -m pip install ./examples/va_estimation
+python -m pip install -e ./examples/va_estimation
 chimera-ml plugins list
 chimera-ml registry list --type datamodules
 chimera-ml registry list --type models

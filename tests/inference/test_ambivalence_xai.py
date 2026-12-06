@@ -4,11 +4,12 @@ import importlib
 
 import pytest
 import torch
+from torch import nn
 
 from chimera_ml.core.batch import Batch
 from chimera_ml.core.registry import MODELS
 from chimera_ml.core.types import ModelOutput
-from chimera_ml.inference.steps.xai_steps import explain_batch, intervene_batch
+from chimera_ml.inference.steps.xai_steps import explain_batch, intervene_batch, json_value, score_mask
 from chimera_ml.models.base import BaseModel
 
 MODALITIES = ("audio", "text", "face", "scene")
@@ -128,3 +129,62 @@ def test_xai_marks_rows_without_remaining_signal_unsupported(fusion_module, chec
     assert unsupported["status"] == "unsupported"
     assert unsupported["delta"] is None
     assert unsupported["reason"]
+
+
+def test_intervene_batch_validates_policy_and_handles_missing_masks():
+    batch = Batch(inputs={"audio": torch.ones(2, 3)}, targets=None, masks=None, meta=None)
+
+    unchanged = intervene_batch(batch, "missing", "remove")
+    assert list(unchanged.inputs) == ["audio"]
+    assert torch.equal(unchanged.inputs["audio"], batch.inputs["audio"])
+    removed = intervene_batch(batch, "audio", "remove")
+    assert "audio" not in removed.inputs
+    masked = intervene_batch(batch, "audio", "mask")
+    assert torch.equal(masked.masks["audio_mask"], torch.zeros(2, dtype=torch.bool))
+
+    with pytest.raises(ValueError, match="ablation_policy"):
+        intervene_batch(batch, "audio", "invalid")
+
+
+def test_intervene_batch_updates_nested_legacy_masks_and_rejects_scalar_inputs():
+    batch = Batch(
+        inputs={"audio": torch.ones(2, 3)},
+        targets=None,
+        masks={"mask": {"audio": torch.ones(2, dtype=torch.bool)}},
+    )
+
+    changed = intervene_batch(batch, "audio", "mask")
+    assert not changed.masks["mask"]["audio"].any()
+
+    with pytest.raises(ValueError, match="at least 2 dimensions"):
+        intervene_batch(Batch(inputs={"audio": torch.ones(3)}, targets=None), "audio", "mask")
+
+
+def test_json_value_and_score_mask_cover_validity_and_nonfinite_paths():
+    assert json_value(torch.tensor([1.0, 2.0])) == [1.0, 2.0]
+    assert json_value({1: (2, 3)}) == {"1": [2, 3]}
+    with pytest.raises(ValueError, match="non-finite"):
+        json_value(torch.tensor([float("inf")]))
+
+    batch = Batch(inputs={}, targets=None, masks={"output": torch.tensor([True, False])})
+    output = ModelOutput(preds=torch.ones(2, 3))
+    assert score_mask(batch, nn.Identity(), output, output.preds, "output").shape == (2, 3)
+    with pytest.raises(ValueError, match="must match"):
+        score_mask(batch, nn.Identity(), output, output.preds, lambda _model, _output: torch.ones(4))
+
+
+def test_explain_batch_rejects_training_models_and_bad_baselines():
+    class Model(nn.Module):
+        def forward(self, current_batch):
+            return ModelOutput(preds=current_batch.inputs["audio"].sum(dim=-1))
+
+    model = Model()
+    batch = Batch(inputs={"audio": torch.ones(2, 3)}, targets=None)
+    with pytest.raises(ValueError, match="evaluation mode"):
+        explain_batch(model, batch)
+
+    model.eval()
+    with pytest.raises(ValueError, match="at least one"):
+        explain_batch(model, Batch(inputs={}, targets=None))
+    with pytest.raises(ValueError, match="batch-aligned"):
+        explain_batch(model, batch, baseline_output=ModelOutput(preds=torch.tensor(1.0)))

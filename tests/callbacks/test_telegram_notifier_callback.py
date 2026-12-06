@@ -68,6 +68,18 @@ class _RequestsStub:
         return self._session
 
 
+def test_telegram_callback_validates_mode_and_tracks_best_values():
+    with pytest.raises(ValueError, match="mode"):
+        TelegramNotifierCallback(mode="median")
+
+    cb = TelegramNotifierCallback(mode="min", min_delta=0.1)
+    assert cb._is_improvement(0.8, 1.0)
+    assert not cb._is_improvement(0.95, 1.0)
+    cb = TelegramNotifierCallback(mode="max", min_delta=0.1)
+    assert cb._is_improvement(1.2, 1.0)
+    assert not cb._is_improvement(1.05, 1.0)
+
+
 def test_telegram_on_fit_start_requires_env_vars(monkeypatch):
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
     monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
@@ -148,3 +160,27 @@ def test_telegram_on_fit_end_without_on_fit_start_does_not_crash():
 
     cb.on_fit_end(trainer)
     assert any("Session is not initialized" in msg for msg in trainer.logger.warnings)
+
+
+def test_telegram_message_options_escape_values_and_support_epoch_fallback(monkeypatch):
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "chat")
+    session = _SessionStub(ok=True)
+    monkeypatch.setattr(telegram_module, "_import_requests", lambda: _RequestsStub(session))
+
+    trainer = _TrainerStub(with_mlflow=False)
+    del trainer.current_epoch
+    trainer.epoch = 4
+    cb = TelegramNotifierCallback(message_prefix="<done>", message_suffix="tail & end")
+    cb.on_fit_start(trainer)
+    cb.on_epoch_end(trainer, epoch=2, logs={})
+    cb.on_epoch_end(trainer, epoch=2, logs={"val/loss": 1.5, "text<key>": 2})
+    cb.on_epoch_end(trainer, epoch=3, logs={"val/loss": 1.0, "text<key>": 3})
+    cb.on_fit_end(trainer)
+
+    text = session.calls[0][1]["text"]
+    assert "&lt;done&gt;" in text
+    assert "Last epoch:" in text and "4" in text
+    assert "Best epoch:" in text and "3" in text
+    assert "text&lt;key&gt;" in text
+    assert "tail &amp; end" in text

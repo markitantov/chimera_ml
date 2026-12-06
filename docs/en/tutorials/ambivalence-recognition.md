@@ -9,7 +9,7 @@ Install the core Studio extra and the example inference extra:
 
 ```bash
 python -m pip install "chimera-ml[studio]"
-python -m pip install "./examples/ambivalence_recognition[inference]"
+python -m pip install -e "./examples/ambivalence_recognition[inference]"
 ```
 
 After the `v0.4.0` tag is published, the plugin can be installed from GitHub:
@@ -23,6 +23,11 @@ Face](https://huggingface.co/markitantov/TOMAR) and a persistent checkpoint
 cache at `~/.cache/chimera_ml/checkpoints/`. Install FFmpeg and ffprobe before
 running a video. The package's [README](https://github.com/markitantov/chimera_ml/blob/main/examples/ambivalence_recognition/README.md)
 documents preprocessing, the pinned revisions and offline local-path usage.
+
+The canonical pipeline uses Whisper large-v3-turbo at pinned revision
+`41f01f3fe87f28c78e2fbf8b568835947dd65ed9`; the original large-v3 remains
+available by overriding its model name and matching revision. Face extraction
+uses `frame_limit: 500`; set it to `null` to process every decoded face frame.
 
 Run the pipeline directly or discover it in Studio:
 

@@ -11,4 +11,4 @@ These guides describe the four example plugin projects shipped in examples/. The
 
 Training and evaluation are not ready without external datasets and feature/annotation files. ORAGEN and affective-states provide sample media for inference, but inference still needs model weights and decoding/runtime dependencies.
 
-For ready-to-run video inference in Studio, install the three supported inference plugins without editable mode and follow the [Studio Quick Start](../inference/studio.md#quick-start). VA estimation has no Studio inference configuration. For the framework-level first path, start with [First experiment](../getting-started/first-experiment.md).
+For ready-to-run video inference in Studio, install the three supported inference plugins in editable mode from a local checkout and follow the [Studio Quick Start](../inference/studio.md#quick-start). VA estimation has no Studio inference configuration. For the framework-level first path, start with [First experiment](../getting-started/first-experiment.md).

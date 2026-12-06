@@ -1,7 +1,11 @@
+import numpy as np
+import pytest
 import torch
 
 from chimera_ml.callbacks.base import BaseCallback
 from chimera_ml.callbacks.collect_predictions_callback import CollectPredictionsCallback
+from chimera_ml.callbacks.plot_confusion_matrix_callback import PlotConfusionMatrixCallback, _plot_confusion_matrix
+from chimera_ml.callbacks.utils import resolve_splits
 from chimera_ml.core.batch import Batch
 from chimera_ml.core.types import ModelOutput
 from chimera_ml.losses.base import BaseLoss
@@ -172,6 +176,89 @@ def test_collect_predictions_handles_ragged_cached_tensors():
     assert "pred_0" in text
     assert "pred_1" in text
     assert "target_0" in text
+
+
+def test_cached_split_outputs_concatenates_tensors_and_rejects_ragged_chunks():
+    cached = CachedSplitOutputs(
+        preds=[torch.ones(1, 2), torch.zeros(1, 2)],
+        targets=None,
+    )
+
+    joined = CachedSplitOutputs._concat_chunks(cached.preds)
+    assert joined is not None
+    assert joined.shape == (2, 2)
+    assert CachedSplitOutputs._concat_chunks(None) is None
+    assert CachedSplitOutputs._concat_chunks([torch.ones(1, 2), torch.ones(1, 3)]) is None
+    assert CachedSplitOutputs._concat_chunks(["not-a-tensor"]) is None
+
+
+def test_resolve_splits_uses_fallback_loaders_and_deduplicates_names():
+    trainer = type(
+        "Trainer",
+        (),
+        {
+            "_train_loaders": {},
+            "_val_loaders": {},
+            "_test_loaders": {},
+            "_loaders": {
+                "train": "train-loader",
+                "val": "val-loader",
+                "test": "test-loader",
+                "custom": "custom-loader",
+            },
+        },
+    )()
+
+    assert resolve_splits(trainer, None) == [("val", "val-loader")]
+    assert resolve_splits(trainer, ["train", "val", "test", "custom", "custom"]) == [
+        ("train", "train-loader"),
+        ("val", "val-loader"),
+        ("test", "test-loader"),
+        ("custom", "custom-loader"),
+    ]
+
+
+def test_plot_confusion_matrix_extracts_indices_for_logits_one_hot_and_ragged_cache():
+    logits = torch.tensor([[2.0, 1.0], [0.0, 3.0]])
+    one_hot = torch.tensor([[1.0, 0.0], [0.0, 1.0]])
+    y_true, y_pred = PlotConfusionMatrixCallback._extract_indices_from_tensor_pair(logits, one_hot)
+    assert torch.equal(y_true, torch.tensor([0, 1]))
+    assert torch.equal(y_pred, torch.tensor([0, 1]))
+
+    cached = CachedSplitOutputs(
+        preds=[torch.tensor([0, 1]), torch.tensor([1])],
+        targets=[torch.tensor([0, 1]), torch.tensor([0])],
+    )
+    true, pred = PlotConfusionMatrixCallback._extract_class_indices(cached)
+    assert np.array_equal(true, np.array([0, 1, 0]))
+    assert np.array_equal(pred, np.array([0, 1, 1]))
+
+
+def test_plot_confusion_matrix_handles_integer_one_hot_and_invalid_shapes():
+    assert PlotConfusionMatrixCallback._targets_are_one_hot_like(
+        torch.tensor([[1, 0], [0, 1]], dtype=torch.int64), torch.ones(2, 2)
+    )
+    assert not PlotConfusionMatrixCallback._targets_are_one_hot_like(
+        torch.tensor([[2, 0], [0, 1]], dtype=torch.int64), torch.ones(2, 2)
+    )
+    assert PlotConfusionMatrixCallback._extract_indices_from_tensor_pair(torch.empty(0), torch.empty(0))[0] is None
+
+    with pytest.raises(ValueError, match="square"):
+        _plot_confusion_matrix(np.ones((2, 3)))
+    with pytest.raises(ValueError, match="labels length"):
+        _plot_confusion_matrix(np.ones((2, 2)), labels=["one"])
+
+
+def test_plot_confusion_matrix_callback_skips_missing_cache_and_logs_artifact():
+    trainer = _TrainerStub()
+    trainer._cache["val_a"] = CachedSplitOutputs(preds=torch.tensor([0, 1]), targets=torch.tensor([0, 1]))
+    callback = PlotConfusionMatrixCallback(splits=["val_a"], class_names=["zero", "one"])
+    callback.on_fit_start(trainer)
+    callback.on_epoch_end(trainer, epoch=1, logs={})
+
+    assert trainer.config.collect_cache is True
+    assert len(trainer.mlflow_logger.calls) == 1
+    assert trainer.mlflow_logger.calls[0][1:] == ("figures/val_a", "confusion_matrix_epoch_1.pdf")
 
 
 class _SeqModel(torch.nn.Module):

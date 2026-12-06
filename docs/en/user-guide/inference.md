@@ -45,7 +45,7 @@ Continue with [Run inference](../inference/run.md), [pipeline configuration](../
 
 ## Ambivalence Recognition example
 
-The separately installed `examples/ambivalence_recognition` package implements
+The editable `examples/ambivalence_recognition` package implements
 four-modality video-level TOMAR inference. Its registry prefix and Python
 namespace are `ambivalence_recognition`. Install it with
 `pip install -e 'examples/ambivalence_recognition[inference]'` from the repository.

@@ -157,6 +157,7 @@ class WavLMS2SModel(BaseModel):
         if attn_mask is None:
             if self.pooling == "mean":
                 return h.mean(dim=1)
+
             mean = h.mean(dim=1)
             std = h.std(dim=1, unbiased=False).clamp_min(1e-6)
             return torch.cat([mean, std], dim=-1)

@@ -24,6 +24,7 @@ class AttnPool1d(nn.Module):
         if attn_mask is not None:
             m = attn_mask.to(dtype=torch.bool, device=h.device)
             scores = scores.masked_fill(~m, -1e4)
+
         w = torch.softmax(scores, dim=1).unsqueeze(-1)  # (B, T, 1)
 
         mu = (h * w).sum(dim=1)

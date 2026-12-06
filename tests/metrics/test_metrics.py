@@ -216,3 +216,30 @@ def test_regression_metrics_return_numeric_scalars():
         vals = metric.compute()
         assert len(vals) == 1
         assert isinstance(next(iter(vals.values())), numbers.Real)
+
+
+def test_regression_metrics_cover_empty_one_dimensional_and_constant_targets():
+    empty = MAEMetric()
+    empty.reset()
+    assert empty.compute() == {}
+
+    metric = MSEMetric(multioutput="raw_values")
+    metric.reset()
+    metric.update(ModelOutput(preds=torch.tensor([1.0, 3.0])), Batch(inputs={}, targets=torch.tensor([0.0, 2.0])))
+    assert metric.compute()["mse"].shape == (1,)
+
+    one_sample = R2Metric()
+    one_sample.reset()
+    one_sample.update(
+        ModelOutput(preds=torch.tensor([[1.0, 2.0]])),
+        Batch(inputs={}, targets=torch.tensor([[1.0, 3.0]])),
+    )
+    assert np.isnan(one_sample.compute()["r2"])
+
+    constant = R2Metric(multioutput="variance_weighted")
+    constant.reset()
+    constant.update(
+        ModelOutput(preds=torch.tensor([[1.0], [2.0]])),
+        Batch(inputs={}, targets=torch.tensor([[1.0], [1.0]])),
+    )
+    assert constant.compute()["r2"] == 0.0

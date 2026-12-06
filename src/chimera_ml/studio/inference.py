@@ -25,16 +25,22 @@ def json_safe(value: Any) -> Any:
     """Convert pipeline artifacts to JSON without dropping numeric tensors."""
     if isinstance(value, Path):
         return str(value)
+
     if isinstance(value, dict):
         return {str(key): json_safe(item) for key, item in value.items()}
+
     if isinstance(value, (list, tuple)):
         return [json_safe(item) for item in value]
+
     if hasattr(value, "detach") and hasattr(value, "cpu"):
         return json_safe(value.detach().cpu().tolist())
+
     if hasattr(value, "tolist"):
         return json_safe(value.tolist())
+
     if isinstance(value, (str, int, float, bool)) or value is None:
         return value
+
     return repr(value)
 
 
@@ -46,6 +52,7 @@ def run_inference(
     config_file = Path(config_path)
     if not input_file.is_file():
         raise FileNotFoundError(f"Input media file does not exist: {input_file}")
+
     if not config_file.is_file():
         raise FileNotFoundError(f"Inference config does not exist: {config_file}")
 

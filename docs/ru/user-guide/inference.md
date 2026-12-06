@@ -39,7 +39,7 @@ YAML обучения с разделами `data`, `loss`, `optimizer` и `trai
 
 ## Пример Ambivalence Recognition
 
-Отдельный пакет `examples/ambivalence_recognition` реализует четырёхмодальный
+Editable-пакет `examples/ambivalence_recognition` реализует четырёхмодальный
 video-level inference TOMAR. Namespace и префикс registry —
 `ambivalence_recognition`. Установка из репозитория:
 `pip install -e 'examples/ambivalence_recognition[inference]'`.

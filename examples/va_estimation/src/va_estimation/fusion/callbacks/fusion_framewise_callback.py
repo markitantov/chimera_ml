@@ -120,6 +120,7 @@ class FusionFrameWiseCallback(BaseCallback):
             v = meta.get(k)
             if v:
                 return self._normalize_video_id(str(v))
+
         return ""
 
     def _get_window_frames(self, meta: dict) -> tuple[int, int]:
@@ -138,6 +139,7 @@ class FusionFrameWiseCallback(BaseCallback):
         L = max(int(L), 1)
         if L <= 1:
             return 1.0
+
         center = (L - 1) / 2.0
         sigma = max(float(L) * float(self.gaussian_sigma_ratio), 1e-6)
         z = (float(j) - center) / sigma
@@ -146,20 +148,26 @@ class FusionFrameWiseCallback(BaseCallback):
     def _weight_at(self, j: int, L: int) -> float:
         if self.overlap_strategy == "mean":
             return 1.0
+
         if self.overlap_strategy == "center_weighted":
             return self._tri_weight(j, L)
+
         if self.overlap_strategy == "gaussian_weighted":
             return self._gauss_weight(j, L)
+
         if self.overlap_strategy == "last":
             return 1.0
+
         raise ValueError(f"Unsupported overlap_strategy: {self.overlap_strategy}")
 
     def _ensure_odd_kernel(self, k: int) -> int:
         k = k
         if k <= 1:
             return 1
+
         if k % 2 == 0:
             k += 1
+
         return k
 
     def _ema_smooth_1d(self, x: torch.Tensor, alpha: float) -> torch.Tensor:
@@ -169,11 +177,13 @@ class FusionFrameWiseCallback(BaseCallback):
         alpha = float(alpha)
         if x.numel() <= 1 or alpha <= 0.0:
             return x
+
         alpha = min(alpha, 1.0)
 
         y = x.clone()
         for i in range(1, x.shape[0]):
             y[i] = alpha * x[i] + (1.0 - alpha) * y[i - 1]
+
         return y
 
     def _moving_average_smooth_1d(self, x: torch.Tensor, k: int) -> torch.Tensor:
@@ -261,25 +271,32 @@ class FusionFrameWiseCallback(BaseCallback):
             d = getattr(trainer, attr, None)
             if isinstance(d, dict) and self.loader_name in d:
                 return d[self.loader_name]
+
         return None
 
     def _to_time_major_va(self, p: torch.Tensor) -> torch.Tensor:
         # returns [T,2]
         if not torch.is_tensor(p):
             p = torch.as_tensor(p)
+
         while p.ndim > 2 and p.shape[0] == 1:
             p = p.squeeze(0)
+
         if p.ndim == 1:
             if p.numel() != 2:
                 raise ValueError(f"Expected flattened VA vector of size 2, got shape {tuple(p.shape)}")
+
             return p.view(1, 2)
+
         if p.ndim != 2:
             raise ValueError(f"Expected 1D/2D preds per sample, got {tuple(p.shape)}")
+
         if p.shape[-1] == 2:
             return p.contiguous()
 
         if p.shape[0] == 2:
             return p.transpose(0, 1).contiguous()
+
         raise ValueError(f"Cannot interpret preds shape: {tuple(p.shape)}")
 
     # ---------- main ----------
@@ -326,6 +343,7 @@ class FusionFrameWiseCallback(BaseCallback):
                     s_f, e_f = self._get_window_frames(meta_i)
                     if e_f <= s_f:
                         continue
+
                     L = int(e_f - s_f)
 
                     # slice per-sample preds sequence
@@ -381,6 +399,7 @@ class FusionFrameWiseCallback(BaseCallback):
             except Exception as e:
                 with contextlib.suppress(Exception):
                     trainer.logger.warning(f"[{self.log_prefix}] skip {vid}: {e}")
+
                 continue
 
             F_gt = int(gt.shape[0])
@@ -531,6 +550,7 @@ class FusionFrameWiseCallback(BaseCallback):
             p.parent.mkdir(parents=True, exist_ok=True)
             with p.open("wb") as f:
                 pickle.dump(frame_dump, f, protocol=pickle.HIGHEST_PROTOCOL)
+
             with contextlib.suppress(Exception):
                 trainer.logger.info(f"[{self.log_prefix}] dumped {len(frame_dump)} frames to {p}")
 

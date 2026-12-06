@@ -7,6 +7,46 @@ import pytest
 from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.inference import InferenceConfig, InferenceContext, build_inference_pipeline, build_inference_step
 from chimera_ml.inference.pipeline import InferenceGraphNode, InferencePipeline
+from chimera_ml.inference.utils import resolve_inference_device
+
+
+def test_resolve_inference_device_validates_explicit_values_and_auto(monkeypatch):
+    assert resolve_inference_device(" CPU ") == "cpu"
+    assert resolve_inference_device("cuda") == "cuda"
+
+    monkeypatch.setattr("chimera_ml.inference.utils.torch.cuda.is_available", lambda: False)
+    assert resolve_inference_device("auto") == "cpu"
+
+    with pytest.raises(ValueError, match="one of"):
+        resolve_inference_device("tpu")
+
+
+def test_inference_config_accessors_handle_defaults_and_validation():
+    config = InferenceConfig(
+        {"pipeline": {"name": "demo", "parallel": True}, "steps": [], "runtime": {"device": "cuda"}}
+    )
+
+    assert config.pipeline_name == "demo"
+    assert config.parallel is True
+    assert config.steps == []
+    assert config.runtime_device() == "cuda"
+
+    defaults = InferenceConfig({"pipeline": None, "steps": []})
+    assert defaults.pipeline_name == "inference_pipeline"
+    assert defaults.parallel is False
+    assert defaults.runtime_device("cpu") == "cpu"
+
+
+@pytest.mark.parametrize(
+    ("config", "pattern"),
+    [
+        ({"pipeline": {"parallel": "yes"}}, "parallel.*boolean"),
+        ({"steps": {}}, "steps.*list"),
+    ],
+)
+def test_inference_config_rejects_invalid_shapes(config, pattern):
+    with pytest.raises(TypeError, match=pattern):
+        getattr(InferenceConfig(config), "parallel" if "parallel" in pattern else "steps")
 
 
 class _OrderStep:

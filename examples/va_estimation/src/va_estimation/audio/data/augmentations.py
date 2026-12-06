@@ -99,6 +99,8 @@ class SpecAugment:
         x = spec.unsqueeze(0)  # [1, M, T]
         for _ in range(self.num_freq_masks):
             x = self._fm(x)
+
         for _ in range(self.num_time_masks):
             x = self._tm(x)
+
         return x.squeeze(0)

@@ -42,6 +42,7 @@ class AudioVADataset(Dataset):
         if filter_non_speech:
             if "use_for_audio" not in df.columns:
                 raise ValueError("CSV must contain 'use_for_audio' to filter.")
+
             df = df[df["use_for_audio"].astype(bool)]
 
         self.s2s = s2s
@@ -62,6 +63,7 @@ class AudioVADataset(Dataset):
         if self.labeled:
             if self.s2s and not has_seq_cols:
                 raise ValueError("s2s=true, but valence_s*/arousal_s* columns are missing")
+
             if (not self.s2s) and not has_one_cols:
                 raise ValueError("s2s=false, but valence/arousal columns are missing")
 

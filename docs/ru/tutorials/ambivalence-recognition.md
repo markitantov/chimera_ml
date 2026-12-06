@@ -9,7 +9,7 @@ inference; готового сценария обучения TOMAR пакет �
 
 ```bash
 python -m pip install "chimera-ml[studio]"
-python -m pip install "./examples/ambivalence_recognition[inference]"
+python -m pip install -e "./examples/ambivalence_recognition[inference]"
 ```
 
 После публикации тега `v0.4.0` плагин можно установить из GitHub:
@@ -23,6 +23,12 @@ Hugging Face](https://huggingface.co/markitantov/TOMAR) и постоянный 
 `~/.cache/chimera_ml/checkpoints/`. Перед запуском установите FFmpeg и ffprobe.
 [README примера](https://github.com/markitantov/chimera_ml/blob/main/examples/ambivalence_recognition/README.md)
 описывает preprocessing, закреплённые revision и offline-режим с локальными путями.
+
+Канонический pipeline использует Whisper large-v3-turbo с закреплённой revision
+`41f01f3fe87f28c78e2fbf8b568835947dd65ed9`; оригинальный large-v3 доступен при
+согласованном переопределении имени модели и revision. Для face extraction
+задано `frame_limit: 500`; значение `null` обрабатывает все декодированные
+face-кадры.
 
 Запустите pipeline или обнаружьте его через Studio:
 

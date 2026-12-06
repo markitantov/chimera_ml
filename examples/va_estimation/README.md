@@ -15,7 +15,7 @@ The Python package is `va_estimation`; the distribution name remains `chimera-ml
 From repository root:
 
 ```bash
-python -m pip install ./examples/va_estimation
+python -m pip install -e ./examples/va_estimation
 ```
 
 Alternative with Poetry:

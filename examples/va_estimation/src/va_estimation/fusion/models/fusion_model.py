@@ -115,6 +115,7 @@ class FusionModel(BaseModel):
         for mod in self.frame_modalities:
             p = float(modality_priors.get(mod, 1.0))
             prior_vals.append(max(p, 1e-6))
+
         prior_tensor = torch.tensor(prior_vals, dtype=torch.float32)
         prior_log = torch.log(prior_tensor / prior_tensor.sum())
         self.register_buffer("modality_log_priors", prior_log, persistent=True)
@@ -268,6 +269,7 @@ class FusionModel(BaseModel):
         if self.use_predictions:
             if f"{self.context_modality}_prediction" not in batch.inputs:
                 raise ValueError(f"use_predictions=True but '{self.context_modality}_prediction' missing.")
+
             context_x = torch.cat([context_x, batch.inputs[f"{self.context_modality}_prediction"]], dim=-1)
 
         context_tokens = self.context_projector(context_x)  # [B, T_a, H]

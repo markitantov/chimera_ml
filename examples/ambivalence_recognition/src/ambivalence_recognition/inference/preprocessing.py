@@ -89,6 +89,7 @@ class TranscribeAudioStep:
                 chunk_length_s=self.chunk_length_s,
                 model_kwargs={"use_safetensors": True},
             )
+
         self._pipeline.model.config.forced_decoder_ids = None
         self._pipeline.generation_config.forced_decoder_ids = None
         return self._pipeline

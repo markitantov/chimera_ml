@@ -75,6 +75,7 @@ def slice_audio(
         else:
             if end_time - cursor >= win_min_length:
                 timings.append({"start": cursor, "end": end_time})
+
             break
 
         cursor += win_shift

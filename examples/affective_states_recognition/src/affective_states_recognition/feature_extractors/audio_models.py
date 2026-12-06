@@ -239,6 +239,7 @@ class ExHuBERTEncoder(nn.Module):
                     layer_outputs = layer(
                         hidden_states, attention_mask=attention_mask, output_attentions=output_attentions
                     )
+
                 hidden_states = layer_outputs[0]
 
             if skip_the_layer:
@@ -246,6 +247,7 @@ class ExHuBERTEncoder(nn.Module):
 
             if output_attentions:
                 all_self_attentions = (*all_self_attentions, layer_outputs[1])
+
             if skip_bool is True:
                 hidden_states = hidden_states + skip
 
@@ -261,6 +263,7 @@ class ExHuBERTEncoder(nn.Module):
 
         if not return_dict:
             return tuple(v for v in [hidden_states, all_hidden_states, all_self_attentions] if v is not None)
+
         return BaseModelOutput(
             last_hidden_state=hidden_states,
             hidden_states=all_hidden_states,
@@ -384,10 +387,12 @@ class ExHuBERT(HubertPreTrainedModel, PyTorchModelHubMixin):
             raise ValueError(
                 "Sequence classification does not support the use of Hubert adapters (config.add_adapter=True)"
             )
+
         self.hubert = ExHuBERT_model_(config)
         num_layers = config.num_hidden_layers + 1  # transformer layers + input embeddings
         if config.use_weighted_layer_sum:
             self.layer_weights = nn.Parameter(torch.ones(num_layers) / num_layers)
+
         self.projector = nn.Linear(config.hidden_size, config.classifier_proj_size)
         self.classifier = nn.Linear(config.classifier_proj_size, config.num_labels)
 
@@ -511,6 +516,7 @@ class ExHuBERT(HubertPreTrainedModel, PyTorchModelHubMixin):
             all_param += param.numel()
             if param.requires_grad:
                 trainable_params += param.numel()
+
         print(
             "trainable params: "
             f"{trainable_params:,d} || all params: {all_param:,d} || "

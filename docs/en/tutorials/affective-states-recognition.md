@@ -11,7 +11,7 @@ separately and emits the predictions artifact described below.
 
 ~~~bash
 python -m pip install chimera-ml
-python -m pip install ./examples/affective_states_recognition
+python -m pip install -e ./examples/affective_states_recognition
 chimera-ml plugins list
 chimera-ml registry list --type datamodules
 chimera-ml registry list --type inference_steps
@@ -159,7 +159,7 @@ decoding, network access, and writable cache space remain prerequisites.
 
 ## Studio
 
-For a first ready-model run, install this package with `python -m pip install ./examples/affective_states_recognition` from the clone and follow the [Studio Quick Start](../inference/studio.md#quick-start). No training corpus or training run is required for its supplied `inference.yaml`.
+For a first ready-model run, install this package editable with `python -m pip install -e ./examples/affective_states_recognition` from the clone and follow the [Studio Quick Start](../inference/studio.md#quick-start). No training corpus or training run is required for its supplied `inference.yaml`.
 
 The isolated package is `affective_states_recognition` and its entry point is `affective_states_recognition = affective_states_recognition.affective_states_recognition_plugin:register`. Example inference keys use the `affective_states_recognition_` prefix. Update older YAML names, dependencies (`after`), and nested XAI step names. The model keys are unchanged. Both plugins can be installed together; see the [Studio guide](../inference/studio.md).
 

@@ -18,7 +18,7 @@ Main files:
 ## 1) Install
 
 ```bash
-python -m pip install ./examples/affective_states_recognition
+python -m pip install -e ./examples/affective_states_recognition
 ```
 
 ## 2) Verify Plugin Registration

@@ -52,6 +52,7 @@ def intervene_batch(batch: Batch, modality: str, policy: str) -> Batch:
     values = changed.inputs[modality]
     if values.ndim < 2:
         raise ValueError(f"Expected a batch-aligned tensor with at least 2 dimensions, got {tuple(values.shape)}.")
+
     mask_shape = tuple(values.shape[:-1])
 
     changed_mask = False
@@ -163,6 +164,7 @@ def explain_batch(
         sample_ids = [str(sample_id) for sample_id in sample_ids]
     else:
         sample_ids = [f"batch-{batch_index}-{index}" for index in range(batch_size)]
+
     explanations = [
         {
             "sample_id": sample_ids[index],

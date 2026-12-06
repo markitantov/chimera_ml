@@ -10,7 +10,7 @@ ORAGEN демонстрирует определение пола и оценк�
 
 ~~~bash
 python -m pip install chimera-ml
-python -m pip install ./examples/oragen
+python -m pip install -e ./examples/oragen
 chimera-ml plugins list
 chimera-ml registry list --type inference_steps
 chimera-ml registry list --type models
@@ -133,7 +133,7 @@ Studio. `YOLO yolo26n.pt` разрешается отдельно. CPU испо�
 
 ## Studio
 
-Для первого запуска готовой модели установите пакет из клона командой `python -m pip install ./examples/oragen` и следуйте [Быстрому старту Studio](../inference/studio.md). Поставляемый `inference.yaml` не требует тренировочного корпуса или запуска обучения.
+Для первого запуска готовой модели установите пакет в editable-режиме из клона командой `python -m pip install -e ./examples/oragen` и следуйте [Быстрому старту Studio](../inference/studio.md). Поставляемый `inference.yaml` не требует тренировочного корпуса или запуска обучения.
 
 Изолированный пакет — `oragen`, entry point — `oragen = oragen.oragen_plugin:register`. Inference keys примера имеют префикс `oragen_`. Обновите старые YAML names, зависимости (`after`) и вложенные XAI steps. Model keys не изменены. Оба плагина можно установить совместно; см. [руководство Studio](../inference/studio.md).
 

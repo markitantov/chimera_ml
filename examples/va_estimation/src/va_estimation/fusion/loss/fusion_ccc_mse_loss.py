@@ -47,6 +47,7 @@ class FusionCCCMSELoss(BaseLoss):
 
             if torch.is_tensor(targets_sequence_mask):
                 targets_sequence_mask = targets_sequence_mask.reshape(-1).bool()
+
             if torch.is_tensor(targets_valid_mask):
                 targets_valid_mask = targets_valid_mask.reshape(-1).bool()
 
@@ -55,6 +56,7 @@ class FusionCCCMSELoss(BaseLoss):
 
         if torch.is_tensor(targets_sequence_mask):
             valid = valid & targets_sequence_mask.to(device=valid.device)
+
         if torch.is_tensor(targets_valid_mask):
             valid = valid & targets_valid_mask.to(device=valid.device)
 
@@ -163,6 +165,7 @@ class FusuionCCCMSESmoothLoss(BaseLoss):
 
             if torch.is_tensor(targets_sequence_mask):
                 targets_sequence_mask = targets_sequence_mask.reshape(-1).bool()
+
             if torch.is_tensor(targets_valid_mask):
                 targets_valid_mask = targets_valid_mask.reshape(-1).bool()
 

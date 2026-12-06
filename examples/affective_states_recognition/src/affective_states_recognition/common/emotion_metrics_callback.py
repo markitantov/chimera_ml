@@ -187,6 +187,7 @@ class EmotionMetricsCallback(BaseCallback):
                         ]
                     )
                 )
+
             lines.append(
                 "[EmotionMetricsCallback] "
                 + " | ".join(
@@ -216,6 +217,7 @@ class EmotionMetricsCallback(BaseCallback):
                         )
 
                         plt.close(fig)
+
                     fig = _plot_confusion_matrix(
                         cm=compute_confusion_matrix(sen_t, sen_p),
                         labels=self.sentiment_class_names,

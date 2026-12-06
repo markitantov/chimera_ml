@@ -42,3 +42,12 @@ def test_get_masks_falls_back_to_meta_masks():
     got = batch.get_masks()
     assert got is not None
     assert torch.equal(got["sequence_mask"], torch.tensor([[True]]))
+
+
+def test_get_masks_flattens_legacy_nested_masks_and_handles_missing_metadata():
+    batch = Batch(inputs={}, targets=None, masks={"mask": {"audio": 1, "video_mask": 2}, "other": 3})
+
+    assert batch.get_masks() == {"other": 3, "audio_mask": 1, "video_mask": 2}
+    assert batch.get_masks("audio_mask") == 1
+    assert Batch(inputs={}, targets=None).get_masks() is None
+    assert Batch(inputs={}, targets=None, meta={"masks": "invalid"}).get_masks() is None

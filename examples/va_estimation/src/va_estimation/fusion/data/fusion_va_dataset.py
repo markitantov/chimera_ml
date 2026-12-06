@@ -227,6 +227,7 @@ class FusionVADataset(Dataset):
                 p = torch.as_tensor(pr, dtype=torch.float32).view(-1)
                 if p.numel() != 2:
                     raise ValueError(f"{mod} prediction dim mismatch at {fk}: expected 2, got {p.numel()}")
+
                 pr_seq[j] = p
 
         sequence_mask = self._make_sequence_mask(L)

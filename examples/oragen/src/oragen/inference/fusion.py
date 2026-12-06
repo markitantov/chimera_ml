@@ -90,14 +90,17 @@ class FusionStep:
             index = int(window["index"])
             if index in expected:
                 raise ValueError("ORAGEN windows artifact must not contain duplicate window indices.")
+
             expected[index] = window
 
         audio_by_index = {int(item["index"]): item for item in audio_features}
         image_by_index = {int(item["index"]): item for item in image_features}
         if len(audio_by_index) != len(audio_features) or len(image_by_index) != len(image_features):
             raise ValueError("ORAGEN feature artifacts must not contain duplicate window indices.")
+
         if set(audio_by_index) != set(image_by_index):
             raise ValueError("ORAGEN audio and image feature artifacts contain different window indices.")
+
         if set(audio_by_index) != set(expected):
             raise ValueError("ORAGEN feature artifacts contain unknown or missing window indices.")
 
@@ -114,6 +117,7 @@ class FusionStep:
             }
             if len(class_names) != 1:
                 raise ValueError("ORAGEN audio feature artifacts must use one gender_class_names configuration.")
+
             configured_names = next(iter(class_names))
             if list(configured_names) != self.gender_class_names:
                 raise ValueError("ORAGEN audio and fusion gender_class_names values must match.")
@@ -132,6 +136,7 @@ class FusionStep:
             for key in ("start_sec", "end_sec"):
                 if abs(float(audio_item[key]) - float(image_item[key])) > 1e-6:
                     raise ValueError(f"ORAGEN feature artifact window {index} has mismatched {key}.")
+
                 if abs(float(audio_item[key]) - float(window[key])) > 1e-6:
                     raise ValueError(f"ORAGEN feature artifact window {index} does not match windows artifact.")
 

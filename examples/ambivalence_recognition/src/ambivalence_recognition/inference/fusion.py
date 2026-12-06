@@ -55,6 +55,7 @@ class FusionStep:
                     else:
                         inputs[modality] = torch.zeros(1, self._model.emb_dims[modality] + 2, device=ctx.device)
                         shapes[modality] = None
+
                     masks[f"{modality}_mask"] = torch.tensor([available], device=ctx.device)
 
                 if not any(availability.values()):

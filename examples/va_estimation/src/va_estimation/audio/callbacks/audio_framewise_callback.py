@@ -100,6 +100,7 @@ class AudioFrameWiseCallback(BaseCallback):
             v = meta.get(k)
             if v:
                 return self._normalize_video_id(str(v))
+
         return ""
 
     def _load_gt(self, video_id: str) -> tuple[torch.Tensor, torch.Tensor]:
@@ -169,6 +170,7 @@ class AudioFrameWiseCallback(BaseCallback):
 
         if e.shape[0] > e.shape[1]:
             return e.transpose(0, 1).contiguous()  # [T,D]
+
         return e  # [T,D]
 
     def _resample_seq_to_len_nearest(self, seq_td: torch.Tensor, L: int) -> torch.Tensor:
@@ -177,10 +179,13 @@ class AudioFrameWiseCallback(BaseCallback):
         D = int(seq_td.shape[1])
         if L <= 0:
             return seq_td[:0]
+
         if T == 0:
             return seq_td.new_zeros((L, D))
+
         if T == L:
             return seq_td
+
         if L == 1:
             return seq_td[0:1]
 
@@ -195,10 +200,13 @@ class AudioFrameWiseCallback(BaseCallback):
 
         if L <= 0:
             return seq_td[:0]
+
         if T == 0:
             return seq_td.new_zeros((L, D))
+
         if T == L:
             return seq_td
+
         if T == 1:
             return seq_td.expand(L, D).clone()
 
@@ -226,6 +234,7 @@ class AudioFrameWiseCallback(BaseCallback):
         if p.ndim == 1:
             if p.numel() != 2:
                 raise ValueError(f"Expected VA vector with 2 elems, got shape {tuple(p.shape)}")
+
             return p.view(1, 2)
 
         if p.ndim != 2:
@@ -257,6 +266,7 @@ class AudioFrameWiseCallback(BaseCallback):
         """
         if not getattr(self, "save_pred_csv", False):
             return
+
         if not vid_fp:
             return
 
@@ -337,6 +347,7 @@ class AudioFrameWiseCallback(BaseCallback):
                     trainer.logger.warning(f"[{self.log_prefix}] bad preds shape for {vid}: {e}")
                 except Exception:
                     print(f"[{self.log_prefix}] bad preds shape for {vid}: {e}")
+
                 continue
 
             L = int(end_frame - start_frame)
@@ -412,6 +423,7 @@ class AudioFrameWiseCallback(BaseCallback):
                     trainer.logger.warning(f"[{self.log_prefix}] skip {vid}: {e}")
                 except Exception:
                     print(f"[{self.log_prefix}] skip {vid}: {e}")
+
                 continue
 
             F = int(gt.shape[0])
@@ -466,6 +478,7 @@ class AudioFrameWiseCallback(BaseCallback):
                 if fr < 0 or fr >= F:
                     oob_frames_total += 1
                     continue
+
                 if not bool(valid[fr]):
                     continue
 
@@ -548,6 +561,7 @@ class AudioFrameWiseCallback(BaseCallback):
             p.parent.mkdir(parents=True, exist_ok=True)
             with p.open("wb") as f:
                 pickle.dump(frame_dump, f, protocol=pickle.HIGHEST_PROTOCOL)
+
             with contextlib.suppress(Exception):
                 trainer.logger.info(f"[{self.log_prefix}] dumped {len(frame_dump)} frames to {p}")
 

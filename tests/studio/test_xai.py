@@ -216,6 +216,35 @@ def test_prediction_ranges_win_over_every_temporal_artifact_source_and_fallback_
     assert extract_xai_sample_ranges({"samples": []}, artifacts, predictions) == {"75": [(150.0, 153.553562)]}
 
 
+def test_prediction_segments_are_authoritative_over_explicit_xai_ranges() -> None:
+    xai = {
+        "samples": [
+            {
+                "sample_id": "segment-1",
+                "start_sec": 1.0,
+                "end_sec": 2.0,
+                "modalities": {"audio": {"status": "evaluated", "delta": -0.3}},
+            }
+        ]
+    }
+    predictions = {"segments": [{"sample_id": "segment-1", "start": 3.0, "end": 4.0}]}
+
+    assert extract_xai_sample_ranges(xai, {}, predictions) == {"segment-1": [(3.0, 4.0)]}
+    timeline = extract_xai_timeline(xai, {}, predictions)
+    assert timeline["audio"]["value"] == [{"start": 3.0, "end": 4.0, "value": -0.3, "sample_id": "segment-1"}]
+
+
+def test_temporal_records_deduplicate_nested_identical_sources_without_fallback_ids() -> None:
+    artifacts = {
+        "windows": [{"sample_id": "same", "start_sec": 1, "end_sec": 2}],
+        "audio_features": [{"sample_id": "same", "start_sec": 1.0, "end_sec": 2.0}],
+        "nested": {"image_features": [{"sample_id": "same", "start": 1.0, "end": 2.0}]},
+        "unrelated": [{"id": "same", "start": 9.0, "end": 10.0}],
+    }
+
+    assert extract_xai_sample_ranges({"samples": []}, artifacts, {}) == {"same": [(1.0, 2.0)]}
+
+
 def test_explicit_xai_and_artifact_only_ranges_are_preserved() -> None:
     explicit_xai = {
         "samples": [

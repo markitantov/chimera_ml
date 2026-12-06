@@ -23,6 +23,51 @@ def test_vectors_keep_feature_dimension_and_zero_values_are_valid():
     assert torch.equal(batch.masks["text_temporal_mask"], torch.tensor([[True], [True]]))
 
 
+def test_collate_rejects_empty_batch_and_unsupported_modality_rank():
+    with pytest.raises(ValueError, match="empty batch"):
+        MultimodalSequenceCollate()([])
+
+    with pytest.raises(ValueError, match="feature vectors"):
+        MultimodalSequenceCollate()([{"inputs": {"audio": torch.ones(1, 2, 3)}}])
+
+
+def test_vector_masks_and_legacy_metadata_are_applied():
+    batch = MultimodalSequenceCollate(include_legacy_meta_masks=True)(
+        [{"inputs": {"text": [1.0, 2.0]}, "meta": {"text_temporal_mask": [False]}}]
+    )
+
+    assert torch.equal(batch.masks["text_temporal_mask"], torch.tensor([[False]]))
+    assert batch.meta["masks"] is batch.masks
+
+
+def test_targets_are_padded_or_stacked_and_target_shape_errors_are_clear():
+    padded = MultimodalSequenceCollate(pad_value=-1.0)(
+        [
+            {"inputs": {}, "targets": torch.ones(2, 1)},
+            {"inputs": {}, "target": torch.ones(1, 1)},
+        ]
+    )
+    assert padded.targets.shape == (2, 2, 1)
+    assert padded.targets[1, 1, 0] == -1.0
+
+    with pytest.raises(ValueError, match="different ranks"):
+        MultimodalSequenceCollate()(
+            [{"inputs": {}, "targets": torch.ones(1, 2)}, {"inputs": {}, "targets": torch.ones(1)}]
+        )
+
+    with pytest.raises(ValueError, match="incompatible feature dimensions"):
+        MultimodalSequenceCollate()(
+            [{"inputs": {}, "targets": torch.ones(1, 2)}, {"inputs": {}, "targets": torch.ones(1, 3)}]
+        )
+
+
+def test_targets_without_padding_require_equal_shapes():
+    with pytest.raises(ValueError, match="pad_sequences=False"):
+        MultimodalSequenceCollate(pad_sequences=False)(
+            [{"inputs": {}, "targets": torch.ones(2, 1)}, {"inputs": {}, "targets": torch.ones(1, 1)}]
+        )
+
+
 def test_modalities_are_padded_independently_and_missing_rows_are_zero():
     batch = MultimodalSequenceCollate(pad_value=9.0)(
         [

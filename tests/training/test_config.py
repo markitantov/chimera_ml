@@ -23,6 +23,14 @@ def test_experiment_config_from_yaml_reads_mapping(tmp_path: Path):
     assert cfg.section("model")["name"] == "demo"
 
 
+def test_experiment_config_from_yaml_rejects_non_mapping(tmp_path: Path):
+    path = tmp_path / "invalid.yaml"
+    path.write_text("- one\n- two\n", encoding="utf-8")
+
+    with pytest.raises(TypeError, match="YAML mapping"):
+        ExperimentConfig.from_yaml(str(path))
+
+
 def test_experiment_config_serializes_yaml(tmp_path: Path):
     cfg = ExperimentConfig({"seed": 42, "experiment_info": {"params": {"experiment_name": "тест"}}})
 
@@ -59,6 +67,20 @@ def test_experiment_config_section_list_without_name_raises():
         cfg.section("logging")
 
 
+@pytest.mark.parametrize("value", ["invalid", 1, True])
+def test_experiment_config_section_rejects_invalid_values(value):
+    with pytest.raises(TypeError, match="must be a dict or a list"):
+        ExperimentConfig({"section": value}).section("section")
+
+
+def test_experiment_config_section_handles_none_and_non_mapping_list_items():
+    cfg = ExperimentConfig({"empty": None, "items": [None, "invalid", {"name": "ok", "value": 1}]})
+
+    assert cfg.section("empty") == {}
+    assert cfg.section("items", name="ok") == {"name": "ok", "value": 1}
+    assert cfg.section("items", name="missing") == {}
+
+
 def test_experiment_config_validate_success():
     cfg = ExperimentConfig(
         {
@@ -88,6 +110,46 @@ def test_experiment_config_validate_reports_missing_experiment_name():
     )
 
     assert "`experiment_info.params.experiment_name` is required." in cfg.validate(require_experiment_name=True)
+
+
+def test_experiment_config_validate_reports_invalid_sections_and_items():
+    cfg = ExperimentConfig(
+        {
+            "data": {"name": "data", "params": []},
+            "model": {"params": "invalid"},
+            "train": "invalid",
+            "loss": {"name": "loss"},
+            "optimizer": {"name": "optimizer", "params": None},
+            "scheduler": "invalid",
+            "metrics": [{"name": "metric"}, None],
+            "callbacks": {"name": "callback"},
+            "logging": [{"name": ""}, "invalid"],
+            "experiment_info": {"params": []},
+        }
+    )
+
+    errors = cfg.validate()
+
+    assert "Section 'model' must contain non-empty 'name'." in errors
+    assert "Section 'model.params' must be a mapping." in errors
+    assert "Section 'train' must be a mapping." in errors
+    assert "Section 'scheduler' must be a mapping when provided." in errors
+    assert "Section 'metrics[1]' must be a mapping." in errors
+    assert "Section 'callbacks' must be a list." in errors
+    assert "Section 'logging[0]' must contain non-empty 'name'." in errors
+    assert "Section 'logging[1]' must be a mapping." in errors
+    assert "Section 'experiment_info.params' must be a mapping." in errors
+
+
+def test_experiment_config_validate_can_skip_experiment_name():
+    cfg = ExperimentConfig({"data": {}, "model": {}, "train": {}, "loss": {}, "optimizer": {}})
+
+    assert cfg.validate(require_experiment_name=False) == [
+        "Section 'data' must contain non-empty 'name'.",
+        "Section 'model' must contain non-empty 'name'.",
+        "Section 'loss' must contain non-empty 'name'.",
+        "Section 'optimizer' must contain non-empty 'name'.",
+    ]
 
 
 def test_set_at_path_updates_nested_mapping_values():
@@ -127,6 +189,37 @@ def test_apply_overrides_updates_named_list_entries():
 
     assert raw["callbacks"][0]["params"]["monitor"] == "val/ccc"
     assert raw["callbacks"][1]["params"]["patience"] == 2
+
+
+def test_set_at_path_creates_nested_and_named_entries_and_supports_indexes():
+    raw = {"callbacks": [{"name": "first", "params": {}}], "values": [1, 2]}
+    cfg = ExperimentConfig(raw)
+
+    cfg.set_at_path("new.branch.value", 3)
+    cfg.set_at_path("callbacks.second.params.enabled", True)
+    cfg.set_at_path("values.1", 4)
+    cfg.set_at_path("callbacks.0.params", {"replaced": True})
+
+    assert raw["callbacks"][1]["params"]["enabled"] is True
+    assert raw["values"] == [1, 4]
+    assert raw["new"] == {"branch": {"value": 3}}
+
+
+@pytest.mark.parametrize("path", ["", "values.9", "values.0.child"])
+def test_set_at_path_rejects_invalid_paths(path):
+    cfg = ExperimentConfig({"values": [1]})
+
+    with pytest.raises(ValueError):
+        cfg.set_at_path(path, 1)
+
+
+def test_experiment_config_copy_is_deep_and_list_leaf_override_is_supported():
+    cfg = ExperimentConfig({"callbacks": [{"name": "first", "params": {"x": 1}}]})
+    copied = cfg.copy()
+    copied.set_at_path("callbacks.first", {"name": "replaced"})
+
+    assert cfg.raw["callbacks"][0]["params"]["x"] == 1
+    assert copied.raw["callbacks"][0] == {"name": "replaced"}
 
 
 def test_training_import_experiment_config_is_backward_compatible():

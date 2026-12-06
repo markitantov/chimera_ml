@@ -50,6 +50,7 @@ class AudioWindowWiseCallback(BaseCallback):
             v = meta.get(k)
             if v:
                 return self._normalize_video_id(str(v))
+
         return ""
 
     def _get_window_frames(self, meta: dict) -> tuple[int, int]:
@@ -118,6 +119,7 @@ class AudioWindowWiseCallback(BaseCallback):
             for w in wins:
                 w["use_start_frame"] = w["start_frame"]
                 w["use_end_frame"] = w["end_frame"]
+
             return wins
 
         if self.overlap_strategy == "keep_first":
@@ -128,6 +130,7 @@ class AudioWindowWiseCallback(BaseCallback):
                 w["use_start_frame"] = us
                 w["use_end_frame"] = ue
                 last_end = max(int(last_end), int(w["end_frame"]))
+
             return wins
 
         # keep_last
@@ -142,6 +145,7 @@ class AudioWindowWiseCallback(BaseCallback):
                 # overlap => earlier window loses overlap to the next window
                 w["use_start_frame"] = s
                 w["use_end_frame"] = min(e, nxt_s) if nxt_s < e else e
+
         return wins
 
     # ---------------- main hook ----------------

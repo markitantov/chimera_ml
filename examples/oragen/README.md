@@ -52,7 +52,7 @@ For the no-training Studio path, follow the [Studio Quick Start](../../docs/en/i
 From repository root:
 
 ```bash
-python -m pip install ./examples/oragen
+python -m pip install -e ./examples/oragen
 ```
 
 Alternative with Poetry:
