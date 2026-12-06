@@ -165,7 +165,7 @@ The isolated package is `affective_states_recognition` and its entry point is `a
 
 The distribution name remains `chimera-ml-affective_states_recognition`. Reinstall the example after updating its sources. The package rename preserves checkpoint parameter names and existing pretrained weights; no inference YAML changes are required for this rename. The training wrapper is available as `python -m affective_states_recognition.train`.
 
-The installed package includes its inference YAML and automatically adds its task to `chimera-ml studio` from any directory. Git URL installation requires Git and an available release tag. Python 3.12 is recommended for ready examples. Every Studio inference creates a new temporary `work_dir`; checkpoint cache reuse between runs is not guaranteed.
+The installed package includes its inference YAML and automatically adds its task to `chimera-ml studio` from any directory. Git URL installation requires Git and an available release tag. Python 3.12 is recommended for ready examples. Every Studio inference creates a new temporary `work_dir`; checkpoints in the persistent cache are reused between runs when the URL and cache path are unchanged.
 
 ```bash
 python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/affective_states_recognition"
