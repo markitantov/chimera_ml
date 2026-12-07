@@ -6,7 +6,7 @@
   const ru = {
     'Multimodal model analysis': 'Мультимодальный анализ', 'Inference configuration': 'Конфигурация',
     'Device': 'Устройство', 'Run inference': 'Запустить', 'Ready': 'Готово к запуску', 'Waiting for input': 'Ожидание файла',
-    'Running inference…': 'Вычисление…', 'Inference complete': 'Готово', 'Inference failed': 'Ошибка',
+    'Running inference…': 'Вычисление…', 'Inference complete': 'Готово', 'Failed — see diagnostics': 'Ошибка — см. диагностику',
     'Source video': 'Исходное видео', 'Final Prediction': 'Итоговый прогноз', 'Timeline': 'Графики', 'Segments': 'Сегменты',
     'View': 'Режим', 'Aggregated': 'Агрегация', 'Raw windows': 'Исходные окна', 'Prediction': 'Прогноз',
     'Prediction task': 'Задача прогноза', 'XAI task': 'Задача XAI', 'Output / class': 'Выход / класс', 'XAI output': 'Выход XAI',
@@ -15,7 +15,7 @@
     'Playback position': 'Позиция воспроизведения', 'Visible range': 'Видимый диапазон', 'Video navigation': 'Навигация по видео',
     'Current video frame': 'Текущий кадр видео', 'Analysis view': 'Представление анализа', 'Timeline interaction': 'Управление графиками',
     'Switch color theme': 'Переключить тему', 'Switch language': 'Переключить язык', 'Light theme': 'Светлая тема', 'Dark theme': 'Тёмная тема',
-    'Segment': 'Сегмент', 'No segments': 'Нет сегментов', 'No outputs': 'Нет результатов', 'Unavailable': 'Недоступно',
+    'Segment': 'Сегмент', 'Unlinked sample': 'Несвязанное наблюдение', 'No segments': 'Нет сегментов', 'No outputs': 'Нет результатов', 'Unavailable': 'Недоступно',
     'No prediction observation at this time for the selected sample.': 'В этом интервале нет прогноза для выбранного сегмента.',
     'No XAI observation at this time for the selected sample.': 'В этом интервале нет XAI для выбранного сегмента.',
     'No final predictions available.': 'Итоговый прогноз пока недоступен.', 'No XAI artifacts available for this inference.': 'Для этого запуска нет XAI.',
@@ -125,18 +125,20 @@
     state.range = [start, Math.min(state.duration, start + width)];
     state.relayout = true;
     const revision = ++state.revision;
+    const time = state.video?.currentTime;
     Promise.all(state.charts.filter(chart => chart.plot._fullLayout).map(chart => Plotly.relayout(chart.plot, {'xaxis.range': state.range}))).finally(() => {
-      if (revision === state.revision) state.relayout = false;
+      if (revision !== state.revision) return;
 
-      update();
+      state.relayout = false;
+      update(time !== state.video?.currentTime ? {type: 'seeked'} : undefined);
     });
   };
   const navigation = () => {
     const canvas = query('waveform'), context = canvas.getContext('2d');
-    const width = Math.max(1, canvas.clientWidth), height = 40, ratio = window.devicePixelRatio || 1;
-    if (canvas.width !== Math.round(width * ratio) || canvas.height !== height * ratio) {
+    const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight), ratio = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
       canvas.width = Math.round(width * ratio);
-      canvas.height = height * ratio;
+      canvas.height = Math.round(height * ratio);
     }
 
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -150,8 +152,8 @@
 
     for (const [start, end, low, high] of peaks) {
       const x = (start + end) / 2 / state.duration * width;
-      context.moveTo(x, height / 2 - high / amplitude * 17);
-      context.lineTo(x, height / 2 - low / amplitude * 17);
+      context.moveTo(x, height / 2 - high / amplitude * (height / 2 - 2));
+      context.lineTo(x, height / 2 - low / amplitude * (height / 2 - 2));
     }
 
     context.stroke();
@@ -165,11 +167,18 @@
     canvas.setAttribute('aria-valuetext', state.time.toFixed(2) + ' ' + t('s'));
     canvas.title = t(state.data.waveform.status || 'No audio available.');
     const frame = query('frame'), frameContext = frame.getContext('2d');
-    if (state.video?.readyState >= 2 && state.video.videoWidth) {
+    const frameWidth = Math.max(1, Math.round(frame.clientWidth * ratio));
+    const frameHeight = Math.max(1, Math.round(frame.clientHeight * ratio));
+    if (frame.width !== frameWidth || frame.height !== frameHeight) {
+      frame.width = frameWidth;
+      frame.height = frameHeight;
+    }
+
+    if (state.video?.readyState >= 2 && state.video.videoWidth && !state.video.seeking) {
       const scale = Math.min(frame.width / state.video.videoWidth, frame.height / state.video.videoHeight);
       frameContext.clearRect(0, 0, frame.width, frame.height);
       frameContext.drawImage(state.video, (frame.width - state.video.videoWidth * scale) / 2, (frame.height - state.video.videoHeight * scale) / 2, state.video.videoWidth * scale, state.video.videoHeight * scale);
-    } else {
+    } else if (!state.video || state.video.readyState < 2) {
       frameContext.clearRect(0, 0, frame.width, frame.height);
     }
 
@@ -179,13 +188,13 @@
     play.title = play.ariaLabel = t(label);
     play.disabled = !state.video;
   };
-  const update = () => {
+  const update = event => {
     const previousTime = state.time;
     state.time = Math.max(0, Number(state.video?.currentTime || 0));
     if (!state.host) return;
 
     const range = state.range || [0, state.duration];
-    if (state.follow && state.time !== previousTime && !state.relayout && (state.time < range[0] || state.time > range[1])) {
+    if (state.follow && (state.time !== previousTime || event?.type === 'seeked') && !state.relayout && (state.time < range[0] || state.time > range[1])) {
       const width = range[1] - range[0];
       setRange([state.time, state.time + width]);
     }
@@ -199,7 +208,7 @@
       cursor.hidden = x < axis._offset || x > axis._offset + axis._length;
       cursor.style.left = x + 'px';
       cursor.style.top = chart.plot._fullLayout.yaxis._offset + 'px';
-      cursor.style.bottom = '28px';
+      cursor.style.bottom = chart.plot._fullLayout.margin.b + 'px';
     });
     query('current-time').textContent = state.time.toFixed(2) + ' ' + t('s');
     query('range').textContent = range[0].toFixed(2) + '–' + range[1].toFixed(2) + ' ' + t('s') + ' · ' + (state.duration / (range[1] - range[0])).toFixed(1) + '×';
@@ -259,38 +268,32 @@
         const value = record.values[stream.output];
         if (!Number.isFinite(value) || state.mode === 'raw' && record.status && record.status !== 'evaluated') return;
 
-        const detail = [record.start, record.end, t('Segment') + ' ' + (recordIndex + 1) + (state.mode === 'raw' ? '' : ' · ' + record.valid_count + '/' + record.active_count + ' ' + t('valid samples'))];
+        const segmentIndex = records().findIndex((sample, index) => recordID(sample, index) === recordID(record, recordIndex) && sample.start === record.start && sample.end === record.end);
+        const detail = [record.start, record.end, (segmentIndex >= 0 ? t('Segment') + ' ' + (segmentIndex + 1) : t('Unlinked sample')) + (state.mode === 'raw' ? '' : ' · ' + record.valid_count + '/' + record.active_count + ' ' + t('valid samples'))];
         x.push(record.start); y.push(value); customdata.push(detail);
         if (record.end !== record.start) {x.push(record.end); y.push(value); customdata.push(detail);}
 
         x.push(null); y.push(null); customdata.push(null);
       });
-      const key = stream.modality || stream.output;
+      const key = (chart.kind === 'prediction' ? query('output').value : query('xai-output').value) + '-' + index;
       return {type: 'scatter', mode: 'lines+markers', x, y, customdata, name: stream.name, uid: key, visible: chart.hidden.has(key) ? 'legendonly' : true, connectgaps: false, line: {color: color(stream.modality, index), width: 2}, marker: {size: 6, line: {color: token('surface'), width: 1}}, hovertemplate: '%{customdata[2]}<br>%{customdata[0]:.6f}–%{customdata[1]:.6f} ' + t('s') + '<br>%{y:' + (probability ? '.1%' : '.6f') + '} ' + escape(probability ? '' : unit) + '<extra>%{fullData.name}</extra>'};
     });
-    const legend = state.host.querySelector('[data-studio-legend="' + chart.kind + '"]');
-    legend.previousElementSibling.title = unit;
-    legend.replaceChildren(...entries.map((entry, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.setAttribute('aria-pressed', String(entry.visible !== 'legendonly'));
-      button.style.setProperty('--series-color', entry.line.color);
-      button.innerHTML = '<i aria-hidden="true"></i>' + escape(entry.name);
-      button.onclick = () => {
-        if (chart.hidden.has(entry.uid)) chart.hidden.delete(entry.uid);
-        else chart.hidden.add(entry.uid);
-
-        Plotly.restyle(chart.plot, {visible: chart.hidden.has(entry.uid) ? 'legendonly' : true}, [index]);
-        button.setAttribute('aria-pressed', String(!chart.hidden.has(entry.uid)));
-      };
-      return button;
-    }));
-    const height = Math.max(100, chart.plot.parentElement.clientHeight);
-    const layout = {autosize: true, height, margin: {l: 65, r: 12, t: 8, b: 28}, paper_bgcolor: token('surface'), plot_bgcolor: token('surface'), font: {family: 'system-ui, sans-serif', size: 11, color: token('muted')}, xaxis: {range: state.range || [0, state.duration], ticksuffix: ' ' + t('s'), gridcolor: token('border'), zeroline: false, automargin: false}, yaxis: {title: {text: unit, standoff: 4}, fixedrange: true, automargin: false, gridcolor: token('border'), zeroline: true, zerolinecolor: token('muted'), ...(probability ? {range: [0, 1], tickformat: '.0%'} : {rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})}, showlegend: false, hovermode: 'closest', dragmode: state.drag, uirevision: state.mode + ':' + query('output').value + ':' + query('xai-output').value};
-    if (chart.kind === 'xai') layout.yaxis.title.text = 'Δ' + (t(xai?.unit || 'model units').length <= 16 ? ' · ' + t(xai?.unit || 'model units') : '');
+    chart.plot.closest('.studio-chart-section').querySelector('h3').title = unit;
+    chart.width = chart.plot.clientWidth;
+    const columns = Math.max(1, Math.floor((chart.width - 96) / 190));
+    const extra = Math.max(0, Math.ceil(entries.length / columns) - 1) * 24;
+    const height = 280 + extra;
+    chart.plot.style.height = height + 'px';
+    const layout = {autosize: true, height, margin: {l: 76, r: 20, t: 36 + extra, b: 42}, paper_bgcolor: token('surface'), plot_bgcolor: token('surface'), font: {family: 'system-ui, sans-serif', size: 12, color: token('muted')}, xaxis: {range: state.range || [0, state.duration], title: {text: t('Time (s)')}, gridcolor: token('border'), zeroline: false, automargin: false}, yaxis: {title: {text: unit, standoff: 8}, fixedrange: true, automargin: false, gridcolor: token('border'), zeroline: true, zerolinecolor: token('muted'), ...(probability ? {range: [0, 1], tickformat: '.0%'} : {rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})}, showlegend: true, legend: {orientation: 'h', x: 0, y: 1.04, yanchor: 'bottom', entrywidth: 140}, hovermode: 'closest', dragmode: state.drag, uirevision: state.mode + ':' + query('output').value + ':' + query('xai-output').value};
 
     return Plotly.react(chart.plot, entries, layout, {displayModeBar: false, showTips: false, responsive: true, scrollZoom: false}).then(() => {
       if (!chart.linked) {
+        chart.plot.on('plotly_restyle', () => {
+          chart.plot.data.forEach(trace => {
+            if (trace.visible === 'legendonly') chart.hidden.add(trace.uid);
+            else chart.hidden.delete(trace.uid);
+          });
+        });
         chart.plot.on('plotly_relayout', event => {
           if (state.relayout) return;
 
@@ -329,6 +332,7 @@
     update();
   };
   const playback = () => {
+    cancelAnimationFrame(state.frame);
     update();
     if (state.video && !state.video.paused) state.frame = requestAnimationFrame(playback);
   };
@@ -336,7 +340,7 @@
     const status = shell.querySelector('#studio-status');
     if (status) {
       const text = status.textContent.trim();
-      if (['Running inference…', 'Inference failed', 'Inference complete', 'Ready', 'Waiting for input'].includes(text)) status.dataset.phase = text.startsWith('Running') ? 'running' : text === 'Inference failed' ? 'error' : text === 'Inference complete' ? 'complete' : 'ready';
+      if (['Running inference…', 'Failed — see diagnostics', 'Inference complete', 'Ready', 'Waiting for input'].includes(text)) status.dataset.phase = text.startsWith('Running') ? 'running' : text.startsWith('Failed') ? 'error' : text === 'Inference complete' ? 'complete' : 'ready';
 
       status.setAttribute('role', 'status');
     }
@@ -400,13 +404,13 @@
       plot.onpointerdown = event => {pointer = [event.clientX, event.clientY];};
       chart.pointerUp = event => {
         const down = pointer; pointer = null;
-        if (!down || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 4) return;
+        if (!down || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 4 || event.target.closest('.legend')) return;
 
         const rect = plot.getBoundingClientRect(), axis = plot._fullLayout?.xaxis;
         if (!axis) return;
 
         const x = event.clientX - rect.left - axis._offset, y = event.clientY - rect.top;
-        if (x >= 0 && x <= axis._length && y >= plot._fullLayout.yaxis._offset && y <= rect.height - 28) seek(axis.p2d(x));
+        if (x >= 0 && x <= axis._length && y >= plot._fullLayout.yaxis._offset && y <= rect.height - plot._fullLayout.margin.b) seek(axis.p2d(x));
       };
       window.addEventListener('pointerup', chart.pointerUp, true);
       plot.tabIndex = 0;
@@ -416,8 +420,7 @@
       chart.resize = new ResizeObserver(() => {
         if (state.tab !== 'timeline' || !plot._fullLayout) return;
 
-        const height = Math.max(100, plot.parentElement.clientHeight);
-        Plotly.relayout(plot, {height, width: plot.clientWidth}).then(update);
+        if (chart.width !== plot.clientWidth) draw(chart);
       });
       chart.resize.observe(plot);
     });

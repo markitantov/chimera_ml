@@ -82,7 +82,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 render_prediction_overview(None),
                 render_workspace({}, session["waveform"]),
                 f"{type(exc).__name__}: {exc}",
-                "Inference failed",
+                "Failed — see diagnostics",
                 gr.update(interactive=bool(choices)),
             )
 
