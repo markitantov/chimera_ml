@@ -6,11 +6,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
-- Studio prepares only data used by prediction and XAI views, avoiding browser memory exhaustion from serialized intermediate artifacts; diagnostics now show errors without raw pipeline dumps.
-
-- TOMAR inference now uses Whisper large-v3-turbo by default and canonical face sampling `frame_limit: 500`; the original large-v3 model and unlimited sampling remain configurable.
-
-## [0.4.0] - 2026-12-01
+## [0.4.0] - 2026-12-07
 
 ### Added
 
@@ -21,6 +17,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Changed
 
+- TOMAR inference now uses Whisper large-v3-turbo by default and canonical face sampling `frame_limit: 500`; the original large-v3 model and unlimited sampling remain configurable.
 - Ambivalence Recognition resolves its published TOMAR checkpoints from immutable Hugging Face revision `587a5795b8381eaa496ea06aaeb5c51bb8844690`.
 - Declared support for Python 3.12–3.14 and aligned supported dependency ranges, including MLflow 2 and 3 compatibility coverage.
 - Isolated Affective States Recognition, ORAGEN, and VA Estimation example packages under their own import namespaces while retaining distribution names and training/model/component registry keys; Affective States Recognition and ORAGEN inference-step keys now use unique prefixes.
@@ -28,6 +25,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Fixed
 
+- Studio prepares only data used by prediction and XAI views, avoiding browser memory exhaustion from serialized intermediate artifacts; diagnostics now show errors without raw pipeline dumps.
 - Corrected multidimensional XAI mask handling and package namespace/plugin registration conflicts when examples are installed together.
 
 ## [0.3.2] - 2026-11-27
