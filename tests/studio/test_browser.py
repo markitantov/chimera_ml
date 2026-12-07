@@ -487,6 +487,45 @@ def test_desktop_tabs_language_thumbnail_and_navigation_preserve_state(browser_p
     assert len(workspace[2]) == calls
 
 
+def test_footer_stays_fixed_and_controls_do_not_shift(browser_page, workspace):
+    page = browser_page
+    replay_result(page, workspace, "affective_states")
+    for width, height in [(1366, 768), (1920, 1080)]:
+        page.set_viewport_size({"width": width, "height": height})
+        for tab in ("timeline", "segments"):
+            page.locator(f'[data-studio-tab="{tab}"]').click()
+            for fraction in (0, 0.5, 1):
+                page.evaluate(
+                    "f => window.scrollTo(0, (document.documentElement.scrollHeight-innerHeight)*f)", fraction
+                )
+                footer = page.locator(".studio-navigation-footer").bounding_box()
+                assert footer["y"] + footer["height"] == pytest.approx(height, abs=1)
+
+            selectors = ["[data-studio-play]", "[data-studio-waveform]", "[data-studio-follow]", "[data-studio-reset]"]
+            before = [page.locator(selector).bounding_box() for selector in selectors]
+            zoom = page.locator('[data-studio-drag="zoom"]').bounding_box()
+            pan = page.locator('[data-studio-drag="pan"]').bounding_box()
+            page.locator('[data-studio-drag="pan"]').click()
+            assert [page.locator(selector).bounding_box() for selector in selectors] == before
+            assert page.locator('[data-studio-drag="zoom"]').bounding_box() == zoom
+            assert page.locator('[data-studio-drag="pan"]').bounding_box() == pan
+            page.locator('[data-studio-drag="zoom"]').click()
+
+        cards = page.locator("#studio-overview .studio-overview-card")
+        assert cards.nth(0).locator(".studio-probability-row").count() == 7
+        assert cards.nth(1).locator(".studio-probability-row").count() == 3
+        assert cards.evaluate_all(
+            "es => es.every(e => e.getBoundingClientRect().bottom <= "
+            "e.closest('#studio-overview').getBoundingClientRect().bottom + 1)"
+        )
+        page.locator('[data-studio-tab="timeline"]').click()
+        assert page.locator("#studio-timeline .legend .traces").count() == 7
+        assert page.locator("#studio-timeline .legend .traces").evaluate_all(
+            "es => Math.max(...es.map(e => e.getBoundingClientRect().y)) - "
+            "Math.min(...es.map(e => e.getBoundingClientRect().y)) < 1"
+        )
+
+
 def test_missing_xai_keeps_prediction_segment_numbers_and_native_legend(browser_page, workspace):
     page = browser_page
     replay_result(page, workspace, "missing_xai")
@@ -604,9 +643,10 @@ def test_missing_points_repeated_inference_and_replaced_media(browser_page, work
     replay_result(page, workspace, "edge_cases")
     page.set_viewport_size({"width": 390, "height": 844})
     assert "<safe text>" in page.locator("#studio-overview").inner_text()
-    assert page.locator("#studio-overview").evaluate("e => e.scrollHeight > e.clientHeight")
-    page.locator("#studio-overview").evaluate("e => {e.scrollTop=e.scrollHeight}")
-    assert page.locator("#studio-overview").evaluate("e => e.scrollTop > 0")
+    transcript = page.locator("#studio-overview .studio-result-text")
+    assert transcript.evaluate("e => e.scrollHeight > e.clientHeight")
+    transcript.evaluate("e => {e.scrollTop=e.scrollHeight}")
+    assert transcript.evaluate("e => e.scrollTop > 0")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     page.locator("#studio-video video").evaluate("v => {v.currentTime=.5}")
     page.wait_for_function(

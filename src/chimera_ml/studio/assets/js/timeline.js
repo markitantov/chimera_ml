@@ -284,7 +284,7 @@
     const extra = Math.max(0, Math.ceil(entries.length / columns) - 1) * 24;
     const height = 280 + extra;
     chart.plot.style.height = height + 'px';
-    const layout = {autosize: true, height, margin: {l: 76, r: 20, t: 36 + extra, b: 42}, paper_bgcolor: token('surface'), plot_bgcolor: token('surface'), font: {family: 'system-ui, sans-serif', size: 12, color: token('muted')}, xaxis: {range: state.range || [0, state.duration], title: {text: t('Time (s)')}, gridcolor: token('border'), zeroline: false, automargin: false}, yaxis: {title: {text: unit, standoff: 8}, fixedrange: true, automargin: false, gridcolor: token('border'), zeroline: true, zerolinecolor: token('muted'), ...(probability ? {range: [0, 1], tickformat: '.0%'} : {rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})}, showlegend: true, legend: {orientation: 'h', x: 0, y: 1.04, yanchor: 'bottom', entrywidth: 140}, hovermode: 'closest', dragmode: state.drag, uirevision: state.mode + ':' + query('output').value + ':' + query('xai-output').value};
+    const layout = {autosize: true, height, margin: {l: 76, r: 20, t: 36 + extra, b: 42}, paper_bgcolor: token('surface'), plot_bgcolor: token('surface'), font: {family: 'system-ui, sans-serif', size: 12, color: token('muted')}, xaxis: {range: state.range || [0, state.duration], title: {text: t('Time (s)')}, gridcolor: token('border'), zeroline: false, automargin: false}, yaxis: {title: {text: unit, standoff: 8}, fixedrange: true, automargin: false, gridcolor: token('border'), zeroline: true, zerolinecolor: token('muted'), ...(probability ? {range: [0, 1], tickformat: '.0%'} : {rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})}, showlegend: true, legend: {orientation: 'h', x: 0, y: 1.04, yanchor: 'bottom'}, hovermode: 'closest', dragmode: state.drag, uirevision: state.mode + ':' + query('output').value + ':' + query('xai-output').value};
 
     return Plotly.react(chart.plot, entries, layout, {displayModeBar: false, showTips: false, responsive: true, scrollZoom: false}).then(() => {
       if (!chart.linked) {
@@ -454,8 +454,12 @@
         seek(event.key === 'Home' ? 0 : event.key === 'End' ? state.duration : state.time + (event.key === 'ArrowRight' ? 1 : -1));
       }
     };
-    state.navigationResize = new ResizeObserver(navigation);
+    state.navigationResize = new ResizeObserver(() => {
+      shell.style.setProperty('--studio-footer-height', query('waveform').closest('.studio-navigation-footer').offsetHeight + 'px');
+      navigation();
+    });
     state.navigationResize.observe(waveform);
+    state.navigationResize.observe(waveform.closest('.studio-navigation-footer'));
     query('pan').oninput = event => {
       const width = state.range[1] - state.range[0], start = Number(event.target.value) * (state.duration - width);
       setRange([start, start + width]);
