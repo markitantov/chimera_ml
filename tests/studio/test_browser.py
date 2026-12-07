@@ -17,7 +17,9 @@ pytestmark = pytest.mark.skipif(os.environ.get("STUDIO_BROWSER_TESTS") != "1", r
 @pytest.fixture(scope="module")
 def workspace(tmp_path_factory):
     import chimera_ml.studio.app as app
+    from chimera_ml.studio.predictions import render_prediction_overview
     from chimera_ml.studio.timeline import load_studio_css, load_studio_head
+    from chimera_ml.studio.workspace import prepare_workspace
 
     fixture_root = Path(__file__).parent / "fixtures" / "real"
     results = {
@@ -121,8 +123,10 @@ def workspace(tmp_path_factory):
             delayed["finished"].set()
 
         result = copy.deepcopy(results[config_path])
-        result["artifacts"] = {"xai": result["xai"]}
-        return result
+        return {
+            "overview": render_prediction_overview(result["predictions"]),
+            "workspace": prepare_workspace(result, {}),
+        }
 
     previous = app.run_inference
     app.run_inference = replay
@@ -198,7 +202,7 @@ def replay_result(page, workspace, name):
     page.locator('#studio-video input[type="file"]').set_input_files(workspace[1][name]["input"])
     page.wait_for_function("document.querySelector('#studio-video video')?.readyState >= 2")
     page.wait_for_function(
-        "JSON.parse(document.querySelector('[data-studio-workspace]').dataset.studioWorkspace).waveform.duration > 0"
+        "JSON.parse(document.querySelector('[data-studio-workspace]').dataset.studioWorkspace).duration > 0"
     )
     page.get_by_role("button", name="Run inference", exact=True).click()
     page.locator("#studio-status").filter(has_text="Inference complete").wait_for(timeout=60000)
@@ -228,7 +232,7 @@ def test_real_media_modes_navigation_and_semantics(browser_page, workspace, name
     assert page.locator("[data-studio-mode]").input_value() == "aggregated"
     assert page.locator("#studio-video video").evaluate(
         "v => Math.abs(v.duration-JSON.parse("
-        "document.querySelector('[data-studio-workspace]').dataset.studioWorkspace).waveform.duration) < .1"
+        "document.querySelector('[data-studio-workspace]').dataset.studioWorkspace).duration) < .1"
     )
     assert page.locator("#studio-waveform [data-studio-plot]").evaluate("p => p.data[0].x.length > 0")
     page.locator("#studio-video video").evaluate("v => {v.currentTime = 2.5}")
@@ -260,6 +264,9 @@ def test_real_media_modes_navigation_and_semantics(browser_page, workspace, name
 
     page.locator("[data-studio-mode]").select_option("raw")
     page.wait_for_function("!document.querySelector('[data-studio-window]').closest('label').hidden")
+    page.wait_for_function(
+        "!document.querySelector('[data-studio-current-predictions]').textContent.includes('No prediction observation')"
+    )
     if name == "oragen":
         page.locator("[data-studio-window]").select_option("id:1")
         assert page.locator("[data-studio-sample]").input_value() == "id:1"
@@ -268,6 +275,13 @@ def test_real_media_modes_navigation_and_semantics(browser_page, workspace, name
         assert page.locator("[data-studio-window]").input_value() == "id:0"
 
     capture(page, f"{name}-raw-windows")
+    page.locator("#studio-video video").evaluate(
+        "v => {v.currentTime = JSON.parse(document.querySelector('[data-studio-workspace]')"
+        ".dataset.studioWorkspace).final_boundary - .001}"
+    )
+    page.wait_for_function(
+        "!document.querySelector('[data-studio-current-xai]').textContent.includes('No XAI observation')"
+    )
     page.locator("[data-studio-mode]").select_option("aggregated")
     for chart_id in ("studio-waveform", "studio-timeline", "studio-xai-timeline"):
         plot = page.locator(f"#{chart_id} [data-studio-plot]")
@@ -421,7 +435,7 @@ def test_long_media_many_overlaps_performance(browser_page, workspace):
     assert render_seconds < 30
     data = page.locator("[data-studio-workspace]").evaluate("e => JSON.parse(e.dataset.studioWorkspace)")
     assert len(data["waveform"]["peaks"]) <= 2048
-    assert data["waveform"]["duration"] >= 119
+    assert data["duration"] >= 119
     assert len(data["predictions"][0]["raw"]) == 2000
     page.locator("[data-studio-follow]").uncheck()
     started = time.perf_counter()

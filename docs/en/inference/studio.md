@@ -91,7 +91,13 @@ The screenshots show the current interface with real sample videos and recorded 
 | Zoom / pan / reset | Shared range across all three tracks; zooming or panning does not seek the video. Plotly legends toggle individual traces. |
 | Playhead / seek | Click a track, enter a time and use Go, or move the playhead slider to seek the video. |
 | Follow playback | Keep the time viewport near playback; disabling it lets you inspect another range while playback continues. |
-| Technical data & full XAI artifact | Raw predictions, raw inference artifacts, the complete XAI summary, and diagnostics. |
+| Diagnostics | Task discovery and inference error messages. |
+
+Studio transfers only prediction cards, temporal predictions and XAI, displayed
+transcription, and a compact audio envelope. Internal pipeline artifacts, feature
+tensors, and raw audio are neither serialized nor retained in Studio results or
+session state. Raw mode shows original prediction/XAI observations, not pipeline
+internals; signed deltas and intervention statuses are preserved.
 
 ![ORAGEN overlapping windows at 2.5 seconds](../assets/studio/oragen-overlap.webp)
 
@@ -151,7 +157,7 @@ ctx.set_artifact("predictions", {
 
 `start_sec`/`end_sec` are also recognized; `time_sec`/`timestamp` represent point predictions. A nested classification output such as `{"emotion": {"probabilities": {"happy": 0.7, "sad": 0.3}}}` is recognized as a probability vector. Metadata keys address flattened output names, such as `emotion.happy`. Times must be finite, nonnegative, and ordered. Do not fabricate temporal positions for global predictions.
 
-For XAI, the prediction step exposes `on_prediction` and calls it with the model, the actual `Batch`, and `ModelOutput` after each forward. Supply stable IDs in `Batch.meta["sample_ids"]` and matching `sample_id`/time records in predictions or artifacts. Wrap the step with `xai_step` in YAML; the existing `artifacts["xai"]` contains `ablation_policy`, `modalities`, `samples` (each with `sample_id`, `baseline`, per-modality `status`, `reason`, and `delta`), and optional `output_metadata`. See the [XAI contract](../user-guide/xai.md) for the callback signature and policies. Without XAI or timing, the corresponding charts remain unavailable while raw data can still be inspected.
+For XAI, the prediction step exposes `on_prediction` and calls it with the model, the actual `Batch`, and `ModelOutput` after each forward. Supply stable IDs in `Batch.meta["sample_ids"]` and matching `sample_id`/time records in predictions or artifacts. Wrap the step with `xai_step` in YAML; the existing `artifacts["xai"]` contains `ablation_policy`, `modalities`, `samples` (each with `sample_id`, `baseline`, per-modality `status`, `reason`, and `delta`), and optional `output_metadata`. See the [XAI contract](../user-guide/xai.md) for the callback signature and policies. XAI samples without temporal boundaries appear once below the prediction cards; they are not assigned artificial intervals. Temporally linked XAI is shown only in the workspace. Artifact-only temporal links use `windows`, `segments`, `fusion_predictions`, `temporal_predictions`, or `timeline`; unrelated artifacts are not traversed.
 
 ## Troubleshooting
 
@@ -161,7 +167,7 @@ For XAI, the prediction step exposes `on_prediction` and calls it with the model
 | Empty waveform | Check `ffmpeg` and `ffprobe` on `PATH` and inspect the audio status. A video with no audio track legitimately has an empty waveform. Predictions can still be inspected. |
 | Example import/registration errors | Use `pip check`, `chimera-ml plugins list`, and `chimera-ml registry list --type inference_steps`. Match the example dependencies; reinstall older editable installs after updating. |
 | Old custom YAML cannot resolve `fusion_step` or `extract_features_step` | Example-owned steps now use `affective_states_recognition_` or `oragen_` prefixes. Update names, `after` references, and the nested XAI prediction step. Built-in steps and model keys are unchanged. |
-| No prediction timeline | Global values alone have no time axis. Publish real window/segment boundaries; inspect Technical Data. |
+| No prediction timeline | Global values alone have no time axis. Publish real window/segment boundaries. |
 | No XAI timeline | Check the `xai_step` callback contract, explicit matching sample IDs/times, and intervention statuses. XAI is optional. |
 | Wrong XAI units | Verify metadata against the actual model output, not the postprocessed display prediction. |
 | Long video is slow | Inference/extraction cost is model-dependent. Waveform peaks are bounded (2048), but raw windows, exact overlap intervals, XAI, and Plotly traces still consume memory and browser time. Local stress coverage uses 2000 synthetic windows over 120 seconds; this is not a guarantee for arbitrarily long recordings. |

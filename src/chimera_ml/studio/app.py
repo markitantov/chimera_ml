@@ -1,16 +1,13 @@
 """Gradio application for Chimera ML Studio."""
 
-import json
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 from .discovery import discover_tasks
-from .inference import discover_inference_configs, json_safe, run_inference
-from .predictions import build_prediction_overview, extract_timeline, render_prediction_overview
+from .inference import run_inference
+from .predictions import render_prediction_overview
 from .timeline import (
-    build_timeline_html,
-    build_xai_timeline_html,
     load_studio_css,
     load_studio_head,
     load_timeline_js,
@@ -18,29 +15,6 @@ from .timeline import (
 )
 from .waveform import extract_waveform
 from .workspace import render_workspace
-from .xai import extract_xai_timeline, render_current_segment, render_xai_overview
-
-__all__ = [
-    "build_prediction_overview",
-    "build_timeline_html",
-    "build_xai_timeline_html",
-    "create_demo",
-    "discover_inference_configs",
-    "extract_timeline",
-    "extract_xai_timeline",
-    "json_safe",
-    "launch_studio",
-    "render_current_segment",
-    "render_prediction_overview",
-    "render_xai_overview",
-    "run_inference",
-    "timeline_sync_js",
-]
-
-
-def timeline_sync_js() -> str:
-    """Return the packaged browser synchronization script."""
-    return load_timeline_js()
 
 
 def create_demo(config_paths: list[str] | None = None, *, search_root: str | Path = "examples") -> Any:
@@ -63,17 +37,14 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             session["waveform"] = empty_waveform
             waveform = extract_waveform(input_path) if input_path else empty_waveform
             if revision != session["revision"]:
-                return (gr.skip(),) * 8
+                return (gr.skip(),) * 5
 
             session["waveform"] = waveform
             session["waveform_path"] = input_path
 
         return (
             render_prediction_overview(None),
-            None,
             render_workspace({}, session["waveform"]),
-            render_xai_overview(None),
-            "",
             "",
             "Ready" if input_path else "Waiting for input",
             gr.update(interactive=bool(choices)),
@@ -84,7 +55,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
     ) -> Iterator[tuple[Any, ...]]:
         revision = session["revision"]
         if (input_path, config_path) != session["selection"]:
-            yield (gr.skip(),) * 8
+            yield (gr.skip(),) * 5
             return
 
         if not input_path or not config_path:
@@ -93,18 +64,15 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 if not input_path
                 else "Select an inference YAML configuration."
             )
-            yield (*((gr.skip(),) * 5), message, "Waiting for input", gr.update(interactive=bool(choices)))
+            yield (*((gr.skip(),) * 2), message, "Waiting for input", gr.update(interactive=bool(choices)))
             return
 
-        yield (*((gr.skip(),) * 6), "Running inference…", gr.update(interactive=False))
+        yield (*((gr.skip(),) * 3), "Running inference…", gr.update(interactive=False))
         try:
             result = run_inference(input_path, config_path, device=device)
             outputs = (
-                render_prediction_overview(result["predictions"]),
-                result["predictions"],
-                render_workspace(result, session["waveform"]),
-                render_xai_overview(result.get("xai")),
-                json.dumps(result["artifacts"], indent=2, ensure_ascii=False),
+                result["overview"],
+                render_workspace(result["workspace"], session["waveform"]),
                 "",
                 "Inference complete",
                 gr.update(interactive=bool(choices)),
@@ -112,17 +80,14 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         except Exception as exc:
             outputs = (
                 render_prediction_overview(None),
-                None,
                 render_workspace({}, session["waveform"]),
-                render_xai_overview(None),
-                "",
                 f"{type(exc).__name__}: {exc}",
-                "Failed — see technical data",
+                "Failed — see diagnostics",
                 gr.update(interactive=bool(choices)),
             )
 
         # A reset mutates this session's state even while inference is running.
-        yield outputs if revision == session["revision"] else (gr.skip(),) * 8
+        yield outputs if revision == session["revision"] else (gr.skip(),) * 5
 
     with gr.Blocks(title="Chimera ML Studio", fill_width=True) as demo:
         session = gr.State(
@@ -172,18 +137,15 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             value=render_workspace({}, {"peaks": [], "status": "Upload a video to inspect its audio track."}),
             elem_id="studio-workspace",
         )
-        with gr.Accordion("Technical data & full XAI artifact", open=bool(diagnostics)):
-            xai_overview = gr.HTML(value=render_xai_overview(None), elem_id="studio-xai-overview")
-            raw_predictions = gr.JSON(label="Raw predictions")
-            artifacts = gr.Code(label="Raw inference artifacts", language="json")
+        with gr.Accordion("Diagnostics", open=bool(diagnostics)):
             errors = gr.Textbox(value="\n".join(diagnostics), label="Diagnostics and errors", interactive=False)
 
-        outputs = [overview, raw_predictions, timeline, xai_overview, artifacts, errors, status, run_button]
+        outputs = [overview, timeline, errors, status, run_button]
         for source in (video, config):
             source.change(reset, inputs=[video, config, session], outputs=outputs, queue=False, show_progress="hidden")
 
         run_button.click(execute, inputs=[video, config, device, session], outputs=outputs, show_progress="hidden")
-        demo.load(None, js=timeline_sync_js())
+        demo.load(None, js=load_timeline_js())
 
     return demo
 

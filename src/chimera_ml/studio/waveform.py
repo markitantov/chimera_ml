@@ -20,7 +20,7 @@ def extract_waveform(path: str | Path, *, max_peaks: int = 2048) -> dict[str, An
     if max_peaks < 1:
         raise ValueError("max_peaks must be positive.")
 
-    empty = {"peaks": [], "duration": 0.0, "offset": 0.0}
+    empty = {"peaks": [], "duration": 0.0}
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
         return {**empty, "status": "Audio preview requires FFmpeg and ffprobe on the server."}
 
@@ -90,10 +90,7 @@ def extract_waveform(path: str | Path, *, max_peaks: int = 2048) -> dict[str, An
         return {
             "peaks": peaks,
             "duration": duration,
-            "offset": offset,
-            "decoded_duration": position / rate,
             "status": "Source audio · mono min/max envelope · amplitude",
-            "sample_rate": rate,
         }
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         return {**empty, "status": f"Audio preview unavailable: {type(exc).__name__}."}

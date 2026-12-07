@@ -81,8 +81,8 @@
     state.host.querySelectorAll('[data-studio-raw-control]').forEach(element => {element.hidden = !raw;});
     const predRecords = (pred?.[state.mode] || []).filter(contains);
     const xaiRecords = Object.values(xai?.modalities || {}).flatMap(item => item[state.mode]).filter(contains);
-    const activeIDs = new Set([...predRecords, ...xaiRecords].filter(item => item.sample_id != null).map(item => `id:${item.sample_id}`));
-    if (!activeIDs.has(state.rawID) && !String(state.rawID).startsWith('anonymous:')) state.rawID = activeIDs.values().next().value || (predRecords.length ? recordID(predRecords[0], 0) : null);
+    const activeIDs = new Set([...predRecords, ...xaiRecords].map(recordID));
+    if (!activeIDs.has(state.rawID)) state.rawID = activeIDs.values().next().value || null;
 
     const windowEntries = predRecords.map((record, index) => [recordID(record, index), `${record.sample_id == null ? 'Unlinked window' : `Sample ${record.sample_id}`} · ${record.start}–${record.end} s`]);
     const sampleEntries = [...new Map(xaiRecords.map((record, index) => [recordID(record, index), `${record.sample_id == null ? 'Unlinked sample' : `Sample ${record.sample_id}`} · ${record.start}–${record.end} s`])).entries()];

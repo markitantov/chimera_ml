@@ -11,37 +11,15 @@ from chimera_ml.inference import (
     resolve_inference_device,
 )
 
-from .predictions import build_prediction_overview, extract_timeline
-from .xai import extract_xai_sample_ranges, extract_xai_timeline
+from .predictions import extract_timeline, render_prediction_overview
+from .workspace import prepare_workspace
+from .xai import extract_xai_sample_ranges, render_xai_overview
 
 
 def discover_inference_configs(search_root: str | Path = "examples") -> list[str]:
     """Return inference YAML files below an examples directory."""
     root = Path(search_root)
     return sorted(str(path) for path in root.rglob("inference.yaml") if path.is_file()) if root.exists() else []
-
-
-def json_safe(value: Any) -> Any:
-    """Convert pipeline artifacts to JSON without dropping numeric tensors."""
-    if isinstance(value, Path):
-        return str(value)
-
-    if isinstance(value, dict):
-        return {str(key): json_safe(item) for key, item in value.items()}
-
-    if isinstance(value, (list, tuple)):
-        return [json_safe(item) for item in value]
-
-    if hasattr(value, "detach") and hasattr(value, "cpu"):
-        return json_safe(value.detach().cpu().tolist())
-
-    if hasattr(value, "tolist"):
-        return json_safe(value.tolist())
-
-    if isinstance(value, (str, int, float, bool)) or value is None:
-        return value
-
-    return repr(value)
 
 
 def run_inference(
@@ -79,16 +57,41 @@ def run_inference(
         except (ImportError, OSError):
             duration_sec = None
 
-        predictions = json_safe(result.predictions)
-        artifacts = json_safe(result.artifacts)
+        predictions = result.predictions
+        xai = result.artifacts.get("xai")
+        ranges = extract_xai_sample_ranges(xai, result.artifacts, predictions)
+        overview = render_prediction_overview(predictions)
+        unlinked_samples = [
+            sample
+            for sample in (xai.get("samples", []) if isinstance(xai, dict) else [])
+            if str(sample.get("sample_id")) not in ranges
+        ]
+        if unlinked_samples:
+            overview += render_xai_overview(
+                {"ablation_policy": xai.get("ablation_policy"), "samples": unlinked_samples}
+            )
+
+        timeline = {}
+        if not isinstance(predictions, dict) or not (predictions.get("windows") or predictions.get("segments")):
+            timeline = extract_timeline(
+                {
+                    key: result.artifacts[key]
+                    for key in ("fusion_predictions", "timeline", "temporal_predictions")
+                    if key in result.artifacts
+                },
+                {},
+            )
+
         return {
-            "predictions": predictions,
-            "artifacts": artifacts,
-            "overview": build_prediction_overview(predictions),
-            "timeline": extract_timeline(artifacts, predictions),
-            "xai": artifacts.get("xai") if isinstance(artifacts, dict) else None,
-            "xai_timeline": extract_xai_timeline(artifacts.get("xai"), artifacts, predictions),
-            "xai_sample_ranges": extract_xai_sample_ranges(artifacts.get("xai"), artifacts, predictions),
-            "timeline_duration": duration_sec,
-            "work_dir": str(work_dir),
+            "overview": overview,
+            "workspace": prepare_workspace(
+                {
+                    "predictions": predictions,
+                    "xai": xai,
+                    "timeline": timeline,
+                    "xai_sample_ranges": ranges,
+                    "timeline_duration": duration_sec,
+                },
+                {},
+            ),
         }

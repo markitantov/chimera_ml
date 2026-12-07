@@ -119,9 +119,6 @@ def test_xai_prediction_linking_uses_one_authoritative_interval_without_mutation
             "ablated": {"score": 1.2},
             "status": "evaluated",
             "reason": None,
-            "unit": "model units · unspecified",
-            "policy": "unknown",
-            "semantics": "unspecified",
         }
     ]
     assert result == original
@@ -160,7 +157,7 @@ def test_overlapping_prediction_windows_keep_distinct_xai_samples_and_signed_del
     ]
     overlap = next(record for record in audio["aggregated"] if record["start"] == 1.0 and record["end"] == 2.0)
     assert overlap["values"]["score"] == pytest.approx(0.05)
-    assert set(overlap["sample_ids"]) == {"first", "second"}
+    assert overlap["active_count"] == overlap["valid_count"] == 2
 
 
 def test_identical_prediction_and_xai_records_are_not_double_counted():
@@ -265,7 +262,7 @@ def test_nonfinite_raw_values_become_missing_without_mutating_artifact():
     from chimera_ml.studio.workspace import render_workspace
 
     result = {"predictions": {"windows": [{"start": 0, "end": 1, "value": float("inf")}]}}
-    markup = render_workspace(result, {})
+    markup = render_workspace(prepare_workspace(result, {}), {})
     assert "Infinity" not in markup
     assert result["predictions"]["windows"][0]["value"] == float("inf")
 

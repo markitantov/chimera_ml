@@ -1,7 +1,6 @@
 """Prepare immutable raw and aggregated timeline views for the shared workspace."""
 
 import json
-from copy import deepcopy
 from typing import Any
 
 from .aggregation import aggregate_intervals, finite_number
@@ -27,7 +26,9 @@ def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[
 
     timeline = extract_timeline({}, predictions)
     if not timeline.get("fusion"):
-        timeline = {"fusion": result.get("timeline", {}).get("fusion", {})}
+        timeline = extract_timeline(result.get("artifacts", {}), {})
+        if not timeline.get("fusion"):
+            timeline = {"fusion": result.get("timeline", {}).get("fusion", {})}
 
     tasks: dict[str, Any] = {}
     for output, points in timeline.get("fusion", {}).items():
@@ -94,18 +95,21 @@ def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[
         groups.append(task)
 
     xai = result.get("xai") or {}
-    ranges = extract_xai_sample_ranges(xai, result.get("artifacts", {}), predictions)
-    if not ranges:
-        ranges = result.get("xai_sample_ranges", {})
+    ranges = result.get("xai_sample_ranges")
+    if ranges is None:
+        ranges = extract_xai_sample_ranges(xai, result.get("artifacts", {}), predictions)
 
     metadata = xai.get("output_metadata", {})
     xai_groups: dict[str, Any] = {}
     for sample in xai.get("samples", []):
-        baseline = dict(iter_xai_values(sample.get("baseline")))
+        if str(sample.get("sample_id")) not in ranges:
+            continue
+
+        baseline = dict(iter_xai_values(sample["baseline"])) if sample.get("baseline") is not None else {}
         identity = sample.get("sample_id")
         for modality, explanation in sample.get("modalities", {}).items():
-            deltas = dict(iter_xai_values(explanation.get("delta")))
-            for output in sorted(baseline.keys() | (deltas.keys() - {"value"})):
+            deltas = dict(iter_xai_values(explanation["delta"])) if explanation.get("delta") is not None else {}
+            for output in sorted(baseline.keys() | deltas.keys()):
                 meta = metadata.get(output, {})
                 unit = explanation.get("unit", sample.get("unit", meta.get("unit", "model units · unspecified")))
                 policy = explanation.get(
@@ -178,18 +182,39 @@ def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[
 
         group["raw"] = raw_records
 
+        # These fields have served semantic validation; the browser reads the
+        # group labels and units instead of repeating them on every observation.
+        for record in raw_records:
+            for key in ("unit", "policy", "semantics"):
+                record.pop(key, None)
+
+    for group in [*groups, *xai_groups.values()]:
+        group.pop("semantics", None)
+
     return {
         "predictions": groups,
         "xai": list(xai_groups.values()),
-        "waveform": deepcopy(waveform),
         "duration": max([waveform.get("duration", 0), result.get("timeline_duration") or 0, *boundaries]),
         "final_boundary": max(boundaries, default=0),
-        "texts": deepcopy(predictions.get("segments", [])) if isinstance(predictions, dict) else [],
+        "texts": [
+            {
+                "start": segment.get("start_sec", segment.get("start")),
+                "end": segment.get("end_sec", segment.get("end")),
+                "text": segment["text"],
+            }
+            for segment in predictions.get("segments", [])
+            if segment.get("text")
+        ]
+        if isinstance(predictions, dict)
+        else [],
     }
 
 
-def render_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> str:
+def render_workspace(workspace: dict[str, Any], waveform: dict[str, Any]) -> str:
     """Render the shared timeline and its controls with escaped serialized data."""
-    return render_template(
-        "workspace.html", {"workspace_json": json.dumps(prepare_workspace(result, waveform), separators=(",", ":"))}
-    )
+    data = {
+        **(workspace or prepare_workspace({}, {})),
+        "waveform": {key: waveform[key] for key in ("peaks", "status") if key in waveform},
+        "duration": max(workspace.get("duration", 0), waveform.get("duration", 0)),
+    }
+    return render_template("workspace.html", {"workspace_json": json.dumps(data, separators=(",", ":"))})

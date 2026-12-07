@@ -6,24 +6,8 @@ from typing import Any
 from .timeline import render_template
 
 
-def iter_xai_values(value: Any, prefix: str = "") -> Iterable[tuple[str, float | None]]:
-    """Yield labeled scalar values without changing nulls into numeric values."""
-    if value is None:
-        yield prefix or "value", None
-    elif isinstance(value, dict):
-        for key, item in value.items():
-            label = f"{prefix}.{key}" if prefix else str(key)
-            yield from iter_xai_values(item, label)
-    elif isinstance(value, (list, tuple)):
-        for index, item in enumerate(value):
-            label = f"{prefix}[{index}]" if prefix else str(index)
-            yield from iter_xai_values(item, label)
-    elif isinstance(value, (int, float)) and not isinstance(value, bool):
-        yield prefix or "value", float(value)
-
-
 def render_xai_overview(xai: Any) -> str:
-    """Render existing XAI samples as a non-causal signed-delta overview."""
+    """Render XAI without temporal links, which cannot appear in the timeline."""
     if not isinstance(xai, dict) or not xai.get("samples"):
         return '<div class="studio-empty-xai">No XAI artifacts available for this inference.</div>'
 
@@ -50,7 +34,6 @@ def render_xai_overview(xai: Any) -> str:
                         "label": label,
                         "value": value,
                         "width": width,
-                        "side": "positive" if value is not None and value >= 0 else "negative",
                         "left": "50%" if value is not None and value >= 0 else f"calc(50% - {width:.2f}%)",
                     }
                 )
@@ -77,37 +60,56 @@ def render_xai_overview(xai: Any) -> str:
     )
 
 
-def collect_temporal_records(value: Any, result: dict[str, list[tuple[float, float]]]) -> None:
+def iter_xai_values(value: Any, prefix: str = "") -> Iterable[tuple[str, float | None]]:
+    """Yield labeled scalar values without changing nulls into numeric values."""
+    if value is None:
+        yield prefix or "value", None
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            label = f"{prefix}.{key}" if prefix else str(key)
+            yield from iter_xai_values(item, label)
+    elif isinstance(value, (list, tuple)):
+        for index, item in enumerate(value):
+            label = f"{prefix}[{index}]" if prefix else str(index)
+            yield from iter_xai_values(item, label)
+    elif isinstance(value, (int, float)) and not isinstance(value, bool):
+        yield prefix or "value", float(value)
+
+
+def collect_temporal_records(value: Any, result: dict[str, list[tuple[float, float]]], sample_ids: set[str]) -> None:
     """Collect all explicit sample-id time ranges without collapsing conflicts."""
     if isinstance(value, dict):
         sample_id = value.get("sample_id")
         start = value.get("start_sec", value.get("start", value.get("time_sec", value.get("timestamp"))))
         end = value.get("end_sec", value.get("end", start))
-        if sample_id is not None and isinstance(start, (int, float)) and isinstance(end, (int, float)):
+        if str(sample_id) in sample_ids and isinstance(start, (int, float)) and isinstance(end, (int, float)):
             time_range = (float(start), float(end))
             sample_ranges = result.setdefault(str(sample_id), [])
             if time_range not in sample_ranges:
                 sample_ranges.append(time_range)
 
-        for item in value.values():
-            collect_temporal_records(item, result)
+        if sample_id is None and not any(key in value for key in ("start_sec", "start", "time_sec", "timestamp")):
+            for item in value.values():
+                collect_temporal_records(item, result, sample_ids)
     elif isinstance(value, list):
         for item in value:
-            collect_temporal_records(item, result)
+            collect_temporal_records(item, result, sample_ids)
 
 
 def extract_xai_sample_ranges(xai: Any, artifacts: Any, predictions: Any) -> dict[str, list[tuple[float, float]]]:
     """Return explicit sample-id ranges independently of XAI delta values."""
-    artifact_ranges: dict[str, list[tuple[float, float]]] = {}
-    if isinstance(artifacts, dict):
-        for key, value in artifacts.items():
-            if key != "xai":
-                collect_temporal_records(value, artifact_ranges)
+    sample_ids = {
+        str(sample["sample_id"])
+        for sample in (xai.get("samples", []) if isinstance(xai, dict) else [])
+        if isinstance(sample, dict) and sample.get("sample_id") is not None
+    }
+    if not sample_ids:
+        return {}
 
     prediction_ranges: dict[str, list[tuple[float, float]]] = {}
     if isinstance(predictions, dict):
         for key in ("windows", "segments"):
-            collect_temporal_records(predictions.get(key), prediction_ranges)
+            collect_temporal_records(predictions.get(key), prediction_ranges, sample_ids)
 
     xai_ranges: dict[str, list[tuple[float, float]]] = {}
     if isinstance(xai, dict):
@@ -116,6 +118,9 @@ def extract_xai_sample_ranges(xai: Any, artifacts: Any, predictions: Any) -> dic
                 continue
 
             sample_id = sample.get("sample_id")
+            if str(sample_id) in prediction_ranges:
+                continue
+
             start = sample.get("start_sec", sample.get("start", sample.get("time_sec")))
             end = sample.get("end_sec", sample.get("end", start))
             if sample_id is not None and isinstance(start, (int, float)) and isinstance(end, (int, float)):
@@ -123,6 +128,12 @@ def extract_xai_sample_ranges(xai: Any, artifacts: Any, predictions: Any) -> dic
                 sample_ranges = xai_ranges.setdefault(str(sample_id), [])
                 if time_range not in sample_ranges:
                     sample_ranges.append(time_range)
+
+    artifact_ranges: dict[str, list[tuple[float, float]]] = {}
+    missing_ids = sample_ids - prediction_ranges.keys() - xai_ranges.keys()
+    if missing_ids and isinstance(artifacts, dict):
+        for key in ("windows", "segments", "fusion_predictions", "temporal_predictions", "timeline"):
+            collect_temporal_records(artifacts.get(key), artifact_ranges, missing_ids)
 
     ranges: dict[str, list[tuple[float, float]]] = {}
     for sample_id in artifact_ranges.keys() | prediction_ranges.keys() | xai_ranges.keys():
@@ -134,97 +145,3 @@ def extract_xai_sample_ranges(xai: Any, artifacts: Any, predictions: Any) -> dic
             ranges[sample_id] = artifact_ranges[sample_id]
 
     return ranges
-
-
-def extract_xai_timeline(xai: Any, artifacts: Any, predictions: Any) -> dict[str, dict[str, list[dict[str, Any]]]]:
-    """Extract temporal XAI only when samples have explicit ID-based time ranges."""
-    if not isinstance(xai, dict) or not isinstance(xai.get("samples"), list):
-        return {}
-
-    temporal = extract_xai_sample_ranges(xai, artifacts, predictions)
-    result: dict[str, dict[str, list[dict[str, Any]]]] = {}
-    for sample in xai["samples"]:
-        if not isinstance(sample, dict):
-            continue
-
-        sample_id = str(sample.get("sample_id", ""))
-        for start, end in temporal.get(sample_id, []):
-            for modality, explanation in sample.get("modalities", {}).items():
-                if not isinstance(explanation, dict) or explanation.get("status") != "evaluated":
-                    continue
-
-                for output, value in iter_xai_values(explanation.get("delta")):
-                    result.setdefault(str(modality), {}).setdefault(output, []).append(
-                        {"start": start, "end": end, "value": value, "sample_id": sample_id}
-                    )
-
-    return result
-
-
-def render_current_segment(xai: Any, timeline: Any, xai_timeline: Any, sample_ranges: Any = None) -> str:
-    """Render a browser-updated current segment panel from explicit intervals."""
-    segments = []
-    if isinstance(timeline, dict):
-        for source, outputs in timeline.items():
-            for output, points in outputs.items():
-                for point in points:
-                    segments.append(
-                        {
-                            "source": str(source),
-                            "output": str(output),
-                            "start": point["start"],
-                            "end": point["end"],
-                            "value": point.get("value"),
-                        }
-                    )
-
-    samples: dict[str, list[dict[str, Any]]] = {}
-    if isinstance(xai, dict) and isinstance(xai.get("samples"), list):
-        for sample in xai["samples"]:
-            if not isinstance(sample, dict):
-                continue
-
-            sample_id = str(sample.get("sample_id", ""))
-            samples.setdefault(sample_id, []).append(
-                {
-                    "sample_id": sample_id,
-                    "baseline": list(iter_xai_values(sample.get("baseline"))),
-                    "modalities": [
-                        {
-                            "name": str(modality),
-                            "status": explanation.get("status", "unknown"),
-                            "reason": explanation.get("reason"),
-                            "delta": list(iter_xai_values(explanation.get("delta"))),
-                        }
-                        for modality, explanation in sample.get("modalities", {}).items()
-                        if isinstance(explanation, dict)
-                    ],
-                }
-            )
-
-    ranges: dict[str, list[tuple[float, float]]] = sample_ranges if isinstance(sample_ranges, dict) else {}
-    if not ranges and isinstance(xai_timeline, dict):
-        for outputs in xai_timeline.values():
-            for points in outputs.values():
-                for point in points:
-                    sample_ranges = ranges.setdefault(str(point.get("sample_id", "")), [])
-                    time_range = (point["start"], point["end"])
-                    if time_range not in sample_ranges:
-                        sample_ranges.append(time_range)
-
-    xai_samples = []
-    for sample_id, sample_list in samples.items():
-        for sample in sample_list:
-            for start, end in ranges.get(sample_id, []):
-                xai_samples.append({**sample, "start": start, "end": end})
-
-    import json
-
-    return render_template(
-        "current_segment.html",
-        {
-            "segments_json": json.dumps(segments, separators=(",", ":")),
-            "xai_json": json.dumps(xai_samples, separators=(",", ":")),
-            "has_xai": bool(xai_samples),
-        },
-    )

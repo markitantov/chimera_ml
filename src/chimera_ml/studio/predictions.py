@@ -6,59 +6,29 @@ from typing import Any
 from .timeline import humanize_output, render_template
 
 
-def build_prediction_overview(predictions: Any) -> Any:
-    """Build a task-agnostic, display-friendly view of prediction outputs."""
-    if isinstance(predictions, dict):
-        overview: dict[str, Any] = {}
-        for key, value in predictions.items():
-            if key in {"segments", "windows", "timeline"}:
-                continue
-
-            if isinstance(value, dict) and "probabilities" in value:
-                item = {"probabilities": value["probabilities"]}
-                for field in ("label", "class", "class_index", "value"):
-                    if field in value:
-                        item[field] = value[field]
-
-                overview[str(key)] = item
-            elif isinstance(value, (dict, list)):
-                nested = build_prediction_overview(value)
-                if nested not in ({}, []):
-                    overview[str(key)] = nested
-            else:
-                overview[str(key)] = value
-
-        return overview
-
-    if isinstance(predictions, list):
-        return [build_prediction_overview(item) for item in predictions]
-
-    return predictions
-
-
 def extract_timeline(artifacts: Any, predictions: Any) -> dict[str, dict[str, list[dict[str, float]]]]:
     """Extract real interval-valued series from inference results.
 
-    The function consumes common plugin artifacts such as ``timeline``,
-    ``modality_predictions`` and ``segments``. It never fills gaps or creates
+    Final predictions take precedence over explicit fusion timeline artifacts. It never fills gaps or creates
     samples between supplied intervals.
     """
     sources: list[tuple[str, Any]] = []
-    if isinstance(artifacts, dict):
-        for key in ("timeline", "temporal_predictions", "modality_predictions", "fusion_predictions"):
-            if key in artifacts:
-                sources.extend(iter_sources(key, artifacts[key]))
-
     if isinstance(predictions, dict):
-        if isinstance(predictions.get("segments"), list):
-            sources.append(("fusion", predictions["segments"]))
+        for key in ("windows", "segments"):
+            if isinstance(predictions.get(key), list):
+                sources.append(("fusion", predictions[key]))
 
-        if isinstance(predictions.get("windows"), list):
-            sources.append(("fusion", predictions["windows"]))
+    if not sources and isinstance(artifacts, dict):
+        records = artifacts.get("fusion_predictions")
+        if not isinstance(records, list):
+            for key in ("timeline", "temporal_predictions"):
+                value = artifacts.get(key)
+                if isinstance(value, dict) and isinstance(value.get("fusion"), list):
+                    records = value["fusion"]
+                    break
 
-        for key, value in predictions.items():
-            if key not in {"segments", "windows"} and isinstance(value, list):
-                sources.append((str(key), value))
+        if isinstance(records, list):
+            sources.append(("fusion", records))
 
     result: dict[str, dict[str, list[dict[str, float]]]] = {}
     for source_name, records in sources:
@@ -89,15 +59,6 @@ def extract_timeline(artifacts: Any, predictions: Any) -> dict[str, dict[str, li
                 )
 
     return result
-
-
-def iter_sources(name: str, value: Any) -> Iterable[tuple[str, Any]]:
-    if isinstance(value, dict):
-        for source, records in value.items():
-            if isinstance(records, list):
-                yield str(source), records
-    elif isinstance(value, list):
-        yield name.removesuffix("_predictions"), value
 
 
 def numeric_outputs(
@@ -143,7 +104,7 @@ def numeric_outputs(
 
 
 def render_prediction_overview(predictions: Any) -> str:
-    """Render task-agnostic prediction cards while preserving the raw JSON view."""
+    """Render task-agnostic cards from final prediction values."""
     cards: list[dict[str, Any]] = []
 
     def collect(value: Any, prefix: str = "") -> None:

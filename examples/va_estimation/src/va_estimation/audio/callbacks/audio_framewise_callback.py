@@ -243,6 +243,7 @@ class AudioFrameWiseCallback(BaseCallback):
         # [T,2]
         if p.shape[-1] == 2:
             return p
+
         # [2,T]
         if p.shape[0] == 2:
             return p.transpose(0, 1)

@@ -43,6 +43,7 @@ def simple_bandlimit(x: torch.Tensor) -> torch.Tensor:
         # lowpass keep 15-45% spectrum
         keep = rand_uniform(0.15, 0.45)
         return simple_lowpass_fft(x, keep)
+
     # telephone-ish: bandpass via lowpass(high) - lowpass(low)
     keep_hi = rand_uniform(0.18, 0.5)
     keep_lo = rand_uniform(0.03, 0.12)

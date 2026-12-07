@@ -55,8 +55,7 @@ def test_audio_timestamp_offset_is_preserved(tmp_path: Path):
         check=True,
     )
     waveform = extract_waveform(video, max_peaks=128)
-    assert waveform["offset"] == pytest.approx(1, abs=0.05)
-    assert waveform["peaks"][0][0] == waveform["offset"]
+    assert waveform["peaks"][0][0] == pytest.approx(1, abs=0.05)
     assert waveform["peaks"][-1][1] < waveform["duration"]
 
 
@@ -95,6 +94,6 @@ def test_audio_before_first_video_frame_uses_media_origin(tmp_path: Path):
     )
     waveform = extract_waveform(video, max_peaks=128)
     assert waveform["duration"] == pytest.approx(3)
-    assert waveform["offset"] == 0
+    assert waveform["peaks"][0][0] == 0
     assert waveform["peaks"][0][0] == 0
     assert waveform["peaks"][-1][1] == pytest.approx(3)

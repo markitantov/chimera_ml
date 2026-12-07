@@ -92,7 +92,14 @@ checkpoint cache не удаляются. Относительный польз�
 | Zoom / pan / reset | Общий диапазон трёх дорожек; масштабирование и pan не перематывают видео. Легенды Plotly переключают отдельные кривые. |
 | Playhead / seek | Щелчок по дорожке, ввод времени с Go или ползунок playhead перематывают видео. |
 | Follow playback | Диапазон следует за воспроизведением; отключите для просмотра другого участка во время playback. |
-| Technical data & full XAI artifact | Raw predictions, исходные inference artifacts, полный XAI и диагностика. |
+| Diagnostics | Сообщения об ошибках обнаружения задач и inference. |
+
+Studio передаёт только карточки predictions, временные predictions и XAI,
+отображаемую транскрипцию и компактную огибающую аудио. Внутренние артефакты
+pipeline, feature tensors и исходное аудио не сериализуются и не сохраняются
+в результатах Studio или состоянии сессии. Режим Raw показывает исходные
+наблюдения predictions/XAI, а не внутренние данные pipeline; signed deltas
+и статусы вмешательств сохраняются.
 
 ![ORAGEN: перекрывающиеся окна в момент 2,5 секунды](../assets/studio/oragen-overlap.webp)
 
@@ -152,7 +159,7 @@ ctx.set_artifact("predictions", {
 
 Также распознаются `start_sec`/`end_sec`; `time_sec`/`timestamp` обозначают точечные предсказания. Вложенный output вида `{"emotion": {"probabilities": {"happy": 0.7, "sad": 0.3}}}` распознаётся как вектор вероятностей. Ключи metadata адресуют flattened outputs, например `emotion.happy`. Времена должны быть конечными, неотрицательными и упорядоченными. Не придумывайте временные позиции для глобальных outputs.
 
-Для XAI prediction step предоставляет `on_prediction` и вызывает его с моделью, фактическими `Batch` и `ModelOutput` после каждого forward. Задайте стабильные IDs в `Batch.meta["sample_ids"]` и соответствующие `sample_id`/временные записи в predictions или artifacts. Оберните шаг через `xai_step` в YAML. Существующий `artifacts["xai"]` содержит `ablation_policy`, `modalities`, `samples` (с `sample_id`, `baseline`, а также `status`, `reason`, `delta` по модальностям) и необязательный `output_metadata`. Сигнатура callback и политики описаны в [контракте XAI](../user-guide/xai.md). Без XAI или времён соответствующие графики недоступны, но raw data остаются для просмотра.
+Для XAI prediction step предоставляет `on_prediction` и вызывает его с моделью, фактическими `Batch` и `ModelOutput` после каждого forward. Задайте стабильные IDs в `Batch.meta["sample_ids"]` и соответствующие `sample_id`/временные записи в predictions или artifacts. Оберните шаг через `xai_step` в YAML. Существующий `artifacts["xai"]` содержит `ablation_policy`, `modalities`, `samples` (с `sample_id`, `baseline`, а также `status`, `reason`, `delta` по модальностям) и необязательный `output_metadata`. Сигнатура callback и политики описаны в [контракте XAI](../user-guide/xai.md). XAI samples без временных границ отображаются один раз под карточками predictions; искусственные интервалы им не назначаются. XAI с временной привязкой показывается только в workspace. Для временных связей только через artifacts используются `windows`, `segments`, `fusion_predictions`, `temporal_predictions` или `timeline`; посторонние артефакты не обходятся.
 
 ## Устранение проблем {#troubleshooting}
 
@@ -162,7 +169,7 @@ ctx.set_artifact("predictions", {
 | Пустой waveform | Проверьте `ffmpeg`, `ffprobe` в `PATH` и audio status. Видео без аудиодорожки корректно имеет пустой waveform. Предсказания всё ещё доступны. |
 | Ошибки импорта/регистрации примеров | Используйте `pip check`, `chimera-ml plugins list`, `chimera-ml registry list --type inference_steps`. Согласуйте зависимости; переустановите старые editable installs после обновления. |
 | Старый YAML не находит `fusion_step` или `extract_features_step` | Шаги примеров теперь имеют префиксы `affective_states_recognition_` или `oragen_`. Обновите names, `after` и вложенный prediction step XAI. Built-in steps и model keys не изменены. |
-| Нет prediction timeline | Глобальные значения не задают временную ось. Опубликуйте реальные границы windows/segments; проверьте Technical Data. |
+| Нет prediction timeline | Глобальные значения не задают временную ось. Опубликуйте реальные границы windows/segments. |
 | Нет XAI timeline | Проверьте callback-контракт `xai_step`, совпадающие явные sample IDs/времена и статусы вмешательств. XAI необязателен. |
 | Неверные единицы XAI | Сопоставьте metadata с фактическим model output, а не с постобработанным предсказанием. |
 | Длинное видео работает медленно | Стоимость inference/extraction зависит от модели. Число waveform peaks ограничено 2048, но raw windows, точные overlap-интервалы, XAI и Plotly требуют памяти и времени браузера. Локальный stress test использует 2000 синтетических окон на 120 секундах; это не гарантия для произвольно длинных записей. |

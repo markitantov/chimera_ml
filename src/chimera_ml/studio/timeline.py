@@ -1,6 +1,5 @@
 """Packaged presentation assets and interval data for the Plotly workspace."""
 
-import json
 from importlib import resources
 from typing import Any
 
@@ -38,37 +37,3 @@ def humanize_output(name: str) -> str:
         return f"Model output {name}"
 
     return " · ".join(part.replace("_", " ").strip().capitalize() for part in name.split("."))
-
-
-def timeline_context(timeline: dict, start: float, end: float | None) -> dict[str, Any]:
-    """Keep interval and missing-value data intact for browser-side plotting."""
-    points = [point for outputs in timeline.values() for series in outputs.values() for point in series]
-    maximum = max([start + 1e-6, end or 0.0, *(point["end"] for point in points)])
-    return {"data_json": json.dumps(timeline, separators=(",", ":")), "start": start, "end": maximum}
-
-
-def build_xai_timeline_html(
-    timeline: dict[str, dict[str, list[dict[str, Any]]]],
-    start: float = 0.0,
-    end: float | None = None,
-    *,
-    output_metadata: dict[str, dict[str, str]] | None = None,
-) -> str:
-    """Render a signed-delta chart host; never transform model deltas."""
-    if not any(points for outputs in timeline.values() for points in outputs.values()):
-        return '<div class="studio-empty-xai">No temporally linked XAI samples available.</div>'
-
-    return render_template(
-        "xai_timeline.html",
-        {**timeline_context(timeline, start, end), "metadata_json": json.dumps(output_metadata or {})},
-    )
-
-
-def build_timeline_html(
-    timeline: dict[str, dict[str, list[dict[str, float]]]], duration_sec: float | None = None
-) -> str:
-    """Render interval series without connecting gaps or overlapping windows."""
-    if not any(points for outputs in timeline.values() for points in outputs.values()):
-        return '<div class="studio-empty-timeline">No temporal predictions available.</div>'
-
-    return render_template("prediction_timeline.html", timeline_context(timeline, 0.0, duration_sec))

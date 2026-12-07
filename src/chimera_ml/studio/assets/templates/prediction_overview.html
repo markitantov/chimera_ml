@@ -7,7 +7,7 @@
     <div class="studio-result-head"><p class="studio-result-label">{{ card.label if card.label is not none else (winner.name if winner else 'Unavailable') }}</p>{% if winner %}<span class="studio-confidence">{{ "%.1f"|format(winner.value * 100) }}<small>%</small></span>{% endif %}</div>
     <div class="studio-probabilities">
     {% for item in card.probabilities | sort(attribute="value", reverse=true) %}
-      <div class="studio-probability-row"><span>{{ item.name }}</span><span class="studio-probability-track"><span style="width:{{ (item.value * 100)|round(2) }}%"></span></span><span class="studio-number" title="{{ '%.4f'|format(item.value) }}">{{ "%.1f"|format(item.value * 100) }}%</span></div>
+      <div class="studio-probability-row"><span>{{ item.name }}</span><span class="studio-probability-track"><span style="width:{{ (item.value * 100)|round(2) }}%"></span></span><span class="studio-number" title="{{ item.value }}">{{ "%.1f"|format(item.value * 100) }}%</span></div>
     {% endfor %}
     </div>
   {% elif card.kind == "regression" or card.kind == "value" %}

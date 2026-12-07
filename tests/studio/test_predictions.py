@@ -1,52 +1,30 @@
 import json
 from pathlib import Path
 
-from chimera_ml.studio.predictions import build_prediction_overview, extract_timeline, render_prediction_overview
-from chimera_ml.studio.timeline import build_timeline_html
-
-
-def test_prediction_overview_is_task_agnostic() -> None:
-    overview = build_prediction_overview(
-        {
-            "emotion": {"label": "happy", "class_index": 1, "probabilities": {"sad": 0.1, "happy": 0.9}},
-            "age": {"value": 32.5},
-            "text": "hello",
-            "segments": [{"start_sec": 0.0}],
-        }
-    )
-
-    assert overview["emotion"]["label"] == "happy"
-    assert overview["emotion"]["probabilities"]["happy"] == 0.9
-    assert overview["age"]["value"] == 32.5
-    assert "segments" not in overview
+from chimera_ml.studio.predictions import extract_timeline, render_prediction_overview
+from chimera_ml.studio.workspace import prepare_workspace
 
 
 def test_timeline_keeps_real_intervals_and_gaps() -> None:
     artifacts = {
-        "modality_predictions": {
-            "audio": [
-                {"start_sec": 0.0, "end_sec": 1.0, "score": 0.2},
-                {"start_sec": 2.0, "end_sec": 3.5, "score": 0.8},
-            ],
-            "video": [{"start_sec": 0.0, "end_sec": 1.5, "score": 0.4}],
-        }
+        "fusion_predictions": [
+            {"start_sec": 0.0, "end_sec": 1.0, "score": 0.2},
+            {"start_sec": 2.0, "end_sec": 3.5, "score": 0.8},
+        ]
     }
     predictions = {"segments": [{"start_sec": 0.5, "end_sec": 1.25, "result": {"probabilities": {"x": 0.7}}}]}
 
+    timeline = extract_timeline(artifacts, {})
+    assert len(timeline["fusion"]["score"]) == 2
+    assert timeline["fusion"]["score"][1]["start"] == 2.0
     timeline = extract_timeline(artifacts, predictions)
-    assert len(timeline["audio"]["score"]) == 2
-    assert timeline["audio"]["score"][1]["start"] == 2.0
+    assert "score" not in timeline["fusion"]
     assert timeline["fusion"]["result.x"][0]["value"] == 0.7
-    markup = build_timeline_html(timeline)
-    assert 'data-start="0.0"' in markup
-    assert "audio" in markup
-    assert "video" in markup
-    assert "score" in markup
 
 
 def test_timeline_without_temporal_predictions_is_explicit() -> None:
     assert extract_timeline({}, {"label": "happy"}) == {}
-    assert "No temporal predictions" in build_timeline_html({})
+    assert prepare_workspace({"predictions": {"label": "happy"}}, {})["predictions"] == []
 
 
 def test_timeline_excludes_service_numeric_fields() -> None:
@@ -78,22 +56,18 @@ def test_prediction_overview_renders_classification_and_regression_cards() -> No
         }
     )
     assert "happy" in markup
-    assert "0.8000" in markup
+    assert 'title="0.8"' in markup
     assert "32.5" in markup
     assert "hello" in markup
 
 
 def test_timeline_excludes_index_metadata_fields() -> None:
     timeline = extract_timeline(
-        {
-            "modality_predictions": {
-                "gender": [{"start_sec": 0, "end_sec": 1, "gender_probs": {"male": 0.7}, "gender_pred_index": 1}]
-            }
-        },
+        {"fusion_predictions": [{"start_sec": 0, "end_sec": 1, "gender_probs": {"male": 0.7}, "gender_pred_index": 1}]},
         {},
     )
-    assert "gender_probs.male" in timeline["gender"]
-    assert all("gender_pred_index" not in output for output in timeline["gender"])
+    assert "gender_probs.male" in timeline["fusion"]
+    assert all("gender_pred_index" not in output for output in timeline["fusion"])
 
 
 def test_saved_real_prediction_fixtures_preserve_temporal_metadata() -> None:

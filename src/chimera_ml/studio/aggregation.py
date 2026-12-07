@@ -1,6 +1,5 @@
 """Exact interval aggregation for presentation, independent of inference and plotting."""
 
-from copy import deepcopy
 from math import isfinite
 from typing import Any
 
@@ -69,6 +68,7 @@ def aggregate_intervals(
         raise ValueError("Temporal boundaries must be finite nonnegative seconds.")
 
     score_fields = [field for field in ("baseline", "ablated") if any(field in record for record in unique)]
+    has_status = any("status" in record for record in unique)
     result = []
     active: set[int] = set()
     for position, start in enumerate(edges):
@@ -99,14 +99,14 @@ def aggregate_intervals(
                 "values": values,
                 "active_count": len(observations),
                 "valid_count": len(valid),
-                "sample_ids": [str(record["sample_id"]) for record in valid if record.get("sample_id") is not None],
-                "statuses": [
+            }
+            if has_status:
+                item["statuses"] = [
                     {"status": record.get("status", "evaluated"), "reason": record.get("reason")}
                     for record in observations
                     if id(record) not in valid_ids
-                ],
-                **{key: deepcopy(unique[0][key]) for key in ("unit", "policy", "semantics") if key in unique[0]},
-            }
+                ]
+
             for field in score_fields:
                 item[field] = {
                     key: sum(record[field][key] for record in valid) / len(valid)

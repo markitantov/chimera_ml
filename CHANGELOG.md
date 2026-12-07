@@ -6,6 +6,8 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
+- Studio prepares only data used by prediction and XAI views, avoiding browser memory exhaustion from serialized intermediate artifacts; diagnostics now show errors without raw pipeline dumps.
+
 - TOMAR inference now uses Whisper large-v3-turbo by default and canonical face sampling `frame_limit: 500`; the original large-v3 model and unlimited sampling remain configurable.
 
 ## [0.4.0] - 2026-12-01
