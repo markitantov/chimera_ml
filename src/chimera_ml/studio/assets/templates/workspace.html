@@ -1,29 +1,48 @@
 <section class="studio-workspace" data-studio-workspace='{{ workspace_json }}'>
-  <div class="studio-section-heading"><div><span class="studio-eyebrow">SHARED TIME AXIS</span><h2>Timeline workspace</h2></div><output data-studio-time>0.00 s</output></div>
-  <div class="studio-workspace-controls">
-    <label>View <select data-studio-mode aria-label="Timeline mode"><option value="aggregated">Aggregated</option><option value="raw">Raw windows</option></select></label>
-    <label>Prediction <select data-studio-output aria-label="Prediction task"></select></label>
-    <label>XAI task <select data-studio-xai-task aria-label="XAI task"></select></label>
-    <label>Output / class <select data-studio-xai-output aria-label="XAI output"></select></label>
-  </div>
-  <div class="studio-workspace-controls studio-navigation">
-    <button data-studio-zoom="in" aria-label="Zoom in">+</button><button data-studio-zoom="out" aria-label="Zoom out">−</button><button data-studio-reset>Reset zoom</button>
-    <label>Drag <select data-studio-drag aria-label="Drag interaction"><option value="zoom">Zoom to selection</option><option value="pan">Pan</option></select></label>
-    <label class="studio-check"><input type="checkbox" data-studio-follow checked>Follow playback</label>
-    <label>Go to <input type="number" min="0" step="0.1" value="0" data-studio-seek aria-label="Seek time in seconds"></label><button data-studio-go>Go</button>
-  </div>
-  <div class="studio-range-navigation">
-    <label>Visible range <input type="range" min="0" max="1" step="0.0001" value="0" data-studio-pan aria-label="Timeline horizontal scrollbar"></label><output data-studio-range></output>
-    <label>Playhead <input type="range" min="0" max="1" step="0.01" value="0" data-studio-playhead aria-label="Timeline playhead"></label>
-  </div>
-  <div id="studio-waveform" class="studio-chart-section"><h3>Audio waveform</h3><p class="studio-muted" data-studio-audio-status></p><div class="studio-plot-wrap"><div data-studio-plot="audio" aria-label="Audio Waveform"></div><div class="studio-playhead" hidden></div></div></div>
-  <div id="studio-timeline" class="studio-chart-section"><h3>Prediction Timeline</h3><div class="studio-plot-wrap"><div data-studio-plot="prediction" aria-label="Prediction Timeline"></div><div class="studio-playhead" hidden></div></div><p class="studio-chart-caption" data-studio-prediction-caption></p></div>
-  <div id="studio-xai-timeline" class="studio-chart-section"><h3>XAI Timeline</h3><div class="studio-plot-wrap"><div data-studio-plot="xai" aria-label="XAI Timeline"></div><div class="studio-playhead" hidden></div></div><p class="studio-chart-caption" data-studio-xai-caption></p></div>
-  <section class="studio-current-segment" data-studio-current-panel>
-    <div class="studio-section-heading"><div><span class="studio-eyebrow">SEGMENT INSPECTOR</span><h2>Current segment</h2></div><output class="studio-current-time" data-studio-current-time>0.00 s</output></div>
-    <div class="studio-segment-grid">
-      <div><label class="studio-field-label" data-studio-raw-control>Prediction window <select data-studio-window aria-label="Prediction window"></select></label><div data-studio-current-predictions></div><div class="studio-result-text" data-studio-current-text></div></div>
-      <div><label class="studio-field-label" data-studio-raw-control>XAI sample <select data-studio-sample aria-label="XAI sample"></select></label><div data-studio-current-xai></div></div>
+  <div class="studio-workspace-toolbar">
+    <div class="studio-tabs" role="tablist" aria-label="Analysis view">
+      <button type="button" role="tab" id="studio-tab-timeline" aria-controls="studio-timeline-panel" aria-selected="true" data-studio-tab="timeline" data-i18n="Timeline">Timeline</button>
+      <button type="button" role="tab" id="studio-tab-segments" aria-controls="studio-segments-panel" aria-selected="false" tabindex="-1" data-studio-tab="segments" data-i18n="Segments">Segments</button>
     </div>
-  </section>
+    <div class="studio-workspace-controls">
+      <label><span data-i18n="View">View</span><select data-studio-mode aria-label="View"><option value="aggregated" data-i18n="Aggregated">Aggregated</option><option value="raw" data-i18n="Raw windows">Raw windows</option></select></label>
+      <label><span data-i18n="Prediction">Prediction</span><select data-studio-output aria-label="Prediction task"></select></label>
+      <label><span data-i18n="XAI task">XAI task</span><select data-studio-xai-task aria-label="XAI task"></select></label>
+      <label><span data-i18n="Output / class">Output / class</span><select data-studio-xai-output aria-label="XAI output"></select></label>
+    </div>
+  </div>
+  <div id="studio-timeline-panel" class="studio-timeline-panel" role="tabpanel" aria-labelledby="studio-tab-timeline">
+    <section id="studio-timeline" class="studio-chart-section">
+      <div class="studio-chart-heading"><h3 data-i18n="Prediction Timeline">Prediction Timeline</h3><div data-studio-legend="prediction" class="studio-legend"></div></div>
+      <div class="studio-plot-wrap"><div data-studio-plot="prediction" aria-label="Prediction Timeline"></div><div class="studio-playhead" hidden></div></div>
+    </section>
+    <section id="studio-xai-timeline" class="studio-chart-section">
+      <div class="studio-chart-heading"><h3 data-i18n="XAI Timeline">XAI Timeline</h3><div data-studio-legend="xai" class="studio-legend"></div></div>
+      <div class="studio-plot-wrap"><div data-studio-plot="xai" aria-label="XAI Timeline"></div><div class="studio-playhead" hidden></div></div>
+    </section>
+  </div>
+  <div id="studio-segments-panel" class="studio-segments-panel" role="tabpanel" aria-labelledby="studio-tab-segments" hidden>
+    <nav class="studio-segment-list" data-studio-segments aria-label="Segments"></nav>
+    <section class="studio-segment-detail">
+      <h3 data-studio-segment-heading></h3>
+      <div data-studio-current-predictions></div>
+      <div class="studio-result-text" data-studio-current-text></div>
+      <div data-studio-current-xai></div>
+    </section>
+  </div>
+  <div class="studio-navigation-footer" role="region" aria-label="Video navigation">
+    <div class="studio-dock-inner">
+    <div class="studio-frame"><canvas data-studio-frame width="128" height="72" aria-label="Current video frame"></canvas><output data-studio-current-time>0.00 s</output></div>
+    <div class="studio-navigation-track">
+      <canvas data-studio-waveform role="slider" tabindex="0" aria-label="Playback position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
+      <div class="studio-range-navigation"><div class="studio-range-track"><div data-studio-range-window></div><input type="range" min="0" max="1" step="0.0001" value="0" data-studio-pan aria-label="Visible range"></div><output data-studio-range></output></div>
+    </div>
+    <div class="studio-dock-controls">
+    <button type="button" class="studio-play-button" data-studio-play aria-label="Play" title="Play">▶</button>
+    <div class="studio-drag-controls" role="group" aria-label="Timeline interaction"><button type="button" data-studio-drag="zoom" aria-pressed="true" data-i18n="Zoom">Zoom</button><button type="button" data-studio-drag="pan" aria-pressed="false" data-i18n="Pan">Pan</button></div>
+    <label class="studio-check"><input type="checkbox" data-studio-follow checked><span data-i18n="Follow">Follow</span></label>
+    <button type="button" data-studio-reset><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span data-i18n="Reset zoom">Reset zoom</span></button>
+    </div>
+    </div>
+  </div>
 </section>

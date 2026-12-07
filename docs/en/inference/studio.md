@@ -75,35 +75,22 @@ inference.
 
 ## Interface
 
-![Affective States in Studio: video, overview, and unified workspace](../assets/studio/affective-states.webp)
-
-The screenshots show the current interface with real sample videos and recorded outputs from the example models; replaying those artifacts for browser verification does not rerun the models.
+The compact header contains configuration, device, Run inference, status, and theme/language controls. EN is the default; RU changes interface labels without translating model outputs or transcription. Errors appear beside the status.
 
 | Area or control | Meaning |
 | --- | --- |
-| Prediction Overview | Final multimodal outputs produced by the pipeline, including classification distributions, regression values, and text. |
-| Unified Timeline Workspace | Audio Waveform, Prediction Timeline, and XAI Timeline share one time axis and playhead. |
-| Audio Waveform | Bounded peak envelope of the source audio; not a learned feature or explanation. |
-| Prediction Timeline | Select an output/task to inspect probabilities or numeric predictions over time. |
-| XAI Timeline | Select a task/output and inspect signed modality deltas in their original score units. |
-| Current Segment | Values at the playhead, active/valid counts, sample IDs, baseline/intervened scores, and unavailable reasons where present. |
-| Aggregated / Raw windows | Switch between means of overlapping windows and the preserved individual samples; select a raw window/XAI sample explicitly. |
-| Zoom / pan / reset | Shared range across all three tracks; zooming or panning does not seek the video. Plotly legends toggle individual traces. |
-| Playhead / seek | Click a track, enter a time and use Go, or move the playhead slider to seek the video. |
-| Follow playback | Keep the time viewport near playback; disabling it lets you inspect another range while playback continues. |
-| Diagnostics | Task discovery and inference error messages. |
+| Source video / Final Prediction | Original video and all final classification distributions, regression values and text. |
+| Timeline | Prediction and XAI plots share a viewport and playhead. Legends beside their titles toggle curves. |
+| Segments | Scrollable list of actual intervals with one-based display numbers. Details show predictions, signed XAI deltas, baseline/ablated scores, units, statuses and unavailable reasons. |
+| View / Prediction / XAI task / Output | Shared selectors on both tabs. Raw preserves individual windows, including overlaps; Aggregated shows actual overlap intervals and valid/active counts. |
+| Navigation footer | Current-frame thumbnail from the existing video, full-duration audio envelope, Play/Pause, Zoom/Pan, Follow and Reset zoom. |
+| Waveform | Click or drag to seek. It remains a full-duration overview during zoom and works without an audio track. |
+| Visible range | Move the zoomed plot viewport without seeking. The adjacent label shows boundaries and zoom factor. |
+| Follow | Keep the plot viewport near playback; disable to inspect another range. |
 
-Studio transfers only prediction cards, temporal predictions and XAI, displayed
-transcription, and a compact audio envelope. Internal pipeline artifacts, feature
-tensors, and raw audio are neither serialized nor retained in Studio results or
-session state. Raw mode shows original prediction/XAI observations, not pipeline
-internals; signed deltas and intervention statuses are preserved.
+Select a segment to seek its start. An overlapping raw window remains selected while playback is within it. Display numbering does not change sample IDs. The two tabs, language and theme preserve selection, outputs, playback position and zoom; no navigation action reruns inference.
 
-![ORAGEN overlapping windows at 2.5 seconds](../assets/studio/oragen-overlap.webp)
-
-![Current Segment with overlapping predictions and signed modality deltas](../assets/studio/current-segment.webp)
-
-Light/dark themes and responsive layout change presentation only. No timeline interaction reruns inference.
+Studio transfers only prediction cards, temporal predictions and XAI, displayed transcription, and a compact audio envelope. Internal pipeline artifacts, feature tensors and raw audio are not serialized or retained in Studio results or session state. XAI deltas retain their signed score units; missing interventions are not shown as zero contributions.
 
 ## Exact temporal aggregation
 

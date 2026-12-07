@@ -82,7 +82,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 render_prediction_overview(None),
                 render_workspace({}, session["waveform"]),
                 f"{type(exc).__name__}: {exc}",
-                "Failed — see diagnostics",
+                "Inference failed",
                 gr.update(interactive=bool(choices)),
             )
 
@@ -98,48 +98,69 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 "waveform_path": None,
             }
         )
-        gr.HTML(render_template("header.html", {}))
         with gr.Row(elem_classes="studio-topbar"):
+            gr.HTML(render_template("header.html", {}), elem_id="studio-brand")
             config = gr.Dropdown(
                 choices=choices or [("No inference tasks found", "")],
                 value=initial_config if choices else "",
                 interactive=bool(choices),
                 label="Inference configuration",
-                scale=5,
+                scale=0,
                 min_width=240,
+                elem_id="studio-config",
             )
-            device = gr.Dropdown(choices=["auto", "cpu", "cuda"], value="auto", label="Device", scale=1, min_width=100)
+            device = gr.Dropdown(
+                choices=["auto", "cpu", "cuda"],
+                value="auto",
+                label="Device",
+                scale=0,
+                min_width=85,
+                elem_id="studio-device",
+            )
             run_button = gr.Button(
                 "Run inference",
                 variant="primary",
-                scale=1,
-                min_width=150,
+                scale=0,
+                min_width=130,
                 elem_id="studio-run",
                 interactive=bool(choices),
             )
-            status = gr.Markdown("Ready", elem_id="studio-status")
+            with gr.Column(scale=0, min_width=150, elem_id="studio-status-area"):
+                status = gr.Markdown("Ready", elem_id="studio-status")
+                errors = gr.Markdown(value="\n\n".join(diagnostics), elem_id="studio-errors")
+
+            gr.HTML(
+                '<div class="studio-preferences">'
+                '<button type="button" data-studio-theme aria-label="Switch color theme" title="Switch color theme">'
+                '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">'
+                '<path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z" '
+                'fill="none" stroke="currentColor" stroke-width="1.7"/></svg></button>'
+                '<button type="button" data-studio-language aria-label="Switch language" '
+                'title="Switch language">EN</button>'
+                "</div>",
+                elem_id="studio-preferences",
+            )
 
         if not choices:
-            gr.Markdown(
-                "No inference tasks found. Install an example plugin. "
-                "[Studio Quick Start](https://chimera-ml.readthedocs.io/en/latest/inference/studio/)"
+            gr.HTML(
+                '<p><span data-i18n="No inference tasks found. Install an example plugin.">'
+                "No inference tasks found. Install an example plugin.</span> "
+                '<a href="https://chimera-ml.readthedocs.io/en/latest/inference/studio/" '
+                'data-i18n="Studio Quick Start">Studio Quick Start</a></p>'
             )
 
         with gr.Row(elem_classes="studio-main-area"):
             with gr.Column(scale=1, elem_classes="studio-video-column"):
-                video = gr.Video(label="Source video", elem_id="studio-video", height=330)
+                video = gr.Video(label="Source video", elem_id="studio-video", height=190)
 
             with gr.Column(scale=1, elem_classes="studio-overview-column"):
-                gr.Markdown("## Prediction Overview\nFinal multimodal predictions", elem_classes="studio-section-title")
+                gr.HTML('<h2 data-i18n="Final Prediction">Final Prediction</h2>', elem_classes="studio-section-title")
                 overview = gr.HTML(value=render_prediction_overview(None), elem_id="studio-overview")
 
         timeline = gr.HTML(
             value=render_workspace({}, {"peaks": [], "status": "Upload a video to inspect its audio track."}),
             elem_id="studio-workspace",
         )
-        with gr.Accordion("Diagnostics", open=bool(diagnostics)):
-            errors = gr.Textbox(value="\n".join(diagnostics), label="Diagnostics and errors", interactive=False)
-
         outputs = [overview, timeline, errors, status, run_button]
         for source in (video, config):
             source.change(reset, inputs=[video, config, session], outputs=outputs, queue=False, show_progress="hidden")

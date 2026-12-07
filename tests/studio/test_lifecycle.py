@@ -90,7 +90,7 @@ def test_current_failure_clears_previous_result_without_retaining_artifacts(call
     monkeypatch.setattr(app, "run_inference", fail)
     output = list(execute("video-a", "first", "cpu", session))[-1]
     assert output[2] == "ValueError: bad checkpoint"
-    assert output[3] == "Failed — see diagnostics"
+    assert output[3] == "Inference failed"
     assert output[0] == app.render_prediction_overview(None)
     assert set(session) == {"revision", "selection", "waveform", "waveform_path"}
 
