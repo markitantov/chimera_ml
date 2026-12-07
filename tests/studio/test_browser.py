@@ -427,8 +427,8 @@ def test_desktop_tabs_language_thumbnail_and_navigation_preserve_state(browser_p
     })""")
     assert max(header_centers) - min(header_centers) <= 1
     dock = page.locator(".studio-dock-inner").bounding_box()
-    assert dock["width"] == pytest.approx(min(1320, width - 40), abs=1)
-    assert dock["x"] == pytest.approx((width - dock["width"]) / 2, abs=1)
+    assert dock["width"] == pytest.approx(page.locator(".studio-workspace").bounding_box()["width"], abs=1)
+    assert dock["x"] == pytest.approx(page.locator(".studio-workspace").bounding_box()["x"], abs=1)
     frame = page.locator(".studio-frame").bounding_box()
     assert (frame["width"], frame["height"]) == (108, 64)
     assert page.locator(".studio-dock-controls").evaluate("e => getComputedStyle(e).gap") == "8px"
@@ -490,7 +490,7 @@ def test_desktop_tabs_language_thumbnail_and_navigation_preserve_state(browser_p
 def test_footer_stays_fixed_and_controls_do_not_shift(browser_page, workspace):
     page = browser_page
     replay_result(page, workspace, "affective_states")
-    for width, height in [(1366, 768), (1920, 1080)]:
+    for width, height in [(1366, 768), (1920, 1080), (2560, 1440)]:
         page.set_viewport_size({"width": width, "height": height})
         for tab in ("timeline", "segments"):
             page.locator(f'[data-studio-tab="{tab}"]').click()
@@ -524,6 +524,47 @@ def test_footer_stays_fixed_and_controls_do_not_shift(browser_page, workspace):
             "es => Math.max(...es.map(e => e.getBoundingClientRect().y)) - "
             "Math.min(...es.map(e => e.getBoundingClientRect().y)) < 1"
         )
+
+        video = page.locator("#studio-video").bounding_box()
+        overview = page.locator(".studio-overview-column").bounding_box()
+        dock = page.locator(".studio-dock-inner").bounding_box()
+        content = page.locator(".studio-workspace").bounding_box()
+        assert video["height"] == pytest.approx(overview["height"], abs=2)
+        assert dock["x"] == pytest.approx(content["x"], abs=1)
+        assert dock["x"] + dock["width"] == pytest.approx(content["x"] + content["width"], abs=1)
+        for language in ("en", "ru"):
+            if page.locator("[data-studio-language]").inner_text().lower() != language:
+                page.locator("[data-studio-language]").click()
+
+            for dark in (False, True):
+                if page.evaluate("document.documentElement.classList.contains('dark')") != dark:
+                    page.locator("[data-studio-theme]").click()
+
+                for selector in (
+                    '[data-studio-drag="zoom"]',
+                    '[data-studio-drag="pan"]',
+                    '[data-studio-tab="timeline"]',
+                    '[data-studio-tab="segments"]',
+                ):
+                    geometry = page.locator(selector).evaluate("""e => {
+                      const r = document.createRange(); r.selectNodeContents(e);
+                      const t = r.getBoundingClientRect(), b = e.getBoundingClientRect(), s = getComputedStyle(e);
+                      return {left:t.left-b.left, right:b.right-t.right, overflow:e.scrollWidth-e.clientWidth,
+                        paddingLeft:parseFloat(s.paddingLeft), paddingRight:parseFloat(s.paddingRight)};
+                    }""")
+                    assert geometry["overflow"] <= 1
+                    assert geometry["left"] >= geometry["paddingLeft"] - 1
+                    assert geometry["right"] >= geometry["paddingRight"] - 1
+                    assert abs(geometry["left"] - geometry["right"]) <= 2
+
+                controls = page.locator(".studio-workspace-controls").bounding_box()
+                tabs = [page.locator(f'[data-studio-tab="{tab}"]').bounding_box() for tab in ("timeline", "segments")]
+                page.locator('[data-studio-tab="segments"]').click()
+                assert page.locator(".studio-workspace-controls").bounding_box() == controls
+                assert [
+                    page.locator(f'[data-studio-tab="{tab}"]').bounding_box() for tab in ("timeline", "segments")
+                ] == tabs
+                page.locator('[data-studio-tab="timeline"]').click()
 
 
 def test_missing_xai_keeps_prediction_segment_numbers_and_native_legend(browser_page, workspace):

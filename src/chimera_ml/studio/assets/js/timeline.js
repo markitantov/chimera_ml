@@ -455,11 +455,13 @@
       }
     };
     state.navigationResize = new ResizeObserver(() => {
+      shell.style.setProperty('--studio-page-width', shell.getBoundingClientRect().width + 'px');
       shell.style.setProperty('--studio-footer-height', query('waveform').closest('.studio-navigation-footer').offsetHeight + 'px');
       navigation();
     });
     state.navigationResize.observe(waveform);
     state.navigationResize.observe(waveform.closest('.studio-navigation-footer'));
+    state.navigationResize.observe(shell);
     query('pan').oninput = event => {
       const width = state.range[1] - state.range[0], start = Number(event.target.value) * (state.duration - width);
       setRange([start, start + width]);
