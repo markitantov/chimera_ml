@@ -51,9 +51,10 @@ def test_reset_clears_all_results_and_reuses_only_current_waveform(callbacks, mo
 def test_inflight_results_and_errors_cannot_overwrite_changed_selection(callbacks, monkeypatch, fail, replacement):
     reset, execute, session, _ = callbacks
     reset("video-a", "first", session)
+    selection_updates = []
 
     def inference(*args, **kwargs):
-        reset(*replacement, session)
+        selection_updates.append(reset(*replacement, session))
         if fail:
             raise RuntimeError("Old request failed")
 
@@ -61,8 +62,12 @@ def test_inflight_results_and_errors_cannot_overwrite_changed_selection(callback
 
     monkeypatch.setattr(app, "run_inference", inference)
     updates = list(execute("video-a", "first", "cpu", session))
+    (changed,) = selection_updates
+    assert 'data-phase="previous_run"' in changed[2]
+    assert changed[3]["interactive"] is False
     assert 'data-phase="running"' in updates[0][2]
-    assert all(item == {"__type__": "update"} for item in updates[-1][:3])
+    assert updates[-1][:2] == ({"__type__": "update"},) * 2
+    assert 'data-phase="ready"' in updates[-1][2]
     assert updates[-1][3]["interactive"] is True
     assert all(item == {"__type__": "update"} for item in next(execute("video-a", "first", "cpu", session)))
 
@@ -112,6 +117,26 @@ def test_late_waveform_cannot_replace_newer_input(callbacks, monkeypatch):
     output = reset("old-video", "first", session)
     assert all(item == {"__type__": "update"} for item in output)
     assert session["waveform"]["peaks"] == []
+
+
+def test_previous_run_completion_while_new_video_is_preparing(callbacks, monkeypatch):
+    reset, execute, session, _ = callbacks
+    monkeypatch.setattr(app, "run_inference", lambda *args, **kwargs: {"overview": "Score: 42", "workspace": {}})
+    reset("video-a", "first", session)
+    running = execute("video-a", "first", "cpu", session)
+    next(running)
+
+    def waveform(path):
+        completed = next(running)
+        assert completed[:2] == ({"__type__": "update"},) * 2
+        assert 'data-phase="preparing"' in completed[2]
+        assert completed[3]["interactive"] is False
+        return {"peaks": [], "duration": 4, "status": "Ready"}
+
+    monkeypatch.setattr(app, "extract_waveform", waveform)
+    ready = reset("video-b", "first", session)
+    assert 'data-phase="ready"' in ready[2]
+    assert ready[3]["interactive"] is True
 
 
 @pytest.mark.parametrize("host,port", [(None, None), ("127.0.0.1", 7872)])

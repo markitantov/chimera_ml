@@ -706,6 +706,20 @@ def test_desktop_tabs_language_thumbnail_and_navigation_preserve_state(browser_p
     assert len(workspace[2]) == calls
 
 
+def test_screen_switch_buttons_keep_white_text_on_hover(browser_page):
+    page = browser_page
+    for theme in ("light", "dark"):
+        if page.evaluate("document.documentElement.classList.contains('dark')") != (theme == "dark"):
+            page.locator("[data-studio-theme]").click()
+
+        for screen, target in (("overview", "analysis"), ("analysis", "overview")):
+            show_screen(page, screen)
+            button = page.locator(f'[data-studio-section="{target}"]')
+            button.hover()
+            colors = button.locator("span").evaluate_all("spans => spans.map(span => getComputedStyle(span).color)")
+            assert colors == ["rgb(255, 255, 255)"] * 2, (theme, target, colors)
+
+
 @pytest.mark.parametrize("motion", ["no-preference", "reduce"])
 def test_track_motion_and_round_trip_preserve_live_media(browser_page, workspace, motion):
     page = browser_page
@@ -1231,7 +1245,7 @@ def test_long_media_many_overlaps_performance(browser_page, workspace):
     assert len(workspace[2]) == calls
 
 
-@pytest.mark.parametrize("change", ["video", "config"])
+@pytest.mark.parametrize("change", ["video", "clear", "config"])
 def test_inflight_completion_cannot_restore_stale_results(browser_page, workspace, change):
     page = browser_page
     replay_result(page, workspace, "oragen")
@@ -1255,28 +1269,39 @@ def test_inflight_completion_cannot_restore_stale_results(browser_page, workspac
     assert control["started"].wait(timeout=5)
     assert page.locator("#studio-run").is_disabled()
     try:
-        if change == "video":
+        if change in {"video", "clear"}:
             show_screen(page, "overview")
             page.locator("#studio-video").get_by_role("button", name="Clear", exact=True).click()
-            page.locator("#studio-status").filter(has_text="Waiting for video").wait_for()
-            page.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["affective_states"]["input"])
+            page.locator("#studio-status").filter(has_text="Previous run active").wait_for()
+            if change == "video":
+                page.locator('#studio-video input[type="file"]').set_input_files(
+                    workspace[1]["affective_states"]["input"]
+                )
+                page.wait_for_function(
+                    "JSON.parse(document.querySelector('[data-studio-workspace]').dataset.studioWorkspace)"
+                    ".waveform.peaks.length > 0"
+                )
+
         else:
             page.locator("#studio-config input").click()
             page.get_by_role("option", name="Распознавание аффективных состояний", exact=True).click()
 
-        page.locator("#studio-status").filter(has_text="Готово к запуску" if change == "config" else "Ready").wait_for()
+        page.locator("#studio-status").filter(
+            has_text="Предыдущий запуск идёт" if change == "config" else "Previous run active"
+        ).wait_for()
+        assert page.locator("#studio-run").is_disabled()
     finally:
         control["release"].set()
 
     assert control["finished"].wait(timeout=5)
-    page.wait_for_timeout(1000)
-    assert page.locator("#studio-status").inner_text() == ("Готово к запуску" if change == "config" else "Ready")
+    expected_status = {"video": "Ready", "clear": "Waiting for video", "config": "Готово к запуску"}
+    page.locator("#studio-status").filter(has_text=expected_status[change]).wait_for()
     assert "years" not in page.locator("#studio-overview").inner_text()
     assert page.locator(".studio-analysis-summary").is_hidden()
     data = page.locator("[data-studio-workspace]").evaluate("e => JSON.parse(e.dataset.studioWorkspace)")
     assert data["predictions"] == []
     assert data["xai"] == []
-    assert page.locator("#studio-run").is_enabled()
+    assert page.locator("#studio-run").is_enabled() == (change != "clear")
     if change == "config":
         page.locator("[data-studio-language]").click()
 

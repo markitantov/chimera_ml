@@ -13,6 +13,7 @@
     'Multimodal model analysis': 'Мультимодальный анализ', 'Inference configuration': 'Конфигурация',
     'Device': 'Устройство', 'Run inference': 'Запустить', 'Ready': 'Готово к запуску', 'Waiting for video': 'Ожидание видео',
     'Running inference…': 'Выполняется распознавание…', 'Inference complete': 'Распознавание завершено', 'Error': 'Ошибка',
+    'Previous run active…': 'Предыдущий запуск идёт…', 'Preparing video…': 'Подготовка видео…',
     'Details': 'Подробности', 'Task discovery diagnostics': 'Диагностика обнаружения задач',
     'View analysis': 'К анализу', 'Back to overview': 'К обзору',
     'Source video': 'Исходное видео', 'Timeline': 'Графики', 'Segments': 'Сегменты',

@@ -36,8 +36,10 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             "waiting": "Waiting for video",
             "select": "Select an inference task",
             "unavailable": "No inference tasks installed",
+            "preparing": "Preparing video…",
             "ready": "Ready",
             "running": "Running inference…",
+            "previous_run": "Previous run active…",
             "complete": "Inference complete",
             "error": "Error",
         }
@@ -52,6 +54,19 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         )
 
     initial_phase = "waiting" if choices else "error" if diagnostics else "unavailable"
+
+    def selection_phase(session: dict[str, Any]) -> str:
+        if session["running"]:
+            return "previous_run"
+
+        input_path, config_path = session["selection"]
+        if input_path and available:
+            if input_path != session["waveform_path"]:
+                return "preparing"
+
+            return "ready" if config_path in available else "select"
+
+        return initial_phase
 
     def can_run(session: dict[str, Any]) -> bool:
         input_path, config_path = session["selection"]
@@ -76,14 +91,10 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             session["waveform"] = waveform
             session["waveform_path"] = input_path
 
-        phase = initial_phase
-        if input_path and available:
-            phase = "ready" if config_path in available else "select"
-
         return (
             render_prediction_overview(None),
             render_workspace({}, session["waveform"]),
-            render_status(phase),
+            render_status(selection_phase(session)),
             gr.update(interactive=can_run(session)),
         )
 
@@ -117,7 +128,11 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
 
         # A reset can replace the selection while inference runs.
         button = gr.update(interactive=can_run(session))
-        yield (*outputs, button) if revision == session["revision"] else (*((gr.skip(),) * 3), button)
+        if revision != session["revision"]:
+            yield gr.skip(), gr.skip(), render_status(selection_phase(session)), button
+            return
+
+        yield *outputs, button
 
     with gr.Blocks(title="Chimera ML Studio", fill_width=True) as demo:
         session = gr.State(
