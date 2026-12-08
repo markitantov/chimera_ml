@@ -104,3 +104,19 @@ def test_overview_hides_service_fields_and_preserves_units_and_text() -> None:
     assert "Duration" not in markup
     assert "<script>" not in markup
     assert "&lt;script&gt;" in markup
+
+
+def test_summary_values_use_final_class_and_finite_numbers() -> None:
+    markup = render_prediction_overview(
+        {
+            "ambivalence": {"label": "Presence", "probabilities": {"Absence": 0.6, "Presence": 0.4}},
+            "emotion": {"probabilities": {"neutral": 0.75, "angry": 0.25}},
+            "empty": {"probabilities": {}},
+            "metric": float("inf"),
+            "transcript": "private text",
+        }
+    )
+    assert markup.count("data-studio-summary-value") == 2
+    assert 'data-studio-summary-value>Presence <span class="studio-result-confidence">40.0%' in markup
+    assert 'data-studio-summary-value>Neutral <span class="studio-result-confidence">75.0%' in markup
+    assert "private text" in markup

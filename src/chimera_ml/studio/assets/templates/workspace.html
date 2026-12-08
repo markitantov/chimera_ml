@@ -1,15 +1,20 @@
 <section class="studio-workspace" data-studio-workspace='{{ workspace_json }}'>
-  <button type="button" class="studio-section-link" data-studio-section="overview" data-i18n="Back to overview">Back to overview</button>
+  <div class="studio-analysis-top">
+    <button type="button" class="studio-screen-nav studio-back" data-studio-section="overview">
+      <span class="studio-nav-circle" aria-hidden="true">↑</span><span data-i18n="Back to overview">Back to overview</span>
+    </button>
+    <div class="studio-analysis-summary" hidden></div>
+  </div>
   <div class="studio-workspace-toolbar">
     <div class="studio-tabs" role="tablist" aria-label="Analysis view">
       <button type="button" role="tab" id="studio-tab-timeline" aria-controls="studio-timeline-panel" aria-selected="true" data-studio-tab="timeline" data-i18n="Timeline">Timeline</button>
       <button type="button" role="tab" id="studio-tab-segments" aria-controls="studio-segments-panel" aria-selected="false" tabindex="-1" data-studio-tab="segments" data-i18n="Segments">Segments</button>
     </div>
     <div class="studio-workspace-controls">
-      <label><span data-i18n="View">View</span><select data-studio-mode aria-label="View"><option value="aggregated" data-i18n="Aggregated">Aggregated</option><option value="raw" data-i18n="Raw windows">Raw windows</option></select></label>
-      <label><span data-i18n="Prediction">Prediction</span><select data-studio-output aria-label="Prediction task"></select></label>
-      <label><span data-i18n="XAI task">XAI task</span><select data-studio-xai-task aria-label="XAI task"></select></label>
-      <label><span data-i18n="Output / class">Output / class</span><select data-studio-xai-output aria-label="XAI output"></select></label>
+      <label class="studio-filter-pill"><span data-i18n="View">View</span><select data-studio-mode aria-label="View"><option value="aggregated" data-i18n="Aggregated">Aggregated</option><option value="raw" data-i18n="Raw windows">Raw windows</option></select></label>
+      <label class="studio-filter-pill"><span data-i18n="Prediction">Prediction</span><select data-studio-output aria-label="Prediction task"></select></label>
+      <label class="studio-filter-pill"><span data-i18n="XAI task">XAI task</span><select data-studio-xai-task aria-label="XAI task"></select></label>
+      <label class="studio-filter-pill"><span data-i18n="Output / class">Output / class</span><select data-studio-xai-output aria-label="XAI output"></select></label>
     </div>
   </div>
   <div id="studio-timeline-panel" class="studio-timeline-panel" role="tabpanel" aria-labelledby="studio-tab-timeline">
@@ -30,20 +35,5 @@
       <div class="studio-result-text" data-studio-current-text></div>
       <div data-studio-current-xai></div>
     </section>
-  </div>
-  <div class="studio-navigation-footer" role="region" aria-label="Video navigation">
-    <div class="studio-dock-inner">
-    <div class="studio-frame"><canvas data-studio-frame width="128" height="72" aria-label="Current video frame"></canvas><output data-studio-current-time>0.00 s</output></div>
-    <div class="studio-navigation-track">
-      <canvas data-studio-waveform role="slider" tabindex="0" aria-label="Playback position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
-      <div class="studio-range-navigation"><div class="studio-range-track"><div data-studio-range-window></div><input type="range" min="0" max="1" step="0.0001" value="0" data-studio-pan aria-label="Visible range"></div><output data-studio-range></output></div>
-    </div>
-    <div class="studio-dock-controls">
-    <button type="button" class="studio-play-button" data-studio-play aria-label="Play" title="Play">▶</button>
-    <div class="studio-drag-controls" role="group" aria-label="Timeline interaction"><button type="button" data-studio-drag="zoom" aria-pressed="true" data-i18n="Zoom">Zoom</button><button type="button" data-studio-drag="pan" aria-pressed="false" data-i18n="Pan">Pan</button></div>
-    <label class="studio-check"><input type="checkbox" data-studio-follow checked><span data-i18n="Follow">Follow</span></label>
-    <button type="button" data-studio-reset><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span data-i18n="Reset zoom">Reset zoom</span></button>
-    </div>
-    </div>
   </div>
 </section>

@@ -214,7 +214,7 @@ def render_workspace(workspace: dict[str, Any], waveform: dict[str, Any]) -> str
     """Render the shared timeline and its controls with escaped serialized data."""
     data = {
         **(workspace or prepare_workspace({}, {})),
-        "waveform": {key: waveform[key] for key in ("peaks", "status") if key in waveform},
+        "waveform": {key: waveform[key] for key in ("peaks", "status", "fps") if key in waveform},
         "duration": max(workspace.get("duration", 0), waveform.get("duration", 0)),
     }
     return render_template("workspace.html", {"workspace_json": json.dumps(data, separators=(",", ":"))})

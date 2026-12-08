@@ -141,30 +141,41 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 elem_id="studio-preferences",
             )
 
-        if not choices:
-            gr.HTML(
-                '<p><span data-i18n="No inference tasks found. Install an example plugin.">'
-                "No inference tasks found. Install an example plugin.</span> "
-                '<a href="https://chimera-ml.readthedocs.io/en/latest/inference/studio/" '
-                'data-i18n="Studio Quick Start">Studio Quick Start</a></p>'
-            )
+        with gr.Column(elem_classes="studio-viewport-stage"), gr.Column(elem_classes="studio-screens-track"):
+            with (
+                gr.Column(elem_id="studio-screen-overview", elem_classes="studio-screen"),
+                gr.Column(elem_classes=["studio-overview-inner", "studio-screen-inner"]),
+            ):
+                if not choices:
+                    gr.HTML(
+                        '<p><span data-i18n="No inference tasks found. Install an example plugin.">'
+                        "No inference tasks found. Install an example plugin.</span> "
+                        '<a href="https://chimera-ml.readthedocs.io/en/latest/inference/studio/" '
+                        'data-i18n="Studio Quick Start">Studio Quick Start</a></p>'
+                    )
 
-        with gr.Row(elem_classes="studio-main-area"):
-            with gr.Column(scale=1, elem_classes="studio-video-column"):
-                video = gr.Video(label="Source video", elem_id="studio-video", height=190)
+                with gr.Row(elem_classes="studio-main-area"):
+                    with gr.Column(scale=1, elem_classes="studio-video-column"):
+                        video = gr.Video(label="Source video", elem_id="studio-video", height=340)
 
-            with gr.Column(scale=1, elem_classes="studio-overview-column"):
-                overview = gr.HTML(value=render_prediction_overview(None), elem_id="studio-overview")
+                    with gr.Column(scale=1, elem_classes="studio-overview-column"):
+                        overview = gr.HTML(value=render_prediction_overview(None), elem_id="studio-overview")
 
-        gr.HTML(
-            '<button type="button" class="studio-section-link" data-studio-section="analysis" '
-            'data-i18n="View analysis">View analysis</button>'
-        )
+                gr.HTML(
+                    '<button type="button" class="studio-screen-nav studio-primary-cta" '
+                    'data-studio-section="analysis"><span data-i18n="View analysis">View analysis</span>'
+                    '<span class="studio-nav-circle" aria-hidden="true">↓</span></button>',
+                    elem_id="studio-overview-nav",
+                )
 
-        timeline = gr.HTML(
-            value=render_workspace({}, {"peaks": [], "status": "Upload a video to inspect its audio track."}),
-            elem_id="studio-workspace",
-        )
+            with gr.Column(elem_id="studio-screen-analysis", elem_classes="studio-screen"):
+                timeline = gr.HTML(
+                    value=render_workspace({}, empty_waveform),
+                    elem_id="studio-workspace",
+                    elem_classes="studio-screen-inner",
+                )
+
+        gr.HTML(render_template("navigation.html", {}), elem_id="studio-footer")
         outputs = [overview, timeline, errors, status, run_button]
         for source in (video, config):
             source.change(reset, inputs=[video, config, session], outputs=outputs, queue=False, show_progress="hidden")

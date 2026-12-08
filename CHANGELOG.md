@@ -8,7 +8,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Changed
 
-- Studio separates overview and analysis navigation while keeping playback and controls available.
+- Studio uses the approved two-screen layout with animated navigation, compact chart controls, and a summary of final predictions and available video metadata.
 - Studio uses compact Timeline/Segments tabs, persistent video navigation, and English/Russian interface controls without rerunning inference.
 - Studio restores native plot legends and readable chart spacing, keeps segment numbering consistent with missing XAI, and synchronizes navigation with completed video seeks.
 

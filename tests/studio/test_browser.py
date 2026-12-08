@@ -196,8 +196,27 @@ def capture(page, name):
     page.screenshot(path=str(folder / f"{name}.png"), full_page=True, animations="disabled")
 
 
+def show_screen(page, screen):
+    """Navigate the mounted workspace and wait for its track to settle."""
+    stage = page.locator(".studio-viewport-stage[data-screen]")
+    stage.wait_for()
+    if stage.get_attribute("data-screen") != screen:
+        page.locator(f'[data-studio-section="{screen}"]').click()
+
+    page.wait_for_function(
+        """screen => {
+          const stage = document.querySelector('.studio-viewport-stage');
+          const target = document.querySelector('#studio-screen-' + screen);
+          return stage.dataset.screen === screen && !target.inert &&
+            Math.abs(target.getBoundingClientRect().top - stage.getBoundingClientRect().top) < 1;
+        }""",
+        arg=screen,
+    )
+
+
 def replay_result(page, workspace, name):
     """Upload real media and invoke the existing Gradio event chain once."""
+    show_screen(page, "overview")
     selector = page.get_by_label("Inference configuration", exact=True)
     selector.click()
     page.get_by_role("option", name=TASK_LABELS.get(name, name), exact=True).click()
@@ -219,6 +238,7 @@ def replay_result(page, workspace, name):
         "document.querySelectorAll('.js-plotly-plot').length === 2 && "
         "JSON.parse(document.querySelector('[data-studio-workspace]').dataset.studioWorkspace).predictions.length > 0"
     )
+    show_screen(page, "analysis")
     page.wait_for_timeout(300)
 
 
@@ -237,6 +257,12 @@ def test_real_media_modes_navigation_and_semantics(browser_page, workspace, name
     page = browser_page
     capture(page, f"{name}-empty")
     replay_result(page, workspace, name)
+    summary = page.locator(".studio-analysis-summary")
+    expected = (
+        ["Male 98.5%", "22.146 years"] if name == "oragen" else ["Emotion Neutral 94.1%", "Sentiment Neutral 91.0%"]
+    )
+    assert summary.locator("span").all_text_contents()[:2] == expected
+    assert summary.locator("span").last.inner_text().endswith(" fps")
     calls = len(workspace[2])
     assert page.locator("[data-studio-mode]").input_value() == "aggregated"
     assert page.locator("#studio-video video").evaluate(
@@ -439,8 +465,8 @@ def test_desktop_tabs_language_thumbnail_and_navigation_preserve_state(browser_p
     })""")
     assert max(footer_centers) - min(footer_centers) <= 1
     dock = page.locator(".studio-dock-inner").bounding_box()
-    assert dock["width"] == pytest.approx(page.locator(".studio-workspace").bounding_box()["width"], abs=1)
-    assert dock["x"] == pytest.approx(page.locator(".studio-workspace").bounding_box()["x"], abs=1)
+    assert dock["width"] == pytest.approx(width - 40, abs=1)
+    assert dock["x"] == pytest.approx(20, abs=1)
     frame = page.locator(".studio-frame").bounding_box()
     assert (frame["width"], frame["height"]) == (108, 64)
     assert page.locator(".studio-dock-controls").evaluate("e => getComputedStyle(e).gap") == "8px"
@@ -448,14 +474,13 @@ def test_desktop_tabs_language_thumbnail_and_navigation_preserve_state(browser_p
     assert page.locator("[data-studio-reset] svg").is_visible()
     assert page.locator("#studio-run").inner_text() == "Run inference"
     assert page.locator("video").count() == 1
+    show_screen(page, "overview")
     video_box = page.locator("#studio-video").bounding_box()
-    workspace_box = page.locator(".studio-workspace").bounding_box()
     overview_box = page.locator(".studio-overview-column").bounding_box()
-    assert video_box["x"] == pytest.approx(workspace_box["x"], abs=1)
-    assert overview_box["x"] + overview_box["width"] == pytest.approx(
-        workspace_box["x"] + workspace_box["width"], abs=1
-    )
     assert overview_box["y"] == pytest.approx(video_box["y"], abs=1)
+    assert overview_box["height"] == pytest.approx(video_box["height"], abs=1)
+    assert overview_box["x"] > video_box["x"] + video_box["width"]
+    show_screen(page, "analysis")
     page.locator("[data-studio-mode]").select_option("raw")
     page.locator('[data-studio-tab="segments"]').click()
     page.locator('[data-segment-id="id:1"]').click()
@@ -499,30 +524,94 @@ def test_desktop_tabs_language_thumbnail_and_navigation_preserve_state(browser_p
     assert len(workspace[2]) == calls
 
 
+@pytest.mark.parametrize("motion", ["no-preference", "reduce"])
+def test_track_motion_and_round_trip_preserve_live_media(browser_page, workspace, motion):
+    page = browser_page
+    page.emulate_media(reduced_motion=motion)
+    replay_result(page, workspace, "oragen")
+    page.locator("[data-studio-mode]").select_option("raw")
+    page.locator("[data-studio-follow]").uncheck()
+    page.evaluate("""() => {
+      window.studioElements = [document.querySelector('video'), ...document.querySelectorAll('[data-studio-plot]')];
+      const video = studioElements[0];
+      video.muted = true;
+      video.playbackRate = 0.5;
+      return Plotly.relayout(studioElements[1], {'xaxis.range': [1, 4]});
+    }""")
+    page.locator('[data-studio-tab="segments"]').click()
+    page.locator('[data-segment-id="id:1"]').click()
+    page.locator("video").evaluate("v => {v.currentTime = 2.2}")
+    assert page.locator('[data-segment-id="id:1"]').get_attribute("aria-current") == "true"
+    page.locator("[data-studio-play]").click()
+    page.wait_for_function("document.querySelector('video').currentTime > 2.2")
+    footer = page.locator(".studio-navigation-footer").bounding_box()
+    header = page.locator(".studio-topbar").bounding_box()
+    for screen in ("overview", "analysis"):
+        transition = page.evaluate(
+            """async screen => {
+              const stage = document.querySelector('.studio-viewport-stage');
+              const track = stage.firstElementChild;
+              document.querySelector('[data-studio-section="' + screen + '"]').click();
+              await new Promise(resolve => setTimeout(resolve, 110));
+              const style = getComputedStyle(track);
+              const offset = track.getBoundingClientRect().top - stage.getBoundingClientRect().top;
+              return {duration: style.transitionDuration, easing: style.transitionTimingFunction,
+                      inFlight: offset < -1 && offset > -stage.clientHeight + 1};
+            }""",
+            screen,
+        )
+        if motion == "reduce":
+            assert transition["duration"] == "0s"
+            assert not transition["inFlight"]
+        else:
+            assert transition["duration"] == "0.64s"
+            assert transition["easing"] == "cubic-bezier(0.22, 1, 0.36, 1)"
+            assert transition["inFlight"]
+
+        show_screen(page, screen)
+        assert page.locator(".studio-navigation-footer").bounding_box() == footer
+        assert page.locator(".studio-topbar").bounding_box() == header
+        assert page.locator("video").evaluate("v => !v.paused")
+
+    page.locator("[data-studio-play]").click()
+    assert page.locator("[data-studio-mode]").input_value() == "raw"
+    assert page.locator('[data-studio-tab="segments"]').get_attribute("aria-selected") == "true"
+    assert page.locator('[data-segment-id="id:1"]').get_attribute("aria-current") == "true"
+    assert page.evaluate("""() => studioElements.every((element, index) =>
+      element === [document.querySelector('video'), ...document.querySelectorAll('[data-studio-plot]')][index])""")
+    page.locator('[data-studio-tab="timeline"]').click()
+    assert page.locator("[data-studio-plot]").first.evaluate("p => p._fullLayout.xaxis.range") == [1, 4]
+    page.wait_for_function("""() => {
+      const video = document.querySelector('video');
+      return document.querySelector('[data-studio-current-time]').textContent === video.currentTime.toFixed(2) + ' s';
+    }""")
+    assert_aligned(page)
+
+
 def test_footer_stays_fixed_and_controls_do_not_shift(browser_page, workspace):
     page = browser_page
     replay_result(page, workspace, "affective_states")
     calls = len(workspace[2])
     page.locator("video").evaluate("v => {v.currentTime = 1}")
     page.wait_for_function("!document.querySelector('video').seeking")
-    page.locator('[data-studio-section="analysis"]').click()
-    page.wait_for_function("document.querySelector('.studio-workspace').getBoundingClientRect().top < 120")
     assert page.locator(".studio-topbar").bounding_box()["y"] == pytest.approx(0, abs=1)
     assert page.locator("video").evaluate("v => v.currentTime") == pytest.approx(1, abs=0.1)
-    page.locator('[data-studio-section="overview"]').click()
-    page.wait_for_function("document.querySelector('.studio-main-area').getBoundingClientRect().top < 120")
+    show_screen(page, "overview")
     assert len(workspace[2]) == calls
     assert page.locator("video").count() == 1
+    show_screen(page, "analysis")
     for width, height in [(1366, 768), (1920, 1080), (2560, 1440)]:
         page.set_viewport_size({"width": width, "height": height})
         for tab in ("timeline", "segments"):
             page.locator(f'[data-studio-tab="{tab}"]').click()
             for fraction in (0, 0.5, 1):
-                page.evaluate(
-                    "f => window.scrollTo(0, (document.documentElement.scrollHeight-innerHeight)*f)", fraction
+                page.locator("#studio-screen-analysis").evaluate(
+                    "(screen, fraction) => {screen.scrollTop = (screen.scrollHeight - screen.clientHeight) * fraction}",
+                    fraction,
                 )
                 footer = page.locator(".studio-navigation-footer").bounding_box()
                 assert footer["y"] + footer["height"] == pytest.approx(height, abs=1)
+                assert footer["width"] == pytest.approx(width, abs=1)
 
             selectors = ["[data-studio-play]", "[data-studio-waveform]", "[data-studio-follow]", "[data-studio-reset]"]
             before = [page.locator(selector).bounding_box() for selector in selectors]
@@ -548,13 +637,6 @@ def test_footer_stays_fixed_and_controls_do_not_shift(browser_page, workspace):
             "Math.min(...es.map(e => e.getBoundingClientRect().y)) < 1"
         )
 
-        video = page.locator("#studio-video").bounding_box()
-        overview = page.locator(".studio-overview-column").bounding_box()
-        dock = page.locator(".studio-dock-inner").bounding_box()
-        content = page.locator(".studio-workspace").bounding_box()
-        assert video["height"] == pytest.approx(overview["height"], abs=2)
-        assert dock["x"] == pytest.approx(content["x"], abs=1)
-        assert dock["x"] + dock["width"] == pytest.approx(content["x"] + content["width"], abs=1)
         for language in ("en", "ru"):
             if page.locator("[data-studio-language]").inner_text().lower() != language:
                 page.locator("[data-studio-language]").click()
@@ -723,6 +805,7 @@ def test_missing_points_repeated_inference_and_replaced_media(browser_page, work
     assert "Already missing" in page.locator("[data-studio-current-xai]").inner_text()
     page.locator("#studio-video video").evaluate("v => {v.currentTime=3.5}")
     page.wait_for_function("document.querySelector('[data-studio-current-predictions]').textContent.includes('12 °C')")
+    show_screen(page, "overview")
     capture(page, "long-text-points-missing-mobile")
     calls = len(workspace[2])
     page.get_by_role("button", name="Run inference", exact=True).click()
@@ -795,6 +878,7 @@ def test_inflight_completion_cannot_restore_stale_results(browser_page, workspac
     page.get_by_role("option", name="delayed", exact=True).click()
     page.locator("#studio-status").filter(has_text="Ready").wait_for()
     assert "years" not in page.locator("#studio-overview").inner_text()
+    assert page.locator(".studio-analysis-summary").is_hidden()
     control = workspace[3]
     for event in control.values():
         event.clear()
@@ -809,6 +893,7 @@ def test_inflight_completion_cannot_restore_stale_results(browser_page, workspac
     assert control["started"].wait(timeout=5)
     try:
         if change == "video":
+            show_screen(page, "overview")
             page.locator("#studio-video").get_by_role("button", name="Clear", exact=True).click()
             page.locator("#studio-status").filter(has_text="Waiting for input").wait_for()
             page.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["affective_states"]["input"])
@@ -824,6 +909,7 @@ def test_inflight_completion_cannot_restore_stale_results(browser_page, workspac
     page.wait_for_timeout(1000)
     assert page.locator("#studio-status").inner_text() == ("Готово к запуску" if change == "config" else "Ready")
     assert "years" not in page.locator("#studio-overview").inner_text()
+    assert page.locator(".studio-analysis-summary").is_hidden()
     data = page.locator("[data-studio-workspace]").evaluate("e => JSON.parse(e.dataset.studioWorkspace)")
     assert data["predictions"] == []
     assert data["xai"] == []

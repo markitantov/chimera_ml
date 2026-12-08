@@ -2,13 +2,19 @@
   const shell = document.querySelector('.gradio-container');
   if (!shell || shell.__chimeraStudioSync) return;
 
+  const stage = shell.querySelector('.studio-viewport-stage');
+  const overviewScreen = shell.querySelector('#studio-screen-overview');
+  const analysisScreen = shell.querySelector('#studio-screen-analysis');
+  const footer = shell.querySelector('.studio-navigation-footer');
+  stage.dataset.screen = 'overview';
+  analysisScreen.inert = true;
   const state = shell.__chimeraStudioSync = {charts: [], mode: 'aggregated', range: null, time: 0, rawID: null, follow: true, revision: 0, tab: 'timeline', language: 'en', drag: 'zoom'};
   const ru = {
     'Multimodal model analysis': 'Мультимодальный анализ', 'Inference configuration': 'Конфигурация',
     'Device': 'Устройство', 'Run inference': 'Запустить', 'Ready': 'Готово к запуску', 'Waiting for input': 'Ожидание файла',
     'Running inference…': 'Вычисление…', 'Inference complete': 'Вычисление завершено', 'Failed — see diagnostics': 'Ошибка — см. диагностику',
     'View analysis': 'К анализу', 'Back to overview': 'К обзору',
-    'Source video': 'Исходное видео', 'Final Prediction': 'Итоговый прогноз', 'Timeline': 'Графики', 'Segments': 'Сегменты',
+    'Source video': 'Исходное видео', 'Timeline': 'Графики', 'Segments': 'Сегменты',
     'View': 'Режим', 'Aggregated': 'Агрегация', 'Raw windows': 'Исходные окна', 'Prediction': 'Прогноз',
     'Prediction task': 'Задача прогноза', 'XAI task': 'Задача XAI', 'Output / class': 'Выход / класс', 'XAI output': 'Выход XAI',
     'Prediction Timeline': 'Динамика прогноза', 'XAI Timeline': 'Динамика XAI', 'Zoom': 'Масштаб', 'Pan': 'Сдвиг',
@@ -34,7 +40,7 @@
     'Studio Quick Start': 'Быстрый старт Studio', 'Select a video before starting inference.': 'Перед запуском выберите видео.',
     'Select an inference YAML configuration.': 'Выберите YAML-конфигурацию inference.',
     'Upload a video to inspect its audio track.': 'Загрузите видео для просмотра аудиодорожки.',
-    'No audio available.': 'Аудио недоступно.', 'Time (s)': 'Время (с)', 's': 'с',
+    'No audio available.': 'Аудио недоступно.', 'Time (s)': 'Время (с)', 's': 'с', 'fps': 'кадр/с',
     'This video has no audio track.': 'В этом видео нет аудиодорожки.',
     'The source audio track could not be decoded.': 'Не удалось декодировать аудиодорожку.',
     'Source audio · mono min/max envelope · amplitude': 'Исходное аудио · моно огибающая min/max · амплитуда',
@@ -50,7 +56,7 @@
   const number = (value, probability = false) => !Number.isFinite(value) ? t('Unavailable') : probability ? (value * 100).toFixed(1) + '%' : value.toLocaleString(state.language, {maximumFractionDigits: 3});
   const modality = name => t(({audio: 'Audio', a_features: 'Audio', video: 'Video', image: 'Image', v_features: 'Video', text: 'Text', t_features: 'Text', face: 'Face', scene: 'Scene'})[name] || pretty(name));
   const color = (name, index) => token(({audio: 'audio', a_features: 'audio', video: 'video', image: 'video', face: 'video', v_features: 'video', text: 'text-modality', t_features: 'text-modality'})[name] || ['audio', 'video', 'text-modality', 'positive', 'danger', 'series-6', 'series-7'][index % 7]);
-  const query = name => state.host?.querySelector('[data-studio-' + name + ']');
+  const query = name => state.host?.querySelector('[data-studio-' + name + ']') || footer.querySelector('[data-studio-' + name + ']');
   const options = (select, entries) => {
     const signature = JSON.stringify([state.language, entries]);
     if (select.dataset.options === signature) return;
@@ -74,6 +80,38 @@
 
     const winner = pred?.probability ? finite.reduce((a, b) => b[1] > a[1] ? b : a) : finite[0];
     return pred?.probability ? (pred.labels[winner[0]] || winner[0]) + ' · ' + number(winner[1], true) : number(winner[1]) + ' ' + t(pred?.unit || explanation()?.unit || '');
+  };
+  const updateSummary = () => {
+    const chip = shell.querySelector('.studio-analysis-summary');
+    const results = [...overviewScreen.querySelectorAll('[data-studio-summary-value]')];
+    const labelClassifications = results.filter(element => element.matches('.studio-result-label')).length > 1;
+    const values = results.map(element => {
+      const value = element.textContent.trim();
+      return labelClassifications && element.matches('.studio-result-label')
+        ? element.closest('article').querySelector('h3').textContent + ' ' + value
+        : value;
+    });
+    const hasResults = values.length > 0;
+    if (hasResults) {
+      const duration = state.video?.duration;
+      const fps = state.data?.waveform.fps;
+      const media = [];
+      if (Number.isFinite(duration) && duration > 0) media.push(duration.toFixed(2) + ' ' + t('s'));
+
+      if (Number.isFinite(fps) && fps > 0) media.push(String(Number(fps.toFixed(2))) + ' ' + t('fps'));
+
+      if (media.length) values.push(media.join(' · '));
+    }
+
+    if (chip.children.length !== values.length || values.some((value, index) => chip.children[index].textContent !== value)) {
+      chip.replaceChildren(...values.map(value => {
+        const part = document.createElement('span');
+        part.textContent = value;
+        return part;
+      }));
+    }
+
+    chip.hidden = !hasResults;
   };
   const localize = () => {
     shell.querySelectorAll('[data-i18n]').forEach(element => {
@@ -193,6 +231,8 @@
     state.time = Math.max(0, Number(state.video?.currentTime || 0));
     if (!state.host) return;
 
+    if (event?.type === 'loadedmetadata') updateSummary();
+
     const range = state.range || [0, state.duration];
     if (state.follow && (state.time !== previousTime || event?.type === 'seeked') && !state.relayout && (state.time < range[0] || state.time > range[1])) {
       const width = range[1] - range[0];
@@ -257,6 +297,7 @@
     }).join('') : '<p class="studio-muted">' + t('No XAI observation at this time for the selected sample.') + '</p>';
     if (query('current-xai').innerHTML !== xaiHTML) query('current-xai').innerHTML = xaiHTML;
   };
+  const availablePlotSpace = () => stage.clientHeight - state.host.querySelector('.studio-workspace-toolbar').offsetHeight - state.host.querySelector('.studio-analysis-top').offsetHeight;
   const draw = chart => {
     const pred = prediction(), xai = explanation();
     const streams = chart.kind === 'prediction' ? Object.keys(pred?.labels || {}).map(output => ({name: pred.labels[output], output, records: pred[state.mode]})) : Object.entries(xai?.modalities || {}).map(([name, item]) => ({name: modality(name), modality: name, output: xai.output, records: item[state.mode]}));
@@ -282,7 +323,9 @@
     chart.width = chart.plot.clientWidth;
     const columns = Math.max(1, Math.floor((chart.width - 96) / 190));
     const extra = Math.max(0, Math.ceil(entries.length / columns) - 1) * 24;
-    const height = Math.max(280 + extra, (window.innerHeight - (query('waveform').closest('.studio-navigation-footer').offsetHeight || 82) - 206) / 2 - 46);
+    chart.availableHeight = availablePlotSpace();
+    // Reserve room for the workspace padding, gaps and both chart headings.
+    const height = Math.max(280 + extra, Math.floor((chart.availableHeight - 176) / 2));
     chart.plot.style.height = height + 'px';
     const layout = {autosize: true, height, margin: {l: 76, r: 20, t: 36 + extra, b: 42}, paper_bgcolor: token('surface'), plot_bgcolor: token('surface'), font: {family: 'system-ui, sans-serif', size: 12, color: token('muted')}, xaxis: {range: state.range || [0, state.duration], title: {text: t('Time (s)')}, gridcolor: token('border'), zeroline: false, automargin: false}, yaxis: {title: {text: unit, standoff: 8}, fixedrange: true, automargin: false, gridcolor: token('border'), zeroline: true, zerolinecolor: token('muted'), ...(probability ? {range: [0, 1], tickformat: '.0%'} : {rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})}, showlegend: true, legend: {orientation: 'h', x: 0, y: 1.04, yanchor: 'bottom'}, hovermode: 'closest', dragmode: state.drag, uirevision: state.mode + ':' + query('output').value + ':' + query('xai-output').value};
 
@@ -327,6 +370,7 @@
 
     list.scrollTop = scroll;
     localize();
+    updateSummary();
     if (state.tab === 'timeline') state.charts.forEach(draw);
 
     update();
@@ -359,7 +403,10 @@
     }
 
     const host = shell.querySelector('[data-studio-workspace]');
-    if (!host || host === state.host && host.dataset.studioWorkspace === state.signature) return;
+    if (!host || host === state.host && host.dataset.studioWorkspace === state.signature) {
+      updateSummary();
+      return;
+    }
 
     state.charts.forEach(chart => {
       chart.resize.disconnect();
@@ -420,19 +467,25 @@
       chart.resize = new ResizeObserver(() => {
         if (state.tab !== 'timeline' || !plot._fullLayout) return;
 
-        if (chart.width !== plot.clientWidth) draw(chart);
+        if (chart.width !== plot.clientWidth || chart.availableHeight !== availablePlotSpace()) draw(chart);
       });
       chart.resize.observe(plot.closest('.studio-chart-section'));
+      chart.resize.observe(stage);
+      chart.resize.observe(host.querySelector('.studio-workspace-toolbar'));
+      chart.resize.observe(host.querySelector('.studio-analysis-top'));
     });
     query('mode').onchange = event => {state.mode = event.target.value; state.rawID = null; redraw();};
     query('output').onchange = redraw;
     query('xai-task').onchange = redraw;
     query('xai-output').onchange = redraw;
-    host.querySelectorAll('[data-studio-drag]').forEach(button => {button.onclick = () => {
-      state.drag = button.dataset.studioDrag;
-      host.querySelectorAll('[data-studio-drag]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-      redraw();
-    };});
+    footer.querySelectorAll('[data-studio-drag]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.studioDrag === state.drag));
+      button.onclick = () => {
+        state.drag = button.dataset.studioDrag;
+        footer.querySelectorAll('[data-studio-drag]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+        redraw();
+      };
+    });
     query('follow').onchange = event => {state.follow = event.target.checked; update();};
     query('play').onclick = () => {
       if (!state.video) return;
@@ -454,16 +507,8 @@
         seek(event.key === 'Home' ? 0 : event.key === 'End' ? state.duration : state.time + (event.key === 'ArrowRight' ? 1 : -1));
       }
     };
-    state.navigationResize = new ResizeObserver(() => {
-      shell.style.setProperty('--studio-page-width', shell.getBoundingClientRect().width + 'px');
-      shell.style.setProperty('--studio-header-height', shell.querySelector('.studio-topbar').offsetHeight + 'px');
-      shell.style.setProperty('--studio-footer-height', query('waveform').closest('.studio-navigation-footer').offsetHeight + 'px');
-      navigation();
-    });
+    state.navigationResize = new ResizeObserver(navigation);
     state.navigationResize.observe(waveform);
-    state.navigationResize.observe(waveform.closest('.studio-navigation-footer'));
-    state.navigationResize.observe(shell);
-    state.navigationResize.observe(shell.querySelector('.studio-topbar'));
     query('pan').oninput = event => {
       const width = state.range[1] - state.range[0], start = Number(event.target.value) * (state.duration - width);
       setRange([start, start + width]);
@@ -510,8 +555,13 @@
     const button = event.target.closest('[data-studio-section]');
     if (!button) return;
 
-    const target = button.dataset.studioSection === 'analysis' ? shell.querySelector('#studio-workspace') : shell.querySelector('.studio-main-area');
-    target?.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start'});
+    const toAnalysis = button.dataset.studioSection === 'analysis';
+    const target = toAnalysis ? analysisScreen : overviewScreen;
+    target.inert = false;
+    target.querySelector('[data-studio-section]').focus({preventScroll: true});
+    overviewScreen.inert = toAnalysis;
+    analysisScreen.inert = !toAnalysis;
+    stage.dataset.screen = button.dataset.studioSection;
   });
   state.observer = new MutationObserver(() => {
     if (queued) return;

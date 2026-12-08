@@ -1,5 +1,6 @@
 """Prediction overview and temporal prediction extraction."""
 
+import math
 from collections.abc import Iterable
 from typing import Any
 
@@ -116,7 +117,7 @@ def render_prediction_overview(predictions: Any) -> str:
                         "kind": "classification",
                         "label": value.get("label", value.get("class")),
                         "probabilities": [
-                            {"name": str(name), "value": float(probability)}
+                            {"name": str(name), "value": float(probability), "finite": math.isfinite(probability)}
                             for name, probability in value["probabilities"].items()
                             if isinstance(probability, (int, float)) and not isinstance(probability, bool)
                         ],
@@ -130,6 +131,7 @@ def render_prediction_overview(predictions: Any) -> str:
                         "name": humanize_output(prefix or "output"),
                         "kind": "regression",
                         "value": value["value"],
+                        "finite": math.isfinite(value["value"]),
                         "unit": value.get("unit", ""),
                     }
                 )
@@ -169,6 +171,7 @@ def render_prediction_overview(predictions: Any) -> str:
                     "name": humanize_output(prefix or "result"),
                     "kind": "text" if isinstance(value, str) else "value",
                     "value": value,
+                    "finite": not isinstance(value, str) and math.isfinite(value),
                 }
             )
 

@@ -16,6 +16,7 @@ def test_real_audio_envelope_matches_media_duration_and_is_bounded():
     assert any(low != high for _, _, low, high in waveform["peaks"])
     assert all(0 <= start < end <= waveform["duration"] for start, end, _, _ in waveform["peaks"])
     assert waveform["duration"] == pytest.approx(4.12, abs=0.05)
+    assert waveform["fps"] == 25
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="Optional system FFmpeg")
@@ -28,6 +29,7 @@ def test_absent_audio_has_explicit_empty_state(tmp_path: Path):
     waveform = extract_waveform(video)
     assert waveform["peaks"] == []
     assert "no audio track" in waveform["status"]
+    assert waveform["fps"] == 10
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="Optional system FFmpeg")
@@ -64,6 +66,7 @@ def test_missing_decoder_has_honest_empty_state(monkeypatch):
     waveform = extract_waveform("anything.mp4")
     assert waveform["peaks"] == []
     assert "requires FFmpeg" in waveform["status"]
+    assert "fps" not in waveform
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="Optional system FFmpeg")

@@ -36,6 +36,10 @@ def extract_waveform(path: str | Path, *, max_peaks: int = 2048) -> dict[str, An
         video = next((stream for stream in streams if stream.get("codec_type") == "video"), {})
         audio = next((stream for stream in streams if stream.get("codec_type") == "audio"), None)
         duration = float(metadata.get("format", {}).get("duration", video.get("duration", 0)))
+        numerator, _, denominator = video.get("avg_frame_rate", "").partition("/")
+        if numerator.isdigit() and denominator.isdigit() and int(numerator) > 0 and int(denominator) > 0:
+            empty["fps"] = int(numerator) / int(denominator)
+
         if audio is None:
             return {**empty, "duration": duration, "status": "This video has no audio track."}
 
@@ -88,6 +92,7 @@ def extract_waveform(path: str | Path, *, max_peaks: int = 2048) -> dict[str, An
                 return {**empty, "duration": duration, "status": "The source audio track could not be decoded."}
 
         return {
+            **empty,
             "peaks": peaks,
             "duration": duration,
             "status": "Source audio · mono min/max envelope · amplitude",
