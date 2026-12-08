@@ -4,6 +4,7 @@ import copy
 import json
 import math
 import os
+import runpy
 import subprocess
 import time
 from pathlib import Path
@@ -41,6 +42,9 @@ def workspace(tmp_path_factory):
             },
         },
     }
+    results["station"] = json.loads((fixture_root.parent / "station_prediction.json").read_text())
+    results["station"]["input"] = results["oragen"]["input"]
+    results["station_other"] = results["station"]
     results["missing_xai"] = copy.deepcopy(results["oragen"])
     results["missing_xai"]["xai"]["samples"] = results["missing_xai"]["xai"]["samples"][1:]
     results["edge_cases"] = copy.deepcopy(results["oragen"])
@@ -99,7 +103,7 @@ def workspace(tmp_path_factory):
         "predictions": {"windows": []},
         "xai": {
             "ablation_policy": "mask",
-            "output_metadata": {"0": {"task": "Synthetic stress", "label": "Test score", "unit": "test units"}},
+            "output_metadata": {"0": {"task": "score", "label": "Test score", "unit": "test units"}},
             "samples": [],
         },
     }
@@ -133,7 +137,7 @@ def workspace(tmp_path_factory):
     results["delayed"] = copy.deepcopy(results["oragen"])
     results["failure"] = results["oragen"]
 
-    def replay(input_path, config_path, *, device):
+    def replay(input_path, config_path, *, device, xai_task_aliases=None):
         calls.append(config_path)
         if config_path == "failure" and calls.count("failure") == 1:
             raise ValueError("Checkpoint is unavailable. " + "Technical detail. " * 200)
@@ -146,15 +150,47 @@ def workspace(tmp_path_factory):
         result = copy.deepcopy(results[config_path])
         return {
             "overview": render_prediction_overview(result["predictions"]),
-            "workspace": prepare_workspace(result, {}),
+            "workspace": prepare_workspace(result, {}, xai_task_aliases=xai_task_aliases),
         }
 
     previous = app.run_inference
     app.run_inference = replay
+    example_names = {
+        "oragen": "oragen",
+        "affective_states": "affective_states_recognition",
+        "ambivalence": "ambivalence_recognition",
+    }
+    plugin_metadata = {
+        key: runpy.run_path(f"examples/{name}/src/{name}/studio_config.py")["INFERENCE_CONFIG"][2]
+        for key, name in example_names.items()
+    }
+    plugin_metadata.update(dict.fromkeys(("silent", "delayed", "failure", "missing_xai"), plugin_metadata["oragen"]))
+
+    plugin_metadata["station"] = {
+        "display_names": {"ru": "Метеостанция"},
+        "xai_task_aliases": {"station_weather": "weather"},
+        "translations": {
+            "ru": {
+                "tasks": {"weather": "Погода", "sensor": "Датчик"},
+                "classes": {"Ready": "Ясно", "unused": "Лишний перевод"},
+                "units": {"sensor marks": "деления датчика"},
+                "modalities": {"barometer": "Барометр"},
+                "outputs": {"orphan": "Показание"},
+            }
+        },
+    }
+    plugin_metadata["station_other"] = {
+        "display_names": {"ru": "Другая станция"},
+        "xai_task_aliases": {"station_weather": "weather"},
+        "translations": {"ru": {"tasks": {"weather": "Прогноз погоды"}}},
+    }
+
+    def discover(*args, metadata, **kwargs):
+        metadata.update(plugin_metadata)
+        return [(TASK_LABELS.get(key, key), key) for key in results], []
+
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(
-            app, "discover_tasks", lambda *a, **k: ([(TASK_LABELS.get(key, key), key) for key in results], [])
-        )
+        patch.setattr(app, "discover_tasks", discover)
         demo = app.create_demo(list(results))
     try:
         _, url, _ = demo.launch(
@@ -301,18 +337,21 @@ def test_real_media_modes_navigation_and_semantics(browser_page, workspace, name
             "document.querySelector('[data-studio-current-predictions]').textContent.includes('22.146 years')"
         )
         assert "years" in page.locator("#studio-overview").inner_text()
-        page.locator("[data-studio-xai-task]").select_option("Gender")
+        page.locator("[data-studio-output]").select_option(label="Gender")
         page.locator("[data-studio-xai-output]").select_option("1")
         page.wait_for_function("document.querySelector('[data-studio-current-xai]').textContent.includes('+1.36')")
         capture(page, "oragen-aggregated-overlap")
-        page.locator("[data-studio-xai-task]").select_option("Age")
+        page.locator("[data-studio-output]").select_option(label="Age")
         page.wait_for_function("document.querySelector('#studio-xai-timeline h3').title.includes('pre-sigmoid')")
         assert "years" not in page.locator("#studio-xai-timeline .ytitle").text_content()
     else:
-        assert page.locator("[data-studio-xai-task] option").all_text_contents() == ["Emotion", "Sentiment"]
-        page.locator("[data-studio-xai-task]").select_option("Sentiment")
-        assert "Negative" in page.locator("[data-studio-xai-output]").inner_text()
-        page.locator("[data-studio-output]").select_option("1")
+        assert page.locator("[data-studio-output] option").all_text_contents() == ["Emotion", "Sentiment"]
+        page.locator("[data-studio-output]").select_option(label="Sentiment")
+        assert page.locator("[data-studio-xai-output] option").all_text_contents() == [
+            "Negative",
+            "Neutral",
+            "Positive",
+        ]
         page.wait_for_function("document.querySelector('#studio-timeline [data-studio-plot]').data.length === 3")
 
     page.locator("[data-studio-mode]").select_option("raw")
@@ -464,11 +503,11 @@ def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, wo
     page = browser_page
     replay_result(page, workspace, name)
     task = page.locator("[data-studio-output]")
-    xai_task = page.locator("[data-studio-xai-task]")
+    assert page.locator("[data-studio-xai-task]").count() == 0
+    assert page.locator(".studio-filter-pill").count() == 3
     xai_output = page.locator("[data-studio-xai-output]")
     if name == "oragen":
         task.select_option(label="Age")
-        page.locator("[data-studio-xai-task]").select_option("Age")
         expect(page.locator("[data-studio-xai-output] option")).to_have_text("Age before sigmoid \u00d7 100")
         expect(page.locator("#studio-timeline .ytitle")).to_have_text("Age, years")
         page.wait_for_function(
@@ -478,7 +517,7 @@ def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, wo
 
     if name == "affective_states":
         task.select_option(label="Sentiment")
-        assert xai_task.input_value() == "Emotion"
+        expect(xai_output.locator("option")).to_have_text(["Negative", "Neutral", "Positive"])
 
     if name == "ambivalence":
         xai_output.select_option(label="Absence")
@@ -588,15 +627,14 @@ def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, wo
     initial_boxes = [control.bounding_box() for control in page.locator(".studio-filter-pill").all()]
     mode = page.locator("[data-studio-mode]")
     mode.select_option("raw")
-    previous_xai_task = xai_task.input_value()
-    if name != "ambivalence":
-        task.select_option(index=0)
-        assert xai_task.input_value() == previous_xai_task
-    else:
+    if name == "ambivalence":
         xai_output.select_option(label="Presence")
         assert task.input_value() == "0"
 
     assert [control.bounding_box() for control in page.locator(".studio-filter-pill").all()] == initial_boxes
+    if name != "ambivalence":
+        task.select_option(index=0)
+        expect(xai_output.locator("option").first).to_have_text("Female" if name == "oragen" else "Neutral")
     page.locator('[data-studio-tab="segments"]').click()
     assert "·" not in page.locator("[data-studio-segments]").inner_text()
 
@@ -617,6 +655,56 @@ def test_custom_task_options_keep_long_names_and_disambiguate_duplicates(browser
     page.locator("[data-studio-output]").select_option("1")
     page.wait_for_function("document.querySelector('[data-studio-plot=prediction]').data[0].y.includes(-2)")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
+def test_external_plugin_labels_and_single_task_are_isolated(browser_page, workspace):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    replay_result(page, workspace, "station")
+    task = page.locator("[data-studio-output]")
+    output = page.locator("[data-studio-xai-output]")
+    prediction = page.locator('[data-studio-plot="prediction"]')
+    xai = page.locator('[data-studio-plot="xai"]')
+    expect(task.locator("option")).to_have_text(["Weather", "Sensor", "Auxiliary reading (XAI only)"])
+    expect(output.locator("option")).to_have_count(2)
+    original = prediction.evaluate("p => p.data.map(trace => trace.y)")
+    output.select_option(index=1)
+    page.wait_for_function(
+        "document.querySelector('[data-studio-plot=xai]').data[0].y.some(value => Math.abs(value - .7) < 1e-8)"
+    )
+    assert prediction.evaluate("p => p.data.map(trace => trace.y)") == original
+    page.locator("[data-studio-mode]").select_option("raw")
+    page.locator("[data-studio-follow]").uncheck()
+    page.evaluate("Plotly.relayout(document.querySelector('[data-studio-plot=prediction]'), {'xaxis.range':[1,3]})")
+    page.locator("video").evaluate("v => {v.currentTime = 2}")
+    selected = output.input_value()
+    calls = len(workspace[2])
+    page.locator("[data-studio-language]").click()
+    expect(task.locator("option").first).to_have_text("Погода")
+    expect(page.locator("#studio-config input")).to_have_attribute("aria-valuetext", "Метеостанция")
+    assert output.input_value() == selected
+    assert page.locator("[data-studio-mode]").input_value() == "raw"
+    assert page.locator("video").evaluate("v => v.currentTime") == pytest.approx(2, abs=0.1)
+    assert prediction.evaluate("p => p._fullLayout.xaxis.range") == [1, 3]
+    assert set(prediction.evaluate("p => p.data.map(trace => trace.name)")) == {"Ясно", "Audio", "Age"}
+    assert "Лишний перевод" not in page.locator("[data-studio-workspace]").get_attribute("data-studio-workspace")
+    task.select_option(label="Датчик")
+    expect(output).to_be_disabled()
+    expect(page.locator("#studio-xai-timeline .studio-chart-empty")).to_be_visible()
+    expect(page.locator(".studio-analysis-summary")).to_contain_text("деления датчика")
+    task.select_option(label="Auxiliary reading (только XAI)")
+    expect(output.locator("option").first).to_contain_text("Показание")
+    assert prediction.evaluate("p => p.data.length") == 0
+    assert xai.evaluate("p => p.data.flatMap(trace => trace.y).some(value => value < 0)")
+    assert len(workspace[2]) == calls
+    page.locator("[data-studio-language]").click()
+    replay_result(page, workspace, "station_other")
+    page.locator("[data-studio-language]").click()
+    expect(task.locator("option").first).to_have_text("Прогноз погоды")
+    assert set(prediction.evaluate("p => p.data.map(trace => trace.name)")) == {"Ready", "Audio", "Age"}
+    expect(page.locator("#studio-overview .studio-result-label")).to_contain_text("Ready")
+    expect(page.locator("#studio-overview .studio-result-value")).to_contain_text("sensor marks")
 
 
 @pytest.mark.parametrize("width,height", [(1920, 1080), (1366, 768)])
@@ -1170,15 +1258,20 @@ def test_missing_points_repeated_inference_and_replaced_media(browser_page, work
     transcript.evaluate("e => {e.scrollTop=e.scrollHeight}")
     assert transcript.evaluate("e => e.scrollTop > 0")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    task = page.locator("[data-studio-output]")
+    assert page.locator("[data-studio-xai-output]").is_disabled()
+    task.select_option(label="Gender (XAI only)")
+    assert page.locator("#studio-timeline [data-studio-plot]").evaluate("p => p.data.length") == 0
     page.locator("#studio-video video").evaluate("v => {v.currentTime=.5}")
     page.wait_for_function(
         "document.querySelector('[data-studio-current-xai]').textContent.includes('Input unavailable')"
     )
     page.locator("#studio-video video").evaluate("v => {v.currentTime=2.5}")
+    assert "Already missing" in page.locator("[data-studio-current-xai]").inner_text()
+    task.select_option(label="Temperature")
     page.wait_for_function(
         "document.querySelector('[data-studio-current-predictions]').textContent.includes('Unavailable')"
     )
-    assert "Already missing" in page.locator("[data-studio-current-xai]").inner_text()
     page.locator("#studio-video video").evaluate("v => {v.currentTime=3.5}")
     page.wait_for_function("document.querySelector('[data-studio-current-predictions]').textContent.includes('12 °C')")
     show_screen(page, "overview")

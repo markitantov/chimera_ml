@@ -5,7 +5,7 @@ import re
 import pytest
 
 from chimera_ml.studio.app import create_demo
-from chimera_ml.studio.timeline import load_studio_head, load_timeline_js
+from chimera_ml.studio.timeline import load_studio_head, load_studio_locales, load_timeline_js
 from chimera_ml.studio.workspace import prepare_workspace, render_workspace
 
 
@@ -50,3 +50,11 @@ def test_plotly_is_loaded_from_optional_local_distribution() -> None:
     assert head.startswith("<script>")
     assert "plotly.js" in head
     assert "<script src=" not in head
+
+
+def test_packaged_languages_share_stable_interface_keys():
+    languages = load_studio_locales()
+    assert set(languages["en"]) == set(languages["ru"])
+    assert languages["en"]["filter.task"] == "Task"
+    assert languages["ru"]["filter.task"] == "Задача"
+    assert "__STUDIO_LOCALES__" not in load_timeline_js()

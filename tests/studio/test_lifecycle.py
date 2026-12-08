@@ -31,7 +31,7 @@ def test_reset_clears_all_results_and_reuses_only_current_waveform(callbacks, mo
     other_session = copy.deepcopy(session)
     monkeypatch.setattr(app, "run_inference", lambda *args, **kwargs: {"overview": "Score: 42", "workspace": {}})
     reset("video-a", "first", session)
-    assert list(execute("video-a", "first", "cpu", session))[-1][2].count("Inference complete") == 2
+    assert 'data-phase="complete"' in list(execute("video-a", "first", "cpu", session))[-1][2]
     cleared = reset("video-a", "second", session)
     assert 'data-phase="ready"' in cleared[2]
     assert cleared[3]["interactive"] is True

@@ -114,6 +114,7 @@ def render_prediction_overview(predictions: Any) -> str:
                 cards.append(
                     {
                         "name": humanize_output(prefix or "output"),
+                        "key": prefix,
                         "kind": "classification",
                         "label": value.get("label", value.get("class")),
                         "probabilities": [
@@ -129,6 +130,7 @@ def render_prediction_overview(predictions: Any) -> str:
                 cards.append(
                     {
                         "name": humanize_output(prefix or "output"),
+                        "key": prefix,
                         "kind": "regression",
                         "value": value["value"],
                         "finite": math.isfinite(value["value"]),
@@ -169,6 +171,7 @@ def render_prediction_overview(predictions: Any) -> str:
             cards.append(
                 {
                     "name": humanize_output(prefix or "result"),
+                    "key": prefix,
                     "kind": "text" if isinstance(value, str) else "value",
                     "value": value,
                     "finite": not isinstance(value, str) and math.isfinite(value),
@@ -177,6 +180,9 @@ def render_prediction_overview(predictions: Any) -> str:
 
     collect(predictions)
     if not cards:
-        return '<div class="studio-empty-overview">No final predictions available.</div>'
+        return (
+            '<div class="studio-empty-overview" data-i18n="result.no_final_predictions_available">'
+            "No final predictions available.</div>"
+        )
 
     return render_template("prediction_overview.html", {"cards": cards})

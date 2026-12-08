@@ -117,6 +117,6 @@ def test_summary_values_use_final_class_and_finite_numbers() -> None:
         }
     )
     assert markup.count("data-studio-summary-value") == 2
-    assert 'data-studio-summary-value>Presence <span class="studio-result-confidence">40.0%' in markup
-    assert 'data-studio-summary-value>Neutral <span class="studio-result-confidence">75.0%' in markup
+    assert '>Presence</span> <span class="studio-result-confidence">40.0%' in markup
+    assert '>Neutral</span> <span class="studio-result-confidence">75.0%' in markup
     assert "private text" in markup

@@ -50,6 +50,7 @@ include = [
   { path = "src/chimera_ml/studio/assets/templates/*.html", format = ["sdist", "wheel"] },
   { path = "src/chimera_ml/studio/assets/css/*.css", format = ["sdist", "wheel"] },
   { path = "src/chimera_ml/studio/assets/js/*.js", format = ["sdist", "wheel"] },
+  { path = "src/chimera_ml/studio/assets/locales/*.json", format = ["sdist", "wheel"] },
 ]
 
 [tool.poetry.group.dev.dependencies]

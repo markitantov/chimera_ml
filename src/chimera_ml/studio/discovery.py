@@ -27,30 +27,101 @@ def validate_step(config: dict[str, Any]) -> None:
 
 
 def discover_tasks(
-    config_paths: list[str] | None = None, *, search_root: str | Path = "examples"
+    config_paths: list[str] | None = None,
+    *,
+    search_root: str | Path = "examples",
+    metadata: dict[str, Any] | None = None,
 ) -> tuple[list[tuple[str, str]], list[str]]:
     """Return labelled available tasks and diagnostics; explicit paths replace discovery.
 
-    Entry points expose (display name, packaged resource path) pairs. Ordinary
-    wheel installations provide filesystem resources. Identical YAML content is
-    deduplicated across installed packages and local source trees.
+    Entry points expose a display name, packaged YAML, and optional display
+    metadata. When requested, metadata is returned by resolved choice path.
+    Identical YAML content is deduplicated across installed and local copies.
     """
     register_all()
     candidates: list[tuple[str | None, str]] = []
     diagnostics: list[str] = []
-    if config_paths is not None:
-        candidates.extend((None, path) for path in config_paths)
-    else:
+    installed: dict[str, tuple[str, dict]] = {}
+    installed_paths: dict[str, tuple[str, dict]] = {}
+    if config_paths is None or (config_paths and metadata is not None):
         for entry in sorted(entry_points(group="chimera_ml.inference_configs"), key=lambda item: item.name):
             try:
-                label, resource = entry.load()
+                specification = entry.load()
+                if not isinstance(specification, (tuple, list)) or len(specification) not in (2, 3):
+                    raise ValueError("Expected (display name, YAML path[, metadata]).")
+
+                label, resource = specification[:2]
                 if not isinstance(label, str) or not label.strip():
                     raise ValueError("Task display name must be non-empty.")
 
-                candidates.append((label, str(resource)))
+                if config_paths is None:
+                    candidates.append((label, str(resource)))
+
+                if metadata is not None:
+                    content = InferenceConfig.from_yaml(str(resource)).to_yaml_text()
+                    display: dict[str, Any] = {}
+                    raw = specification[2] if len(specification) == 3 else {}
+                    invalid = not isinstance(raw, dict)
+                    aliases = raw.get("xai_task_aliases", {}) if isinstance(raw, dict) else {}
+                    if isinstance(aliases, dict):
+                        display["xai_task_aliases"] = {
+                            key: name
+                            for key, name in aliases.items()
+                            if isinstance(key, str) and key.strip() and isinstance(name, str) and name.strip()
+                        }
+                        invalid |= len(display["xai_task_aliases"]) != len(aliases)
+                    else:
+                        invalid = True
+
+                    for field in ("display_names", "translations"):
+                        values = raw.get(field, {}) if isinstance(raw, dict) else {}
+                        if not isinstance(values, dict):
+                            invalid = True
+                            continue
+
+                        display[field] = {}
+                        for language in ("en", "ru"):
+                            value = values.get(language)
+                            if value is None:
+                                continue
+
+                            if field == "display_names" and isinstance(value, str) and value.strip():
+                                display[field][language] = value
+                                continue
+
+                            if field == "translations" and isinstance(value, dict):
+                                translations = {}
+                                for category in ("tasks", "outputs", "units", "modalities", "classes", "axes"):
+                                    labels = value.get(category, {})
+                                    if not isinstance(labels, dict):
+                                        invalid = True
+                                        continue
+
+                                    valid = {
+                                        key: name
+                                        for key, name in labels.items()
+                                        if isinstance(key, str) and isinstance(name, str) and name.strip()
+                                    }
+                                    invalid |= len(valid) != len(labels)
+                                    if valid:
+                                        translations[category] = valid
+
+                                display[field][language] = translations
+                                continue
+
+                            invalid = True
+
+                    if invalid:
+                        diagnostics.append(f"{entry.name}: invalid optional Studio metadata; using available labels.")
+
+                    installed.setdefault(content, (label, display))
+                    installed_paths.setdefault(str(Path(str(resource)).resolve()), (label, display))
             except Exception as exc:
                 diagnostics.append(f"{entry.name}: {exc}")
 
+    if config_paths is not None:
+        candidates.extend((None, path) for path in config_paths)
+    else:
         candidates.extend((None, path) for path in discover_inference_configs(search_root))
 
     choices: list[tuple[str, str]] = []
@@ -87,7 +158,11 @@ def discover_tasks(
                 continue
 
             seen.add(content)
-            choices.append((label or config.pipeline_name.replace("_", " "), str(Path(path).resolve())))
+            resolved = str(Path(path).resolve())
+            installed_label, display = installed_paths.get(resolved, installed.get(content, (None, {})))
+            choices.append((label or installed_label or config.pipeline_name.replace("_", " "), resolved))
+            if metadata is not None and display:
+                metadata[resolved] = display
         except Exception as exc:
             diagnostics.append(f"{path}: {exc}")
 

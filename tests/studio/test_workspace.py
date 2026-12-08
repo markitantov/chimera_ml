@@ -283,6 +283,33 @@ def test_regression_outputs_in_same_task_have_independent_validity():
     assert values == {"valence": 0.5, "arousal": 0.4}
 
 
+def test_shared_task_requires_unique_output_when_regression_groups_are_independent():
+    result = {
+        "predictions": {
+            "output_metadata": {name: {"task": "station", "unit": "marks"} for name in ("reading", "reference")},
+            "windows": [{"sample_id": "a", "start": 0, "end": 1, "reading": 0.5, "reference": 0.5}],
+        },
+        "xai": {
+            "output_metadata": {
+                "reading": {"task": "station_xai"},
+                "different": {"task": "station_xai"},
+                "no_match": {"task": "Station"},
+            },
+            "samples": [
+                {
+                    "sample_id": "a",
+                    "baseline": {"reading": 0.5, "different": 0.5, "no_match": 0.5},
+                    "modalities": {"custom": {"delta": {"reading": 0.2, "different": 0.2, "no_match": 0.2}}},
+                }
+            ],
+        },
+    }
+    data = prepare_workspace(result, {}, xai_task_aliases={"station_xai": "station"})
+    assert len(data["predictions"]) == 2
+    by_output = {item["output"]: item.get("prediction") for item in data["xai"]}
+    assert by_output == {"reading": 0, "different": None, "no_match": None}
+
+
 def test_conflicting_partial_records_of_same_id_are_not_combined_into_a_vector():
     result = {
         "predictions": {
@@ -324,8 +351,13 @@ def test_scoped_prediction_uses_matching_final_task_name_without_regrouping(vari
     baseline = deepcopy(result)
     baseline["predictions"].pop("prediction_scope")
     expected = prepare_workspace(baseline, {})
-    actual = prepare_workspace(result, {})
+    actual = prepare_workspace(result, {}, xai_task_aliases={"Ambivalence": "ambivalence"})
     assert actual["predictions"][0]["label"] == label
     expected["predictions"][0]["label"] = label
+    expected["predictions"][0]["task"] = actual["predictions"][0]["task"]
+    if label == "Ambivalence":
+        for group in expected["xai"]:
+            group["prediction"] = 0
+
     assert actual == expected
     assert result == original

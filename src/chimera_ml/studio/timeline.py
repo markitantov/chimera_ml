@@ -1,5 +1,6 @@
 """Packaged presentation assets and interval data for the Plotly workspace."""
 
+import json
 from importlib import resources
 from typing import Any
 
@@ -14,9 +15,25 @@ def render_template(template_name: str, context: dict[str, Any]) -> str:
     return environment.get_template(template_name).render(**context)
 
 
+def load_studio_locales() -> dict[str, dict[str, str]]:
+    """Read the built-in locales from the installed Studio package."""
+    directory = resources.files("chimera_ml.studio").joinpath("assets", "locales")
+    return {
+        language: json.loads(directory.joinpath(f"{language}.json").read_text(encoding="utf-8"))
+        for language in ("en", "ru")
+    }
+
+
 def load_timeline_js() -> str:
-    """Load browser synchronization code from package resources."""
-    return resources.files("chimera_ml.studio").joinpath("assets", "js", "timeline.js").read_text(encoding="utf-8")
+    """Assemble Gradio's browser callback from local package resources."""
+    directory = resources.files("chimera_ml.studio").joinpath("assets", "js")
+    modules = "\n".join(
+        directory.joinpath(name).read_text(encoding="utf-8") for name in ("localization.js", "analysis.js", "charts.js")
+    )
+    source = directory.joinpath("timeline.js").read_text(encoding="utf-8")
+    return source.replace("// __STUDIO_MODULES__", modules).replace(
+        "__STUDIO_LOCALES__", json.dumps(load_studio_locales())
+    )
 
 
 def load_studio_css() -> str:

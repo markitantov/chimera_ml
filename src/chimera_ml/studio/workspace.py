@@ -1,6 +1,8 @@
 """Prepare immutable raw and aggregated timeline views for the shared workspace."""
 
 import json
+import re
+from html import unescape
 from typing import Any
 
 from .aggregation import aggregate_intervals, finite_number
@@ -9,7 +11,9 @@ from .timeline import humanize_output, render_template
 from .xai import extract_xai_sample_ranges, iter_xai_values
 
 
-def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[str, Any]:
+def prepare_workspace(
+    result: dict[str, Any], waveform: dict[str, Any], *, xai_task_aliases: dict[str, str] | None = None
+) -> dict[str, Any]:
     """Prepare semantic groups in Python; JavaScript only selects and renders views."""
     predictions = result.get("predictions") or {}
     prediction_metadata = predictions.get("output_metadata", {}) if isinstance(predictions, dict) else {}
@@ -68,6 +72,7 @@ def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[
             group = tasks.setdefault(
                 key,
                 {
+                    "task": display_task,
                     "label": humanize_output(display_task.removesuffix("_probs").removesuffix("_pred")),
                     "unit": unit,
                     "semantics": semantics,
@@ -149,7 +154,7 @@ def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[
                     key,
                     {
                         "output": output,
-                        "task": meta.get("task", "Model outputs"),
+                        "task": meta.get("task"),
                         "label": meta.get("label", humanize_output(output)),
                         "unit": unit,
                         "policy": policy,
@@ -213,6 +218,21 @@ def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[
             for key in ("unit", "policy", "semantics"):
                 record.pop(key, None)
 
+    # Match source task identifiers, keeping independent outputs and score groups
+    # intact. A shared task alone cannot resolve multiple prediction groups.
+    for explanation in xai_groups.values():
+        task = explanation["task"]
+        if not task:
+            continue
+
+        task = (xai_task_aliases or {}).get(task, task)
+        candidates = [index for index, group in enumerate(groups) if group["task"] == task]
+        if len(candidates) > 1:
+            candidates = [index for index in candidates if explanation["output"] in groups[index]["labels"]]
+
+        if len(candidates) == 1:
+            explanation["prediction"] = candidates[0]
+
     for group in [*groups, *xai_groups.values()]:
         group.pop("semantics", None)
 
@@ -235,11 +255,60 @@ def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[
     }
 
 
-def render_workspace(workspace: dict[str, Any], waveform: dict[str, Any]) -> str:
+def render_workspace(
+    workspace: dict[str, Any],
+    waveform: dict[str, Any],
+    translations: dict[str, Any] | None = None,
+    *,
+    overview: str = "",
+) -> str:
     """Render the shared timeline and its controls with escaped serialized data."""
     data = {
         **(workspace or prepare_workspace({}, {})),
         "waveform": {key: waveform[key] for key in ("peaks", "status", "fps") if key in waveform},
         "duration": max(workspace.get("duration", 0), waveform.get("duration", 0)),
     }
+    if translations:
+        used: dict[str, set[str]] = {
+            "tasks": set(),
+            "axes": set(),
+            "outputs": set(),
+            "classes": set(),
+            "units": set(),
+            "modalities": set(),
+        }
+        for prediction in data["predictions"]:
+            used["tasks"].add(prediction["task"])
+            used["axes"].add(prediction["task"])
+            used["units"].add(prediction["unit"])
+            if prediction["probability"]:
+                used["classes"].update(output.rsplit(".", 1)[-1] for output in prediction["labels"])
+            else:
+                used["outputs"].update(prediction["labels"])
+
+        for explanation in data["xai"]:
+            used["tasks"].add(explanation["task"])
+            used["outputs"].add(explanation["output"])
+            used["classes"].add(explanation["label"])
+            used["units"].add(explanation["unit"])
+            used["modalities"].update(explanation["modalities"])
+
+        for category, identifier in re.findall(r'data-label-kind="([a-z]+)" data-label-id="([^"]*)"', overview):
+            if category in used:
+                used[category].add(unescape(identifier))
+
+        localized = {}
+        for language, categories in translations.items():
+            labels = {}
+            for category, values in categories.items():
+                selected = {key: value for key, value in values.items() if key in used[category]}
+                if selected:
+                    labels[category] = selected
+
+            if labels:
+                localized[language] = labels
+
+        if localized:
+            data["translations"] = localized
+
     return render_template("workspace.html", {"workspace_json": json.dumps(data, separators=(",", ":"))})

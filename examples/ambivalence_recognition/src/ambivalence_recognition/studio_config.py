@@ -11,4 +11,9 @@ except ModuleNotFoundError:
 INFERENCE_CONFIG = (
     "Ambivalence Recognition",
     inference_config,
+    {
+        "display_names": {"ru": "Распознавание амбивалентности"},
+        "xai_task_aliases": {"Ambivalence": "ambivalence"},
+        "translations": {"ru": {"tasks": {"ambivalence": "Амбивалентность", "Ambivalence": "Амбивалентность"}}},
+    },
 )

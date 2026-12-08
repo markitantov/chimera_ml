@@ -97,3 +97,32 @@ from importlib.resources import files
 
 INFERENCE_CONFIG = ("My task", files("my_plugin.configs").joinpath("inference.yaml"))
 ```
+
+The two-item form remains valid. Add an optional dictionary as the third item to supply presentation metadata for this configuration:
+
+```python
+INFERENCE_CONFIG = (
+    "Weather station",
+    files("my_plugin.configs").joinpath("inference.yaml"),
+    {
+        "display_names": {"ru": "Метеостанция"},
+        "xai_task_aliases": {"station_weather": "weather"},
+        "translations": {
+            "ru": {
+                "tasks": {"weather": "Погода"},
+                "outputs": {"index": "Индекс станции"},
+                "classes": {"Clear": "Ясно"},
+                "units": {"sensor marks": "деления датчика"},
+                "modalities": {"barometer": "Барометр"},
+                "axes": {"weather": "Вероятность ясной погоды"},
+            }
+        },
+    },
+)
+```
+
+Use the original output metadata identifiers as dictionary keys. For `tasks` and `axes`, use the source `task` in prediction output metadata, or the task inferred from the source field path when absent. Task titles in Overview use final result field paths. `outputs` uses the full regression output key or the raw flattened XAI output key, including numeric keys written as strings. `classes` uses the original class key in prediction data and the declared class label in XAI metadata. `units` and `modalities` use the source unit and modality keys. `axes` customizes the prediction quantity name. Studio supplies the unit from the data.
+
+Studio associates XAI with predictions by exact source task identifier. Use `xai_task_aliases` when the two metadata sources give different identifiers for the same task. Where several independent prediction groups share one task, an XAI output is attached only if its source output key identifies a single group. Remaining XAI groups are available under a separate **XAI only** entry in **Task**. The selector drives both timelines and Segments. **XAI output / class** refines the explanation only.
+
+The optional fields can be partial. Studio uses source display names when a translation is missing, with built-in translations for shared interface terms and units in their respective contexts. Class labels and model-generated text retain their source wording unless the plugin explicitly translates the class. Metadata is scoped to the current inference configuration. Malformed presentation fields produce a discovery diagnostic and fall back to available labels. Local YAML and explicit `--config-path` work without metadata. An identical installed YAML supplies metadata to a matching explicit path while the explicit path remains the inference input.

@@ -1,15 +1,15 @@
-<div class="studio-navigation-footer" role="region" aria-label="Video navigation">
+<div class="studio-navigation-footer" role="region" aria-label="Video navigation" data-i18n-aria-label="playback.video_navigation">
   <div class="studio-dock-inner">
-    <div class="studio-frame"><canvas data-studio-frame width="128" height="72" aria-label="Current video frame"></canvas><output data-studio-current-time>0.00 s</output></div>
+    <div class="studio-frame"><canvas data-studio-frame width="128" height="72" aria-label="Current video frame" data-i18n-aria-label="playback.current_video_frame"></canvas><output data-studio-current-time>0.00 s</output></div>
     <div class="studio-navigation-track">
-      <canvas data-studio-waveform role="slider" tabindex="0" aria-label="Playback position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
-      <div class="studio-range-navigation"><div class="studio-range-track"><div data-studio-range-window></div><input type="range" min="0" max="1" step="0.0001" value="0" data-studio-pan aria-label="Visible range"></div><output data-studio-range></output></div>
+      <canvas data-studio-waveform role="slider" tabindex="0" aria-label="Playback position" data-i18n-aria-label="playback.playback_position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
+      <div class="studio-range-navigation"><div class="studio-range-track"><div data-studio-range-window></div><input type="range" min="0" max="1" step="0.0001" value="0" data-studio-pan aria-label="Visible range" data-i18n-aria-label="playback.visible_range"></div><output data-studio-range></output></div>
     </div>
     <div class="studio-dock-controls">
       <button type="button" class="studio-play-button" data-studio-play aria-label="Play" title="Play">▶</button>
-      <div class="studio-drag-controls" role="group" aria-label="Timeline interaction"><button type="button" data-studio-drag="zoom" aria-pressed="true" data-i18n="Zoom">Zoom</button><button type="button" data-studio-drag="pan" aria-pressed="false" data-i18n="Pan">Pan</button></div>
-      <label class="studio-check"><input type="checkbox" data-studio-follow checked><span data-i18n="Follow">Follow</span></label>
-      <button type="button" data-studio-reset><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span data-i18n="Reset zoom">Reset zoom</span></button>
+      <div class="studio-drag-controls" role="group" aria-label="Timeline interaction" data-i18n-aria-label="playback.timeline_interaction"><button type="button" data-studio-drag="zoom" aria-pressed="true" data-i18n="playback.zoom">Zoom</button><button type="button" data-studio-drag="pan" aria-pressed="false" data-i18n="playback.pan">Pan</button></div>
+      <label class="studio-check"><input type="checkbox" data-studio-follow checked><span data-i18n="playback.follow">Follow</span></label>
+      <button type="button" data-studio-reset><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span data-i18n="playback.reset_zoom">Reset zoom</span></button>
     </div>
   </div>
 </div>

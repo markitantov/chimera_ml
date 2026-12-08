@@ -200,7 +200,7 @@ def test_run_inference_cleans_work_dir_when_result_serialization_fails(tmp_path:
     work_root = tmp_path / "runs"
     work_root.mkdir()
     monkeypatch.setattr(
-        studio_inference, "prepare_workspace", lambda *args: (_ for _ in ()).throw(RuntimeError("serialize"))
+        studio_inference, "prepare_workspace", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("serialize"))
     )
 
     with pytest.raises(RuntimeError, match="serialize"):

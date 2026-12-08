@@ -1,5 +1,6 @@
 """Gradio application for Chimera ML Studio."""
 
+import json
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,7 @@ from .predictions import render_prediction_overview
 from .timeline import (
     load_studio_css,
     load_studio_head,
+    load_studio_locales,
     load_timeline_js,
     render_template,
 )
@@ -24,25 +26,25 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
     except ImportError as exc:
         raise RuntimeError("Studio requires Gradio. Install it with: pip install 'chimera-ml[studio]'") from exc
 
-    choices, diagnostics = discover_tasks(config_paths, search_root=search_root)
+    metadata: dict[str, Any] = {}
+    choices, diagnostics = discover_tasks(config_paths, search_root=search_root, metadata=metadata)
     initial_config = choices[0][1] if choices else None
 
     empty_waveform = {"peaks": [], "status": "Upload a video to inspect its audio track."}
 
     available = {path for _, path in choices}
+    english = load_studio_locales()["en"]
 
     def render_status(phase: str, error: str = "", reason: str = "") -> str:
-        labels = {
-            "waiting": "Waiting for video",
-            "select": "Select an inference task",
-            "unavailable": "No inference tasks installed",
-            "preparing": "Preparing video…",
-            "ready": "Ready",
-            "running": "Running inference…",
-            "previous_run": "Previous run active…",
-            "complete": "Inference complete",
-            "error": "Error",
-        }
+        key = "status." + {
+            "waiting": "waiting_for_video",
+            "select": "select_an_inference_task",
+            "unavailable": "no_inference_tasks_installed",
+            "preparing": "preparing_video",
+            "running": "running_inference",
+            "previous_run": "previous_run_active",
+            "complete": "inference_complete",
+        }.get(phase, phase)
         reason = reason or (diagnostics[0] if phase == "error" and diagnostics else "")
         line = reason.split("\n", 1)[0].strip()
         if len(line) > 160:
@@ -50,7 +52,14 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
 
         return render_template(
             "status.html",
-            {"phase": phase, "label": labels[phase], "reason": line, "error": error, "diagnostics": diagnostics},
+            {
+                "phase": phase,
+                "key": key,
+                "label": english[key],
+                "reason": line,
+                "error": error,
+                "diagnostics": diagnostics,
+            },
         )
 
     initial_phase = "waiting" if choices else "error" if diagnostics else "unavailable"
@@ -109,10 +118,18 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         session["running"] = True
         try:
             yield gr.skip(), gr.skip(), render_status("running"), gr.update(interactive=False)
-            result = run_inference(input_path, config_path, device=device)
+            display_metadata = metadata.get(config_path, {})
+            result = run_inference(
+                input_path, config_path, device=device, xai_task_aliases=display_metadata.get("xai_task_aliases")
+            )
             outputs = (
                 result["overview"],
-                render_workspace(result["workspace"], session["waveform"]),
+                render_workspace(
+                    result["workspace"],
+                    session["waveform"],
+                    display_metadata.get("translations"),
+                    overview=result["overview"],
+                ),
                 render_status("complete"),
             )
         except Exception as exc:
@@ -145,7 +162,17 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             }
         )
         with gr.Row(elem_classes="studio-topbar"):
-            gr.HTML(render_template("header.html", {}), elem_id="studio-brand")
+            gr.HTML(
+                render_template(
+                    "header.html",
+                    {
+                        "config_names": json.dumps(
+                            [[label, metadata.get(path, {}).get("display_names", {})] for label, path in choices]
+                        )
+                    },
+                ),
+                elem_id="studio-brand",
+            )
             config = gr.Dropdown(
                 choices=choices or [("—", "")],
                 value=initial_config if choices else "",
@@ -180,7 +207,8 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 '<path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z" '
                 'fill="none" stroke="currentColor" stroke-width="1.7"/></svg></button>'
                 '<button type="button" data-studio-language aria-label="Switch language" '
-                'title="Switch language">EN</button>'
+                'data-i18n-aria-label="settings.switch_language" title="Switch language" '
+                'data-i18n-title="settings.switch_language">EN</button>'
                 "</div>",
                 elem_id="studio-preferences",
             )
@@ -192,10 +220,10 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             ):
                 if not choices and not diagnostics:
                     gr.HTML(
-                        '<p><span data-i18n="Install an example plugin to run inference.">'
+                        '<p><span data-i18n="help.install_plugin">'
                         "Install an example plugin to run inference.</span> "
                         '<a href="https://chimera-ml.readthedocs.io/en/latest/inference/studio/" '
-                        'data-i18n="Studio Quick Start">Studio Quick Start</a></p>'
+                        'data-i18n="help.studio_quick_start">Studio Quick Start</a></p>'
                     )
 
                 with gr.Row(elem_classes="studio-main-area"):
@@ -207,7 +235,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
 
                 gr.HTML(
                     '<button type="button" class="studio-screen-nav studio-primary-cta" '
-                    'data-studio-section="analysis"><span data-i18n="View analysis">View analysis</span>'
+                    'data-studio-section="analysis"><span data-i18n="nav.view_analysis">View analysis</span>'
                     '<span class="studio-nav-circle" aria-hidden="true">↓</span></button>',
                     elem_id="studio-overview-nav",
                 )

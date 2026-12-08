@@ -23,7 +23,12 @@ def discover_inference_configs(search_root: str | Path = "examples") -> list[str
 
 
 def run_inference(
-    input_path: str | Path, config_path: str | Path, *, device: str = "auto", work_dir_root: str | Path | None = None
+    input_path: str | Path,
+    config_path: str | Path,
+    *,
+    device: str = "auto",
+    work_dir_root: str | Path | None = None,
+    xai_task_aliases: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Run one existing inference pipeline in a fresh working directory."""
     input_file = Path(input_path)
@@ -93,5 +98,6 @@ def run_inference(
                     "timeline_duration": duration_sec,
                 },
                 {},
+                xai_task_aliases=xai_task_aliases,
             ),
         }

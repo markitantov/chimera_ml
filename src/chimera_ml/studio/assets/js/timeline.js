@@ -9,85 +9,41 @@
   stage.dataset.screen = 'overview';
   analysisScreen.inert = true;
   const state = shell.__chimeraStudioSync = {charts: [], mode: 'aggregated', range: null, time: 0, rawID: null, follow: true, revision: 0, tab: 'timeline', language: 'en', drag: 'zoom'};
-  const ru = {
-    'Multimodal model analysis': 'Мультимодальный анализ', 'Inference configuration': 'Конфигурация',
-    'Device': 'Устройство', 'Run inference': 'Запустить', 'Ready': 'Готово к запуску', 'Waiting for video': 'Ожидание видео',
-    'Running inference…': 'Выполняется распознавание…', 'Inference complete': 'Распознавание завершено', 'Error': 'Ошибка',
-    'Previous run active…': 'Предыдущий запуск идёт…', 'Preparing video…': 'Подготовка видео…',
-    'Details': 'Подробности', 'Task discovery diagnostics': 'Диагностика обнаружения задач',
-    'View analysis': 'К анализу', 'Back to overview': 'К обзору',
-    'Source video': 'Исходное видео', 'Timeline': 'Графики', 'Segments': 'Сегменты',
-    'Time windows': 'Временные окна', 'Aggregated': 'Агрегированные', 'Raw': 'Исходные', 'Task': 'Задача', 'XAI task': 'Задача XAI', 'XAI output / class': 'Выход / класс XAI',
-    'Prediction timeline': 'Динамика предсказаний', 'XAI timeline': 'Динамика XAI', 'Zoom': 'Масштаб', 'Pan': 'Сдвиг',
-    'Follow': 'Следовать', 'Reset zoom': 'Сброс масштаба', 'Play': 'Воспроизвести', 'Pause': 'Пауза',
-    'Playback position': 'Позиция воспроизведения', 'Visible range': 'Видимый диапазон', 'Video navigation': 'Навигация по видео',
-    'Current video frame': 'Текущий кадр видео', 'Analysis view': 'Представление анализа', 'Timeline interaction': 'Управление графиками',
-    'Switch color theme': 'Переключить тему', 'Switch language': 'Переключить язык', 'Light theme': 'Светлая тема', 'Dark theme': 'Тёмная тема',
-    'Segment': 'Сегмент', 'Unlinked sample': 'Несвязанное наблюдение', 'No segments': 'Нет сегментов', 'No outputs': 'Нет результатов', 'Unavailable': 'Недоступно',
-    'No prediction observation at this time for the selected sample.': 'В этом интервале нет предсказания для выбранного сегмента.',
-    'No XAI observation at this time for the selected sample.': 'В этом интервале нет XAI для выбранного сегмента.',
-    'No final predictions available.': 'Итоговое предсказание пока недоступен.', 'No XAI artifacts available for this inference.': 'Для этого запуска нет XAI.',
-    'Gender': 'Пол', 'Age': 'Возраст', 'Emotion': 'Эмоции', 'Sentiment': 'Тональность', 'Ambivalence': 'Амбивалентность',
-    'Video-level prediction': 'Предсказание для всего видео', 'Model outputs': 'Выходы модели', 'Prediction scope': 'Область предсказания',
-    'Text': 'Текст', 'Transcript': 'Транскрипция', 'Audio': 'Аудио', 'Video': 'Видео', 'Image': 'Изображение', 'Face': 'Лицо', 'Scene': 'Сцена',
-    'years': 'лет', 'Probability': 'Вероятность', 'probability': 'вероятность', 'unit unspecified': 'единица не задана', 'model units': 'единицы модели',
-    'model units, unspecified': 'единицы модели, не заданы', 'logits': 'логиты',
-    'pre-sigmoid age score': 'оценка возраста до сигмоиды', 'Age before sigmoid × 100': 'Возраст до сигмоиды × 100', 'Unit not provided': 'Единица не задана', 'Value': 'Значение',
-    'Signed delta': 'Разность со знаком', 'Baseline': 'Исходное', 'Ablated': 'После вмешательства', 'active': 'активных',
-    'valid samples': 'валидных наблюдений', 'Evaluated': 'Вычислено', 'Unsupported': 'Не поддерживается',
-    'Already missing': 'Уже отсутствует', 'Missing': 'Отсутствует', 'Unknown': 'Неизвестно',
-    'Input unavailable': 'Вход недоступен', 'No input': 'Нет входа',
-    'No inference tasks installed': 'Нет установленных задач распознавания',
-    'Select an inference task': 'Выберите задачу распознавания',
-    'Install an example plugin to run inference.': 'Установите плагин примера для запуска распознавания.',
-    'Studio Quick Start': 'Быстрый старт Studio',
-    'Upload a video to inspect its audio track.': 'Загрузите видео для просмотра аудиодорожки.',
-    'No audio available.': 'Аудио недоступно.', 'Time, s': 'Время, с', 's': 'с', 'fps': 'кадр/с',
-    'This video has no audio track.': 'В этом видео нет аудиодорожки.',
-    'Media duration is unavailable.': 'Длительность видео недоступна.',
-    'Camera or microphone access was denied. Allow access in your browser and try again.': 'Доступ к камере или микрофону запрещён. Разрешите доступ в браузере и повторите попытку.',
-    'The source audio track could not be decoded.': 'Не удалось декодировать аудиодорожку.',
-    'Source audio, mono min/max amplitude envelope': 'Исходное аудио, монофоническая огибающая амплитуды min/max',
-    'Drop Video Here': 'Перетащите видео сюда', 'Click to Upload': 'Нажмите для загрузки',
-    'Upload': 'Загрузить', 'Clear': 'Очистить', 'Download': 'Скачать', 'Fullscreen': 'На весь экран',
-    'ORAGEN — Age & Gender': 'ORAGEN — Возраст и пол', 'Affective States Recognition': 'Распознавание аффективных состояний',
-    'Ambivalence Recognition': 'Распознавание амбивалентности', 'XAI without temporal boundaries': 'XAI без временных границ'
-  };
-  const t = value => {
-    const label = value === 'model units · unspecified' ? 'model units, unspecified' : value;
-    return state.language === 'ru' ? ru[label] || label : label;
-  };
+  // __STUDIO_MODULES__
+  const {
+    t, display, unitLabel, taskLabel, xaiLabel, predictionLabel, xaiStatus, number, modality, localize, waveformTitle
+  } = createStudioLocalization(shell, state, __STUDIO_LOCALES__);
   const token = name => getComputedStyle(shell).getPropertyValue('--studio-' + name).trim();
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]));
-  const pretty = name => t(String(name).replaceAll('_', ' ').replace(/^./, c => c.toUpperCase()));
-  const xaiLabel = label => label === 'Age · before sigmoid × 100' ? t('Age before sigmoid × 100') : label;
-  const number = (value, probability = false) => !Number.isFinite(value) ? t('Unavailable') : probability ? (value * 100).toFixed(1) + '%' : value.toLocaleString(state.language, {maximumFractionDigits: 3});
-  const modality = name => t(({audio: 'Audio', a_features: 'Audio', video: 'Video', image: 'Image', v_features: 'Video', text: 'Text', t_features: 'Text', face: 'Face', scene: 'Scene'})[name] || pretty(name));
-  const color = (name, index) => token(({audio: 'audio', a_features: 'audio', video: 'video', image: 'video', face: 'video', v_features: 'video', text: 'text-modality', t_features: 'text-modality'})[name] || ['audio', 'video', 'text-modality', 'positive', 'danger', 'series-6', 'series-7'][index % 7]);
+  const color = (name, index) => token(({audio: 'audio', video: 'video', image: 'video', face: 'video', text: 'text-modality'})[name] || ['audio', 'video', 'text-modality', 'positive', 'danger', 'series-6', 'series-7'][index % 7]);
   const query = name => state.host?.querySelector('[data-studio-' + name + ']') || footer.querySelector('[data-studio-' + name + ']');
   const options = (select, entries) => {
     const signature = JSON.stringify([state.language, entries]);
     if (select.dataset.options === signature) return;
 
     const previous = select.value;
-    select.replaceChildren(...(entries.length ? entries : [['', t('No outputs')]]).map(([value, label]) => new Option(label, String(value))));
+    select.replaceChildren(...(entries.length ? entries : [['', t('filter.no_outputs')]]).map(([value, label]) => new Option(label, String(value))));
     if (entries.some(([value]) => String(value) === previous)) select.value = previous;
 
     select.disabled = !entries.length;
     select.dataset.options = signature;
   };
-  const prediction = () => state.data?.predictions[Number(query('output')?.value)];
-  const explanation = () => state.data?.xai[Number(query('xai-output')?.value)];
+  const task = () => state.tasks?.find(item => item.id === query('output')?.value);
+  const prediction = () => state.data?.predictions[task()?.prediction];
+  const explanation = () => {
+    const value = query('xai-output')?.value;
+    return value ? state.data?.xai[Number(value)] : undefined;
+  };
   const contains = record => record.start === record.end ? Math.abs(state.time - record.start) < 1e-7 : state.time >= record.start && (state.time < record.end || state.time === record.end && record.end === state.data.final_boundary);
   const recordID = (record, index) => state.mode === 'aggregated' ? 'range:' + record.start + ':' + record.end : record.sample_id == null ? 'anonymous:' + index : 'id:' + record.sample_id;
   const records = () => prediction()?.[state.mode] || Object.values(explanation()?.modalities || {})[0]?.[state.mode] || [];
   const summary = record => {
     const pred = prediction();
     const finite = Object.entries(record.values).filter(([, value]) => Number.isFinite(value));
-    if (!finite.length) return t('Unavailable');
+    if (!finite.length) return t('result.unavailable');
 
     const winner = pred?.probability ? finite.reduce((a, b) => b[1] > a[1] ? b : a) : finite[0];
-    return pred?.probability ? (pred.labels[winner[0]] || winner[0]) + ' ' + number(winner[1], true) : number(winner[1]) + ' ' + t(pred?.unit || explanation()?.unit || '');
+    return pred?.probability ? predictionLabel(pred, winner[0]) + ' ' + number(winner[1], true) : number(winner[1]) + ' ' + unitLabel(pred?.unit || explanation()?.unit || '');
   };
   const updateSummary = () => {
     const chip = shell.querySelector('.studio-analysis-summary');
@@ -104,9 +60,9 @@
       const duration = state.video?.duration;
       const fps = state.data?.waveform.fps;
       const media = [];
-      if (Number.isFinite(duration) && duration > 0) media.push(duration.toFixed(2) + ' ' + t('s'));
+      if (Number.isFinite(duration) && duration > 0) media.push(duration.toFixed(2) + ' ' + t('unit.s'));
 
-      if (Number.isFinite(fps) && fps > 0) media.push(String(Number(fps.toFixed(2))) + ' ' + t('fps'));
+      if (Number.isFinite(fps) && fps > 0) media.push(String(Number(fps.toFixed(2))) + ' ' + t('unit.fps'));
 
       if (media.length) values.push(media.join(', '));
     }
@@ -120,40 +76,6 @@
     }
 
     chip.hidden = !hasResults;
-  };
-  const localize = () => {
-    shell.querySelectorAll('[data-i18n]').forEach(element => {
-      const text = t(element.dataset.i18n);
-      if (element.textContent !== text) element.textContent = text;
-    });
-    const reverse = Object.fromEntries(Object.entries(ru).map(([en, translated]) => [translated, en]));
-    shell.querySelectorAll('[aria-label], [title]').forEach(element => {
-      if (element.closest('.js-plotly-plot')) return;
-
-      for (const attr of ['aria-label', 'title']) {
-        const value = element.getAttribute(attr);
-        const original = reverse[value] || value;
-        if (value && ru[original] && value !== t(original)) element.setAttribute(attr, t(original));
-      }
-    });
-    shell.querySelectorAll('#studio-run, #studio-config span, #studio-device span, #studio-video label, #studio-video span, #studio-video button, .studio-empty-overview, .studio-empty-xai, .studio-overview-card h3, .studio-result-value small, .studio-overview-card > .studio-muted, [role="option"], .studio-xai-overview h3').forEach(element => {
-      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-      while (walker.nextNode()) {
-        const node = walker.currentNode, value = node.textContent.trim();
-        const original = reverse[value] || value;
-        if (ru[original] && value !== t(original)) node.textContent = node.textContent.replace(value, t(original));
-      }
-    });
-    const language = shell.querySelector('[data-studio-language]');
-    if (language.textContent !== state.language.toUpperCase()) language.textContent = state.language.toUpperCase();
-    const dark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
-    const button = shell.querySelector('[data-studio-theme]');
-    button.title = button.ariaLabel = t(dark ? 'Light theme' : 'Dark theme');
-    const icon = dark ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>' : '<path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/>';
-    if (button.dataset.dark !== String(dark)) {
-      button.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">' + icon + '</svg>';
-      button.dataset.dark = String(dark);
-    }
   };
   const seek = target => {
     if (!state.video || !Number.isFinite(target)) return;
@@ -207,8 +129,8 @@
     context.moveTo(playhead, 0); context.lineTo(playhead, height); context.stroke();
     canvas.setAttribute('aria-valuemax', String(state.duration));
     canvas.setAttribute('aria-valuenow', String(state.time));
-    canvas.setAttribute('aria-valuetext', state.time.toFixed(2) + ' ' + t('s'));
-    canvas.title = t(state.data.waveform.status || 'No audio available.');
+    canvas.setAttribute('aria-valuetext', state.time.toFixed(2) + ' ' + t('unit.s'));
+    canvas.title = waveformTitle(state.data.waveform.status);
     const frame = query('frame'), frameContext = frame.getContext('2d');
     const frameWidth = Math.max(1, Math.round(frame.clientWidth * ratio));
     const frameHeight = Math.max(1, Math.round(frame.clientHeight * ratio));
@@ -231,7 +153,7 @@
       play.innerHTML = label === 'Pause' ? '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>' : '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M6 4l14 8-14 8z"/></svg>';
       play.dataset.icon = label;
     }
-    play.title = play.ariaLabel = t(label);
+    play.title = play.ariaLabel = t('playback.' + label.toLowerCase());
     play.disabled = !state.video;
   };
   const update = event => {
@@ -258,174 +180,35 @@
       cursor.style.top = chart.plot._fullLayout.yaxis._offset + 'px';
       cursor.style.height = chart.plot._fullLayout.yaxis._length + 'px';
     });
-    query('current-time').textContent = state.time.toFixed(2) + ' ' + t('s');
-    query('range').textContent = range[0].toFixed(2) + '–' + range[1].toFixed(2) + ' ' + t('s') + ', ' + (state.duration / (range[1] - range[0])).toFixed(1) + '×';
+    query('current-time').textContent = state.time.toFixed(2) + ' ' + t('unit.s');
+    query('range').textContent = range[0].toFixed(2) + '–' + range[1].toFixed(2) + ' ' + t('unit.s') + ', ' + (state.duration / (range[1] - range[0])).toFixed(1) + '×';
     query('pan').value = state.duration > range[1] - range[0] ? range[0] / (state.duration - (range[1] - range[0])) : 0;
     query('pan').disabled = range[1] - range[0] >= state.duration;
     query('range-window').style.left = (state.duration ? range[0] / state.duration * 100 : 0) + '%';
     query('range-window').style.width = (state.duration ? (range[1] - range[0]) / state.duration * 100 : 100) + '%';
     navigation();
-    const all = records();
-    const point = all.findIndex(record => record.start === record.end && contains(record));
-    if (point >= 0 && state.time !== previousTime) state.rawID = recordID(all[point], point);
-
-    const selected = all.find((record, index) => recordID(record, index) === state.rawID);
-    if (!selected || !contains(selected)) {
-      const index = all.findIndex(contains);
-      state.rawID = index >= 0 ? recordID(all[index], index) : null;
-    }
-
-    query('segments').querySelectorAll('[data-segment-id]').forEach(button => {
-      const current = button.dataset.segmentId === state.rawID;
-      if (button.getAttribute('aria-current') !== String(current)) button.setAttribute('aria-current', String(current));
-    });
-    const pred = prediction(), xai = explanation(), raw = state.mode === 'raw';
-    const shown = (pred?.[state.mode] || []).filter((record, index) => contains(record) && recordID(record, index) === state.rawID);
-    const selectedIndex = all.findIndex((record, index) => recordID(record, index) === state.rawID);
-    query('segment-heading').textContent = selectedIndex < 0 ? t('No segments') : t('Segment') + ' ' + (selectedIndex + 1) + ' (' + all[selectedIndex].start + '–' + all[selectedIndex].end + ' ' + t('s') + ')';
-    const predictionHTML = shown.length ? shown.map(record => {
-      const heading = '<p class="studio-baseline">' + escape(summary(record)) + (raw ? '' : '<br>' + record.active_count + ' ' + t('active') + ', ' + record.valid_count + ' ' + t('valid samples')) + '</p>';
-      return heading + Object.entries(record.values).map(([output, value]) => pred.probability
-        ? '<div class="studio-probability-row"><span>' + escape(pred.labels[output]) + '</span><span class="studio-probability-track"><span style="width:' + (Number.isFinite(value) ? value * 100 : 0) + '%"></span></span><strong title="' + value + '">' + number(value, true) + '</strong></div>'
-        : '<div class="studio-segment-row"><span>' + escape(t(pred.labels[output])) + '</span><strong title="' + value + '">' + number(value) + ' ' + escape(t(pred.unit)) + '</strong></div>').join('');
-    }).join('') : '<p class="studio-muted">' + t('No prediction observation at this time for the selected sample.') + '</p>';
-    if (query('current-predictions').innerHTML !== predictionHTML) query('current-predictions').innerHTML = predictionHTML;
-
-    const text = (state.data.texts || []).filter(contains).map(item => item.text || '').filter(Boolean).join('\n');
-    if (query('current-text').textContent !== text) query('current-text').textContent = text;
-
-    const rows = Object.entries(xai?.modalities || {}).flatMap(([name, item]) => item[state.mode].filter((record, index) => contains(record) && recordID(record, index) === state.rawID).map(record => ({name, record, value: (!raw || record.status === 'evaluated') ? record.values[xai.output] : null})));
-    const scale = Math.max(1e-9, ...rows.map(row => Math.abs(row.value || 0)));
-    const xaiHTML = rows.length ? '<p class="studio-baseline">' + escape(xaiLabel(xai.label)) + '<br>' + escape(t(xai.unit)) + ', ' + escape(xai.policy) + '</p>' + rows.map(({name, record, value}, index) => {
-      const width = Number.isFinite(value) ? Math.abs(value) / scale * 48 : 0;
-      const baseline = record.baseline?.[xai.output], ablated = record.ablated?.[xai.output];
-      const statuses = raw ? [{status: record.status, reason: record.reason}] : record.statuses;
-      const details = statuses.map(item => pretty(item.status) + (item.reason ? ': ' + t(item.reason) : '')).join('; ');
-      return '<div class="studio-delta-row"><span>' + escape(modality(name)) + '</span><span class="studio-delta-track"><span class="studio-delta-fill" style="left:' + (value < 0 ? 50 - width : 50) + '%;width:' + width + '%;background:' + color(name, index) + '"></span></span><strong title="' + value + '">' + (value > 0 ? '+' : '') + number(value) + '</strong><span class="studio-delta-status">' + record.start + '–' + record.end + ' ' + t('s') + '<br>' + (raw ? escape(details) : record.valid_count + '/' + record.active_count + ' ' + t('valid samples') + (details ? '<br>' + escape(details) : '')) + '<br>' + t('Baseline') + ' ' + number(baseline) + ', ' + t('Ablated') + ' ' + number(ablated) + ' ' + escape(t(xai.unit)) + '</span></div>';
-    }).join('') : '<p class="studio-muted">' + t('No XAI observation at this time for the selected sample.') + '</p>';
-    if (query('current-xai').innerHTML !== xaiHTML) query('current-xai').innerHTML = xaiHTML;
-  };
-  const axisTitleFont = {family: 'system-ui, sans-serif', size: 14};
-  const axisTitleMeasure = document.createElement('canvas').getContext('2d');
-  axisTitleMeasure.font = axisTitleFont.size + 'px ' + axisTitleFont.family;
-  const wrapAxisTitle = (title, height, margin) => {
-    // The title sits beside the plot, centered on its Y axis.
-    const availableWidth = height - Math.abs(margin.t - margin.b) - 6;
-    const lines = [];
-    for (const word of title.split(' ')) {
-      const current = lines.at(-1);
-      const candidate = current ? current + ' ' + word : word;
-      if (current && axisTitleMeasure.measureText(candidate).width <= availableWidth) {
-        lines[lines.length - 1] = candidate;
-      } else {
-        lines.push(word);
-      }
-    }
-
-    return lines.map(escape).join('<br>');
-  };
-  const draw = chart => {
-    const revision = chart.drawRevision = (chart.drawRevision || 0) + 1;
-    const pred = prediction(), xai = explanation();
-    const streams = chart.kind === 'prediction' ? Object.keys(pred?.labels || {}).map(output => ({name: pred.probability ? pred.labels[output] : t(pred.labels[output]), output, records: pred[state.mode]})) : Object.entries(xai?.modalities || {}).map(([name, item]) => ({name: modality(name), modality: name, output: xai.output, records: item[state.mode]}));
-    const probability = chart.kind === 'prediction' && pred?.probability;
-    const unit = t((chart.kind === 'prediction' ? pred?.unit : xai?.unit) || 'model units');
-    const axisTitle = chart.kind === 'prediction'
-      ? (pred ? t(probability && pred.label !== 'Gender' ? 'Probability' : pred.label) + ', ' + (probability ? '%' : unit) : t('Value'))
-      : t('Signed delta') + ', ' + unit;
-    const hoverUnit = chart.kind === 'xai' ? axisTitle : unit;
-    const entries = streams.map((stream, index) => {
-      const x = [], y = [], customdata = [];
-      stream.records.forEach((record, recordIndex) => {
-        const value = record.values[stream.output];
-        if (!Number.isFinite(value) || state.mode === 'raw' && record.status && record.status !== 'evaluated') return;
-
-        const segmentIndex = records().findIndex((sample, index) => recordID(sample, index) === recordID(record, recordIndex) && sample.start === record.start && sample.end === record.end);
-        const detail = [record.start, record.end, (segmentIndex >= 0 ? t('Segment') + ' ' + (segmentIndex + 1) : t('Unlinked sample')) + (state.mode === 'raw' ? '' : ', ' + record.valid_count + '/' + record.active_count + ' ' + t('valid samples'))];
-        x.push(record.start); y.push(value); customdata.push(detail);
-        if (record.end !== record.start) {x.push(record.end); y.push(value); customdata.push(detail);}
-
-        x.push(null); y.push(null); customdata.push(null);
-      });
-      const key = (chart.kind === 'prediction' ? query('output').value : query('xai-output').value) + '-' + index;
-      return {type: 'scatter', mode: 'lines+markers', x, y, customdata, name: stream.name, uid: key, visible: chart.hidden.has(key) ? 'legendonly' : true, connectgaps: false, line: {color: color(stream.modality, index), width: 2}, marker: {size: 6, line: {color: token('surface'), width: 1}}, hovertemplate: '%{customdata[2]}<br>%{customdata[0]:.6f}–%{customdata[1]:.6f} ' + t('s') + '<br>%{y:' + (probability ? '.1%' : '.6f') + '} ' + escape(probability ? '' : hoverUnit) + '<extra>%{fullData.name}</extra>'};
-    });
-    chart.plot.closest('.studio-chart-section').querySelector('h3').title = axisTitle;
-    const wrap = chart.plot.parentElement;
-    chart.width = wrap.clientWidth;
-    chart.height = wrap.clientHeight;
-    const height = chart.height;
-    const margin = {l: 88, r: 20, t: chart.legendSpace ?? 26, b: 36};
-    const layout = {autosize: true, height, margin, paper_bgcolor: token('surface'), plot_bgcolor: token('surface'), font: {family: 'system-ui, sans-serif', size: 12, color: token('muted')}, xaxis: {range: state.range || [0, state.duration], title: {text: t('Time, s'), standoff: 4}, gridcolor: token('border'), zeroline: false, automargin: false}, yaxis: {title: {text: wrapAxisTitle(axisTitle, height, margin), font: axisTitleFont, standoff: 5}, fixedrange: true, automargin: false, gridcolor: token('border'), zeroline: true, zerolinecolor: token('muted'), ...(probability ? {range: [0, 1], tickformat: '.0%'} : {rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})}, showlegend: true, legend: {orientation: 'h', x: 0, y: 1, yanchor: 'bottom'}, hovermode: 'closest', dragmode: state.drag, uirevision: state.mode + ':' + query('output').value + ':' + query('xai-output').value};
-
-    return Plotly.react(chart.plot, entries, layout, {displayModeBar: false, showTips: false, responsive: false, scrollZoom: false}).then(async () => {
-      if (chart.drawRevision !== revision || !chart.plot.isConnected) return;
-
-      const legend = chart.plot.querySelector('.legend');
-      const legendSpace = legend ? Math.ceil(legend.getBBox().height) + 3 : 6;
-      if (legendSpace !== layout.margin.t) {
-        chart.legendSpace = legendSpace;
-        wrap.style.setProperty('--studio-legend-space', legendSpace + 'px');
-        chart.height = wrap.clientHeight;
-        await Plotly.relayout(chart.plot, {
-          'margin.t': legendSpace,
-          height: chart.height,
-          'yaxis.title.text': wrapAxisTitle(axisTitle, chart.height, {...margin, t: legendSpace})
-        });
-        if (chart.drawRevision !== revision || !chart.plot.isConnected) return;
-      }
-
-      if (!chart.linked) {
-        chart.plot.on('plotly_restyle', () => {
-          chart.plot.data.forEach(trace => {
-            if (trace.visible === 'legendonly') chart.hidden.add(trace.uid);
-            else chart.hidden.delete(trace.uid);
-          });
-        });
-        chart.plot.on('plotly_relayout', event => {
-          if (state.relayout) return;
-
-          const range = event['xaxis.range'] || (event['xaxis.range[0]'] != null ? [event['xaxis.range[0]'], event['xaxis.range[1]']] : null);
-          if (event['xaxis.autorange']) setRange([0, state.duration]);
-          else if (range) setRange(range);
-        });
-        chart.linked = true;
-      }
-
-      update();
+    updateStudioSegments({
+      state, previousTime, records, contains, recordID, prediction, explanation, query,
+      summary, predictionLabel, xaiLabel, unitLabel, xaiStatus, number, modality, color, t, escape
     });
   };
-  const redraw = () => {
+  const draw = createStudioChartRenderer({
+    state, query, prediction, explanation, records, recordID, setRange, update,
+    t, display, predictionLabel, unitLabel, modality, token, escape, color
+  });
+  const redraw = event => {
     if (!state.host) return;
 
-    const taskNames = state.data.predictions.map(item => t(item.label));
-    const taskOptions = taskNames.map((name, index) => {
-      if (taskNames.indexOf(name) === taskNames.lastIndexOf(name)) return name;
-
-      const item = state.data.predictions[index];
-      return name + ' (' + (item.probability ? '%' : t(item.unit)) + ')';
+    renderStudioAnalysisControls({
+      state, options, query, task, taskLabel, xaiLabel, unitLabel, records, recordID, summary, t, escape, seek, update
     });
-    options(query('output'), taskOptions.map((name, index) => [
-      index, taskOptions.indexOf(name) === taskOptions.lastIndexOf(name) ? name : name + ' #' + (index + 1)
-    ]));
-    options(query('xai-task'), [...new Set(state.data.xai.map(item => item.task))].map(task => [task, t(task)]));
-    options(query('xai-output'), state.data.xai.map((item, index) => [index, state.data.xai.filter(other => other.output === item.output).length > 1 ? xaiLabel(item.label) + ' (' + t(item.unit) + ', ' + item.policy + ')' : xaiLabel(item.label)]).filter(([index]) => state.data.xai[index].task === query('xai-task').value));
-    const list = query('segments');
-    const scroll = list.scrollTop;
-    list.replaceChildren(...records().map((record, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.dataset.segmentId = recordID(record, index);
-      button.innerHTML = '<strong>' + t('Segment') + ' ' + (index + 1) + '</strong><span>' + escape(summary(record)) + '</span><small>' + record.start + '–' + record.end + ' ' + t('s') + '</small>';
-      button.onclick = () => {state.rawID = recordID(record, index); seek(record.start); update();};
-      return button;
-    }));
-    if (!list.children.length) list.textContent = t('No segments');
-
-    list.scrollTop = scroll;
     localize();
     updateSummary();
-    if (state.tab === 'timeline') state.charts.forEach(draw);
+    if (state.tab === 'timeline') {
+      const selectedCharts = event?.target === query('xai-output')
+        ? state.charts.filter(chart => chart.kind === 'xai') : state.charts;
+      selectedCharts.forEach(draw);
+    }
 
     update();
   };
@@ -472,6 +255,22 @@
     state.host = host;
     state.signature = host.dataset.studioWorkspace;
     state.data = JSON.parse(state.signature);
+    state.tasks = state.data.predictions.map((_, index) => ({id: String(index), prediction: index, explanations: []}));
+    const unmatched = new Map();
+    state.data.xai.forEach((item, index) => {
+      if (item.prediction !== undefined) {
+        state.tasks[item.prediction].explanations.push(index);
+        return;
+      }
+
+      if (!unmatched.has(item.task)) {
+        const option = {id: 'xai-' + index, task: item.task, label: item.task, explanations: []};
+        unmatched.set(item.task, option);
+        state.tasks.push(option);
+      }
+
+      unmatched.get(item.task).explanations.push(index);
+    });
     state.duration = Math.max(.01, state.data.duration);
     state.range = [0, state.duration];
     state.rawID = null;
@@ -528,7 +327,6 @@
     });
     query('mode').onchange = event => {state.mode = event.target.value; state.rawID = null; redraw();};
     query('output').onchange = redraw;
-    query('xai-task').onchange = redraw;
     query('xai-output').onchange = redraw;
     footer.querySelectorAll('[data-studio-drag]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.studioDrag === state.drag));
@@ -652,7 +450,7 @@
     const notice = document.createElement('p');
     notice.className = 'studio-webcam-error';
     notice.setAttribute('role', 'alert');
-    notice.dataset.i18n = 'Camera or microphone access was denied. Allow access in your browser and try again.';
+    notice.dataset.i18n = 'video.permission_denied';
     notice.textContent = t(notice.dataset.i18n);
     prompt.append(notice);
   });

@@ -1,0 +1,90 @@
+{
+  "predictions": {
+    "weather": {
+      "label": "Ready",
+      "probabilities": {
+        "Ready": 0.6,
+        "Audio": 0.3,
+        "Age": 0.1
+      }
+    },
+    "sensor": {
+      "value": 2.5,
+      "unit": "sensor marks"
+    },
+    "windows": [
+      {
+        "sample_id": "station-1",
+        "start": 0,
+        "end": 4,
+        "weather": {
+          "Ready": 0.6,
+          "Audio": 0.3,
+          "Age": 0.1
+        },
+        "sensor": 2.5
+      }
+    ],
+    "output_metadata": {
+      "weather.Ready": {
+        "task": "weather",
+        "semantics": "probability",
+        "label": "Ready"
+      },
+      "weather.Audio": {
+        "task": "weather",
+        "semantics": "probability",
+        "label": "Audio"
+      },
+      "weather.Age": {
+        "task": "weather",
+        "semantics": "probability",
+        "label": "Age"
+      },
+      "sensor": {
+        "task": "sensor",
+        "unit": "sensor marks"
+      }
+    }
+  },
+  "xai": {
+    "output_metadata": {
+      "weather.Ready": {
+        "task": "station_weather",
+        "label": "Ready",
+        "unit": "logits"
+      },
+      "orphan": {
+        "task": "Auxiliary reading",
+        "label": "Raw reading",
+        "unit": "unfamiliar scale"
+      }
+    },
+    "samples": [
+      {
+        "sample_id": "station-1",
+        "baseline": {
+          "weather.Ready": 2.0,
+          "orphan": 5.0
+        },
+        "modalities": {
+          "barometer": {
+            "status": "evaluated",
+            "delta": {
+              "weather.Ready": 0.2,
+              "orphan": -3.0
+            }
+          },
+          "antenna": {
+            "status": "evaluated",
+            "delta": {
+              "weather.Ready": 0.7,
+              "orphan": -1.0
+            },
+            "ablation_policy": "keep"
+          }
+        }
+      }
+    ]
+  }
+}

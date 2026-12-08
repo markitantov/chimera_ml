@@ -9,7 +9,10 @@ from .timeline import render_template
 def render_xai_overview(xai: Any) -> str:
     """Render XAI without temporal links, which cannot appear in the timeline."""
     if not isinstance(xai, dict) or not xai.get("samples"):
-        return '<div class="studio-empty-xai">No XAI artifacts available for this inference.</div>'
+        return (
+            '<div class="studio-empty-xai" data-i18n="result.no_xai_artifacts_available_for_this_inference">'
+            "No XAI artifacts available for this inference.</div>"
+        )
 
     rendered_samples = []
     for sample in xai["samples"]:
