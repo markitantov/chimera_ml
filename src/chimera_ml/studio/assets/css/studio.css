@@ -33,11 +33,11 @@
 .gradio-container .main { padding: 0 !important; max-width: none !important; }
 body { margin: 0; background: var(--body-background-fill, #f5f7fa); }
 .gradio-container footer { display: none !important; }
-.studio-topbar { --header-bg: #fff; --header-ink: #171919; --header-muted: #5c6368; --header-border: #e0e2e5; --header-hover: #fafafa; width: 100% !important; box-sizing: border-box; z-index: 10000; display: grid !important; grid-template-columns: minmax(max-content, 1fr) repeat(3, max-content) minmax(max-content, 1fr); flex-wrap: nowrap !important; align-items: center !important; gap: 16px !important; min-height: 52px; padding: 7px 20px; background: var(--header-bg); border-bottom: 1px solid var(--header-border); }
+.studio-topbar { --header-bg: #fff; --header-ink: #171919; --header-muted: #5c6368; --header-border: #e0e2e5; --header-hover: #fafafa; width: 100% !important; box-sizing: border-box; z-index: 10000; flex-wrap: nowrap !important; align-items: center !important; gap: 12px !important; min-height: 52px; padding: 7px 20px; background: var(--header-bg); border-bottom: 1px solid var(--header-border); }
 .dark .studio-topbar { --header-bg: #181b1f; --header-ink: #f1f3f5; --header-muted: #9aa2ab; --header-border: #2a2f36; --header-hover: #1f2328; }
 .studio-topbar .block, .studio-topbar > .form, #studio-status-area { border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; }
 .studio-topbar .html-container { padding: 0 !important; }
-#studio-brand { flex: 0 0 212px !important; min-width: 212px !important; margin-right: 16px; }
+#studio-brand { flex: 0 0 max-content !important; min-width: 0 !important; }
 .studio-brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .studio-brand-mark { width: 30px; height: 30px; border-radius: 7px; background: var(--header-ink); color: var(--header-bg); display: grid; place-items: center; flex-shrink: 0; }
 .studio-brand svg { width: 16px; height: 16px; }
@@ -114,7 +114,7 @@ body { margin: 0; background: var(--body-background-fill, #f5f7fa); }
 }
 .studio-main-area { align-items: stretch !important; gap: clamp(16px, 2.5vw, 40px) !important; margin: 0 !important; }
 .studio-video-column { flex: 1.15 1 0 !important; min-width: 0 !important; gap: 0 !important; }
-.studio-overview-column { flex: 1 1 0 !important; min-width: 0 !important; justify-content: center; }
+.studio-overview-column { flex: 1 1 0 !important; min-width: 0 !important; }
 #studio-video {
   flex: 1 1 auto;
   height: clamp(250px, 45dvh, 590px) !important;
@@ -289,10 +289,22 @@ body { margin: 0; background: var(--body-background-fill, #f5f7fa); }
 .studio-xai-bar { position: absolute; height: 100%; background: var(--studio-accent); }
 .studio-workspace [hidden] { display: none !important; }
 @media (max-width: 1100px) {
-  .studio-topbar { display: flex !important; flex-wrap: wrap !important; height: auto; }
-  #studio-brand { flex-basis: 210px !important; min-width: 210px !important; }
   .studio-navigation-footer { gap: 8px; padding: 8px 12px; }
   .studio-frame { width: 80px; height: 50px; }
+}
+@media (700px < width <= 1100px) {
+  .studio-topbar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 352px) 142px minmax(180px, 1fr);
+    grid-template-areas: "brand brand preferences" "selectors run status";
+  }
+  #studio-brand { grid-area: brand; }
+  .studio-topbar > .form:has(#studio-config) { grid-area: selectors; min-width: 0 !important; }
+  #studio-config { flex: 1 1 0 !important; min-width: 0 !important; }
+  #studio-run { grid-area: run; }
+  #studio-status-area { grid-area: status; }
+  #studio-errors { right: 0; left: auto; }
+  #studio-preferences { grid-area: preferences; }
 }
 @media (max-width: 900px) {
   .studio-overview-inner { max-width: 690px; }
@@ -301,8 +313,8 @@ body { margin: 0; background: var(--body-background-fill, #f5f7fa); }
   #studio-video { height: clamp(245px, 44dvh, 410px) !important; }
 }
 @media (max-width: 700px) {
-  .studio-topbar { padding: 8px 10px; gap: 6px 8px !important; }
-  #studio-brand { margin: 0; order: -2; }
+  .studio-topbar { flex-wrap: wrap !important; padding: 8px 10px; gap: 6px 8px !important; }
+  #studio-brand { order: -2; }
   #studio-preferences { order: -1; }
   .studio-topbar > .form:has(#studio-config) { flex: 1 0 100% !important; min-width: 0 !important; gap: 8px !important; }
   #studio-config { flex: 1 1 0 !important; min-width: 0 !important; }
