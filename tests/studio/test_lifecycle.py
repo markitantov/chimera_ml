@@ -31,9 +31,10 @@ def test_reset_clears_all_results_and_reuses_only_current_waveform(callbacks, mo
     other_session = copy.deepcopy(session)
     monkeypatch.setattr(app, "run_inference", lambda *args, **kwargs: {"overview": "Score: 42", "workspace": {}})
     reset("video-a", "first", session)
-    assert list(execute("video-a", "first", "cpu", session))[-1][3] == "Inference complete"
+    assert list(execute("video-a", "first", "cpu", session))[-1][2].count("Inference complete") == 2
     cleared = reset("video-a", "second", session)
-    assert cleared[2:4] == ("", "Ready")
+    assert 'data-phase="ready"' in cleared[2]
+    assert cleared[3]["interactive"] is True
     assert cleared[0] == app.render_prediction_overview(None)
     assert cleared[1] == app.render_workspace({}, session["waveform"])
     assert waveforms == ["video-a"]
@@ -60,24 +61,28 @@ def test_inflight_results_and_errors_cannot_overwrite_changed_selection(callback
 
     monkeypatch.setattr(app, "run_inference", inference)
     updates = list(execute("video-a", "first", "cpu", session))
-    assert updates[0][3] == "Running inference…"
-    assert all(item == {"__type__": "update"} for item in updates[-1])
+    assert 'data-phase="running"' in updates[0][2]
+    assert all(item == {"__type__": "update"} for item in updates[-1][:3])
+    assert updates[-1][3]["interactive"] is True
     assert all(item == {"__type__": "update"} for item in next(execute("video-a", "first", "cpu", session)))
 
 
-@pytest.mark.parametrize(
-    "input_path,config_path,message",
-    [
-        (None, "first", "Select a video"),
-        ("video-a", None, "Select an inference YAML"),
-    ],
-)
-def test_missing_selection_has_actionable_diagnostics(callbacks, input_path, config_path, message):
+@pytest.mark.parametrize("input_path,config_path", [(None, "first"), ("video-a", None), ("video-a", "missing")])
+def test_unavailable_selection_cannot_start_inference(callbacks, input_path, config_path):
     reset, execute, session, _ = callbacks
-    reset(input_path, config_path, session)
-    result = list(execute(input_path, config_path, "cpu", session))[-1]
-    assert message in result[2]
-    assert result[3] == "Waiting for input"
+    status = reset(input_path, config_path, session)
+    assert status[3]["interactive"] is False
+    assert all(item == {"__type__": "update"} for item in next(execute(input_path, config_path, "cpu", session)))
+
+
+def test_running_session_rejects_duplicate_clicks(callbacks, monkeypatch):
+    reset, execute, session, _ = callbacks
+    monkeypatch.setattr(app, "run_inference", lambda *args, **kwargs: {"overview": "Score: 42", "workspace": {}})
+    reset("video-a", "first", session)
+    running = execute("video-a", "first", "cpu", session)
+    assert next(running)[3]["interactive"] is False
+    assert all(item == {"__type__": "update"} for item in next(execute("video-a", "first", "cpu", session)))
+    assert next(running)[3]["interactive"] is True
 
 
 def test_current_failure_clears_previous_result_without_retaining_artifacts(callbacks, monkeypatch):
@@ -89,10 +94,11 @@ def test_current_failure_clears_previous_result_without_retaining_artifacts(call
 
     monkeypatch.setattr(app, "run_inference", fail)
     output = list(execute("video-a", "first", "cpu", session))[-1]
-    assert output[2] == "ValueError: bad checkpoint"
-    assert output[3] == "Failed — see diagnostics"
+    assert "ValueError: bad checkpoint" in output[2]
+    assert 'data-phase="error"' in output[2]
+    assert output[3]["interactive"] is True
     assert output[0] == app.render_prediction_overview(None)
-    assert set(session) == {"revision", "selection", "waveform", "waveform_path"}
+    assert set(session) == {"revision", "selection", "waveform", "waveform_path", "running"}
 
 
 def test_late_waveform_cannot_replace_newer_input(callbacks, monkeypatch):

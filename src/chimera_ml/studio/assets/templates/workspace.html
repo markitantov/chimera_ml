@@ -1,30 +1,32 @@
 <section class="studio-workspace" data-studio-workspace='{{ workspace_json }}'>
-  <div class="studio-analysis-top">
+  <div class="studio-workspace-toolbar">
     <button type="button" class="studio-screen-nav studio-back" data-studio-section="overview">
       <span class="studio-nav-circle" aria-hidden="true">↑</span><span data-i18n="Back to overview">Back to overview</span>
     </button>
-    <div class="studio-analysis-summary" hidden></div>
-  </div>
-  <div class="studio-workspace-toolbar">
     <div class="studio-tabs" role="tablist" aria-label="Analysis view">
       <button type="button" role="tab" id="studio-tab-timeline" aria-controls="studio-timeline-panel" aria-selected="true" data-studio-tab="timeline" data-i18n="Timeline">Timeline</button>
       <button type="button" role="tab" id="studio-tab-segments" aria-controls="studio-segments-panel" aria-selected="false" tabindex="-1" data-studio-tab="segments" data-i18n="Segments">Segments</button>
     </div>
     <div class="studio-workspace-controls">
-      <label class="studio-filter-pill"><span data-i18n="View">View</span><select data-studio-mode aria-label="View"><option value="aggregated" data-i18n="Aggregated">Aggregated</option><option value="raw" data-i18n="Raw windows">Raw windows</option></select></label>
-      <label class="studio-filter-pill"><span data-i18n="Prediction">Prediction</span><select data-studio-output aria-label="Prediction task"></select></label>
-      <label class="studio-filter-pill"><span data-i18n="XAI task">XAI task</span><select data-studio-xai-task aria-label="XAI task"></select></label>
-      <label class="studio-filter-pill"><span data-i18n="Output / class">Output / class</span><select data-studio-xai-output aria-label="XAI output"></select></label>
+      <div class="studio-filter-group">
+        <label class="studio-filter-pill"><span data-i18n="Time windows">Time windows</span><select data-studio-mode aria-label="Time windows"><option value="aggregated" data-i18n="Aggregated">Aggregated</option><option value="raw" data-i18n="Raw">Raw</option></select></label>
+        <label class="studio-filter-pill"><span data-i18n="Prediction">Prediction</span><select data-studio-output aria-label="Prediction task"></select></label>
+      </div>
+      <div class="studio-filter-group">
+        <label class="studio-filter-pill"><span data-i18n="XAI task">XAI task</span><select data-studio-xai-task aria-label="XAI task"></select></label>
+        <label class="studio-filter-pill"><span data-i18n="XAI output / class">XAI output / class</span><select data-studio-xai-output aria-label="XAI output / class"></select></label>
+      </div>
     </div>
   </div>
+  <div class="studio-analysis-summary" hidden></div>
   <div id="studio-timeline-panel" class="studio-timeline-panel" role="tabpanel" aria-labelledby="studio-tab-timeline">
     <section id="studio-timeline" class="studio-chart-section">
-      <div class="studio-chart-heading"><h3 data-i18n="Prediction Timeline">Prediction Timeline</h3></div>
-      <div class="studio-plot-wrap"><div data-studio-plot="prediction" aria-label="Prediction Timeline"></div><div class="studio-playhead" hidden></div></div>
+      <div class="studio-chart-heading"><h3 data-i18n="Prediction timeline">Prediction timeline</h3></div>
+      <div class="studio-plot-wrap"><div data-studio-plot="prediction" aria-label="Prediction timeline"></div><div class="studio-playhead" hidden></div></div>
     </section>
     <section id="studio-xai-timeline" class="studio-chart-section">
-      <div class="studio-chart-heading"><h3 data-i18n="XAI Timeline">XAI Timeline</h3></div>
-      <div class="studio-plot-wrap"><div data-studio-plot="xai" aria-label="XAI Timeline"></div><div class="studio-playhead" hidden></div></div>
+      <div class="studio-chart-heading"><h3 data-i18n="XAI timeline">XAI timeline</h3></div>
+      <div class="studio-plot-wrap"><div data-studio-plot="xai" aria-label="XAI timeline"></div><div class="studio-playhead" hidden></div></div>
     </section>
   </div>
   <div id="studio-segments-panel" class="studio-segments-panel" role="tabpanel" aria-labelledby="studio-tab-segments" hidden>

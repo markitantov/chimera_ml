@@ -1,0 +1,15 @@
+<div class="studio-status" id="studio-status" data-phase="{{ phase }}">
+  <p role="status"><span data-i18n="{{ label }}">{{ label }}</span>{% if reason %}<span class="studio-status-reason">{{ reason }}</span>{% endif %}</p>
+  {% if error or diagnostics %}
+  <details class="studio-status-details">
+    <summary aria-label="Details" title="Details">ⓘ</summary>
+    <div class="studio-status-body">
+      {% if error %}<pre>{{ error }}</pre>{% endif %}
+      {% if diagnostics %}
+      <strong data-i18n="Task discovery diagnostics">Task discovery diagnostics</strong>
+      <pre>{{ diagnostics | join('\n\n') }}</pre>
+      {% endif %}
+    </div>
+  </details>
+  {% endif %}
+</div>

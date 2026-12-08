@@ -137,7 +137,7 @@ def extract_waveform(path: str | Path, *, max_peaks: int = 2048) -> dict[str, An
             **empty,
             "peaks": peaks,
             "duration": duration,
-            "status": "Source audio · mono min/max envelope · amplitude",
+            "status": "Source audio, mono min/max amplitude envelope",
         }
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         return {**empty, "status": f"Audio preview unavailable: {type(exc).__name__}."}

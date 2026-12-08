@@ -98,10 +98,13 @@ def test_empty_ui_stays_disabled_after_upload(tmp_path, isolated):
         config = demo.get_config_file()
         dropdown = next(item["props"] for item in config["components"] if item["type"] == "dropdown")
         button = next(item["props"] for item in config["components"] if item["type"] == "button")
-        assert dropdown["choices"] == [("No inference tasks found", "")]
+        assert dropdown["choices"] == [("\u2014", "")]
         assert not button["interactive"]
         reset = next(item.fn for item in demo.fns.values() if item.fn and item.fn.__name__ == "reset")
         session = next(block.value for block in demo.blocks.values() if block.__class__.__name__ == "State")
-        assert not reset(None, "", session)[-1]["interactive"]
+        for source in (None, "examples/oragen/samples/m_21.mp4", None):
+            output = reset(source, "", session)
+            assert not output[-1]["interactive"]
+            assert "No inference tasks installed" in output[-2]
     finally:
         demo.close()

@@ -40,7 +40,7 @@ This path is for a new user who wants to run the supplied models in Studio. The 
    chimera-ml studio
    ```
 
-   Installed tasks appear automatically under readable names. Choose a task, upload a video, choose a device and select **Run inference**. Discovery does not construct models or download weights. Inference obtains required pretrained checkpoints; training data and a training run are not needed. Without an available plugin, Studio shows **No inference tasks found** and disables **Run inference**. Diagnostics explain unavailable configurations or registry keys.
+   Installed tasks appear automatically under readable names. Choose a task, upload a video, choose a device and select **Run inference**. Discovery does not construct models or download weights. Inference obtains required pretrained checkpoints; training data and a training run are not needed. When no task plugins are installed, Studio shows **No inference tasks installed** and disables **Run inference**. Diagnostics explain unavailable configurations or registry keys.
 
 ### Custom configurations and development
 
@@ -75,16 +75,16 @@ inference.
 
 ## Interface
 
-The compact header contains configuration, device, Run inference, status, and theme/language controls. EN is the default; RU changes interface labels without translating model outputs or transcription. Errors appear beside the status.
+The compact header contains configuration, device, Run inference, status, and theme/language controls. EN is the default; RU changes interface labels without translating model outputs or transcription. The header shows why inference is unavailable or failed. Open **Details** for the full error or discovery diagnostics. **Run inference** becomes available after a task is selected and the video file is ready.
 
-View analysis and Back to overview scroll between the video/results and analysis areas. The header and navigation footer remain available during scrolling; playback and analysis selections are preserved.
+View analysis and Back to overview switch between the video/results and analysis areas. The header and navigation footer remain available during scrolling; playback and analysis selections are preserved.
 
 | Area or control | Meaning |
 | --- | --- |
 | Overview | Original video and all final classification distributions, regression values and text. Use View analysis to move to the workspace. |
 | Timeline | Prediction and XAI plots share a viewport and playhead. Legends beside their titles toggle curves. |
 | Segments | Scrollable list of actual intervals with one-based display numbers. Details show predictions, signed XAI deltas, baseline/ablated scores, units, statuses and unavailable reasons. |
-| View / Prediction / XAI task / Output | Shared selectors on both tabs. Raw preserves individual windows, including overlaps; Aggregated shows actual overlap intervals and valid/active counts. |
+| Time windows, Prediction, XAI task, XAI output / class | Shared selectors on both tabs. Raw preserves individual windows, including overlaps; Aggregated shows actual overlap intervals and valid/active counts. |
 | Navigation footer | Current-frame thumbnail from the existing video, full-duration audio envelope, Play/Pause, Zoom/Pan, Follow and Reset zoom. |
 | Waveform | Click or drag to seek. It remains a full-duration overview during zoom and works without an audio track. |
 | Visible range | Move the zoomed plot viewport without seeking. The adjacent label shows boundaries and zoom factor. |

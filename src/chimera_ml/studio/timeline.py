@@ -36,4 +36,4 @@ def humanize_output(name: str) -> str:
     if name.isdecimal():
         return f"Model output {name}"
 
-    return " · ".join(part.replace("_", " ").strip().capitalize() for part in name.split("."))
+    return ", ".join(part.replace("_", " ").strip().capitalize() for part in name.split("."))

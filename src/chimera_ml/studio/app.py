@@ -29,65 +29,95 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
 
     empty_waveform = {"peaks": [], "status": "Upload a video to inspect its audio track."}
 
+    available = {path for _, path in choices}
+
+    def render_status(phase: str, error: str = "", reason: str = "") -> str:
+        labels = {
+            "waiting": "Waiting for video",
+            "select": "Select an inference task",
+            "unavailable": "No inference tasks installed",
+            "ready": "Ready",
+            "running": "Running inference…",
+            "complete": "Inference complete",
+            "error": "Error",
+        }
+        reason = reason or (diagnostics[0] if phase == "error" and diagnostics else "")
+        line = reason.split("\n", 1)[0].strip()
+        if len(line) > 160:
+            line = line[:159].rstrip() + "…"
+
+        return render_template(
+            "status.html",
+            {"phase": phase, "label": labels[phase], "reason": line, "error": error, "diagnostics": diagnostics},
+        )
+
+    initial_phase = "waiting" if choices else "error" if diagnostics else "unavailable"
+
+    def can_run(session: dict[str, Any]) -> bool:
+        input_path, config_path = session["selection"]
+        return bool(
+            input_path
+            and config_path in available
+            and input_path == session["waveform_path"]
+            and not session["running"]
+        )
+
     def reset(input_path: str | None, config_path: str | None, session: dict[str, Any]) -> tuple[Any, ...]:
         session["revision"] += 1
         revision = session["revision"]
         session["selection"] = (input_path, config_path)
         if input_path != session["waveform_path"]:
             session["waveform"] = empty_waveform
+            session["waveform_path"] = None
             waveform = extract_waveform(input_path) if input_path else empty_waveform
             if revision != session["revision"]:
-                return (gr.skip(),) * 5
+                return (gr.skip(),) * 4
 
             session["waveform"] = waveform
             session["waveform_path"] = input_path
 
+        phase = initial_phase
+        if input_path and available:
+            phase = "ready" if config_path in available else "select"
+
         return (
             render_prediction_overview(None),
             render_workspace({}, session["waveform"]),
-            "",
-            "Ready" if input_path else "Waiting for input",
-            gr.update(interactive=bool(choices)),
+            render_status(phase),
+            gr.update(interactive=can_run(session)),
         )
 
     def execute(
         input_path: str | None, config_path: str | None, device: str, session: dict[str, Any]
     ) -> Iterator[tuple[Any, ...]]:
         revision = session["revision"]
-        if (input_path, config_path) != session["selection"]:
-            yield (gr.skip(),) * 5
+        if (input_path, config_path) != session["selection"] or not can_run(session):
+            yield (gr.skip(),) * 4
             return
 
-        if not input_path or not config_path:
-            message = (
-                "Select a video before starting inference."
-                if not input_path
-                else "Select an inference YAML configuration."
-            )
-            yield (*((gr.skip(),) * 2), message, "Waiting for input", gr.update(interactive=bool(choices)))
-            return
-
-        yield (*((gr.skip(),) * 3), "Running inference…", gr.update(interactive=False))
+        session["running"] = True
         try:
+            yield gr.skip(), gr.skip(), render_status("running"), gr.update(interactive=False)
             result = run_inference(input_path, config_path, device=device)
             outputs = (
                 result["overview"],
                 render_workspace(result["workspace"], session["waveform"]),
-                "",
-                "Inference complete",
-                gr.update(interactive=bool(choices)),
+                render_status("complete"),
             )
         except Exception as exc:
             outputs = (
                 render_prediction_overview(None),
                 render_workspace({}, session["waveform"]),
-                f"{type(exc).__name__}: {exc}",
-                "Failed — see diagnostics",
-                gr.update(interactive=bool(choices)),
+                render_status(
+                    "error", f"{type(exc).__name__}: {exc}", str(exc).split("\n", 1)[0] or type(exc).__name__
+                ),
             )
+        finally:
+            session["running"] = False
 
-        # A reset mutates this session's state even while inference is running.
-        yield outputs if revision == session["revision"] else (gr.skip(),) * 5
+        # A reset can replace the selection while inference runs.
+        button = gr.update(interactive=can_run(session))
+        yield (*outputs, button) if revision == session["revision"] else (*((gr.skip(),) * 3), button)
 
     with gr.Blocks(title="Chimera ML Studio", fill_width=True) as demo:
         session = gr.State(
@@ -96,12 +126,13 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 "selection": (None, initial_config),
                 "waveform": empty_waveform,
                 "waveform_path": None,
+                "running": False,
             }
         )
         with gr.Row(elem_classes="studio-topbar"):
             gr.HTML(render_template("header.html", {}), elem_id="studio-brand")
             config = gr.Dropdown(
-                choices=choices or [("No inference tasks found", "")],
+                choices=choices or [("—", "")],
                 value=initial_config if choices else "",
                 interactive=bool(choices),
                 label="Inference configuration",
@@ -123,11 +154,9 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 scale=0,
                 min_width=130,
                 elem_id="studio-run",
-                interactive=bool(choices),
+                interactive=False,
             )
-            with gr.Column(scale=0, min_width=150, elem_id="studio-status-area"):
-                status = gr.Markdown("Ready", elem_id="studio-status")
-                errors = gr.Markdown(value="\n\n".join(diagnostics), elem_id="studio-errors")
+            status = gr.HTML(render_status(initial_phase), elem_id="studio-status-area")
 
             gr.HTML(
                 '<div class="studio-preferences">'
@@ -146,10 +175,10 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 gr.Column(elem_id="studio-screen-overview", elem_classes="studio-screen"),
                 gr.Column(elem_classes=["studio-overview-inner", "studio-screen-inner"]),
             ):
-                if not choices:
+                if not choices and not diagnostics:
                     gr.HTML(
-                        '<p><span data-i18n="No inference tasks found. Install an example plugin.">'
-                        "No inference tasks found. Install an example plugin.</span> "
+                        '<p><span data-i18n="Install an example plugin to run inference.">'
+                        "Install an example plugin to run inference.</span> "
                         '<a href="https://chimera-ml.readthedocs.io/en/latest/inference/studio/" '
                         'data-i18n="Studio Quick Start">Studio Quick Start</a></p>'
                     )
@@ -176,7 +205,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 )
 
         gr.HTML(render_template("navigation.html", {}), elem_id="studio-footer")
-        outputs = [overview, timeline, errors, status, run_button]
+        outputs = [overview, timeline, status, run_button]
         for source in (video, config):
             source.change(reset, inputs=[video, config, session], outputs=outputs, queue=False, show_progress="hidden")
 

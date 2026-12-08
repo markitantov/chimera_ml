@@ -32,7 +32,7 @@ def workspace(tmp_path_factory):
     results["edge_cases"] = copy.deepcopy(results["oragen"])
     edge = results["edge_cases"]
     edge["predictions"] = {
-        "text": "A long transcript & <safe text>. " * 80,
+        "text": "A long transcript & <safe text> · original. " * 80,
         "windows": [
             {"sample_id": "0", "start": 0, "end": 1, "temperature": -4},
             {"sample_id": "1", "start": 2, "end": 3, "temperature": None},
@@ -121,7 +121,7 @@ def workspace(tmp_path_factory):
 
     def replay(input_path, config_path, *, device):
         calls.append(config_path)
-        if config_path == "failure":
+        if config_path == "failure" and calls.count("failure") == 1:
             raise ValueError("Checkpoint is unavailable. " + "Technical detail. " * 200)
 
         if config_path == "delayed":
@@ -268,6 +268,7 @@ def test_real_media_modes_navigation_and_semantics(browser_page, workspace, name
     )
     assert summary.locator("span").all_text_contents()[:2] == expected
     assert summary.locator("span").last.inner_text().endswith(" fps")
+    assert ", " in summary.locator("span").last.inner_text()
     calls = len(workspace[2])
     assert page.locator("[data-studio-mode]").input_value() == "aggregated"
     assert page.locator("#studio-video video").evaluate(
@@ -442,6 +443,71 @@ def test_real_media_modes_navigation_and_semantics(browser_page, workspace, name
     assert len(workspace[2]) == calls
 
 
+@pytest.mark.parametrize("name", ["oragen", "affective_states"])
+def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, workspace, name):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    replay_result(page, workspace, name)
+    if name == "oragen":
+        page.locator("[data-studio-output]").select_option(label="Age, years")
+        page.locator("[data-studio-xai-task]").select_option("Age")
+        expect(page.locator("[data-studio-xai-output] option")).to_have_text("Age before sigmoid \u00d7 100")
+        expect(page.locator("#studio-timeline .ytitle")).to_have_text("Age, years")
+        page.wait_for_function(
+            "document.querySelector('#studio-xai-timeline [data-studio-plot]').data[0].hovertemplate"
+            ".includes('Signed delta, pre-sigmoid age score')"
+        )
+
+    for width, height in ((1920, 1080), (1366, 768), (1440, 760), (1280, 700)):
+        page.set_viewport_size({"width": width, "height": height})
+        for language, theme in (("EN", "light"), ("EN", "dark"), ("RU", "dark"), ("RU", "light")):
+            language_button = page.locator("[data-studio-language]")
+            if language_button.inner_text() != language:
+                language_button.click()
+
+            if page.evaluate("document.documentElement.classList.contains('dark')") != (theme == "dark"):
+                page.locator("[data-studio-theme]").click()
+
+            page.wait_for_function(
+                """() => {
+              const stage = document.querySelector('#studio-screen-analysis');
+              const header = document.querySelector('.studio-topbar').getBoundingClientRect();
+              const footer = document.querySelector('.studio-navigation-footer').getBoundingClientRect();
+              const outside = rect => rect.top < header.bottom - 1 || rect.bottom > footer.top + 1 ||
+                rect.left < -1 || rect.right > innerWidth + 1;
+              const sections = [...stage.querySelectorAll('.studio-chart-section')];
+              return stage.scrollHeight <= stage.clientHeight + 1 &&
+                document.documentElement.scrollWidth <= innerWidth + 1 &&
+                sections.every(section => {
+                  const plot = section.querySelector('[data-studio-plot]');
+                  const contents = section.querySelectorAll('h3, .xtick text, .ytick text, .ytitle, .xtitle, .legend');
+                  const plotRect = plot.getBoundingClientRect();
+                  const legend = section.querySelector('.legend');
+                  return contents.length >= 7 && plot._fullLayout?.yaxis._length >= 110 &&
+                    plotRect.height >= plot._fullLayout.height - 1 &&
+                    !outside(section.getBoundingClientRect()) && !outside(plotRect) &&
+                    [...contents].every(e => !outside(e.getBoundingClientRect())) &&
+                    legend?.getBoundingClientRect().bottom <= plotRect.top + plot._fullLayout.yaxis._offset + 1;
+                });
+            }""",
+                timeout=6000,
+            )
+            x_title = "Time, s" if language == "EN" else "Время, \u0441"
+            expect(page.locator("#studio-xai-timeline .xtitle")).to_have_text(x_title)
+            if name == "oragen":
+                unit = "pre-sigmoid age score" if language == "EN" else "оценка возраста до сигмоиды"
+                assert unit in page.locator("#studio-xai-timeline h3").get_attribute("title")
+                assert "·" not in page.locator("[data-studio-xai-output]").inner_text()
+
+            assert page.locator(".studio-playhead").first.evaluate(
+                "e => !e.hidden && getComputedStyle(e, '::before').content === 'none'"
+            )
+
+    page.locator('[data-studio-tab="segments"]').click()
+    assert "·" not in page.locator("[data-studio-segments]").inner_text()
+
+
 @pytest.mark.parametrize("width,height", [(1920, 1080), (1366, 768)])
 def test_desktop_tabs_language_thumbnail_and_navigation_preserve_state(browser_page, workspace, width, height):
     page = browser_page
@@ -462,7 +528,7 @@ def test_desktop_tabs_language_thumbnail_and_navigation_preserve_state(browser_p
     assert max(header_centers) - min(header_centers) <= 1
     assert page.locator("#studio-status p").evaluate(
         "e => {const s=getComputedStyle(e), dot=getComputedStyle(e,'::before'); "
-        "return s.alignItems === 'center' && parseFloat(dot.height) > 0}"
+        "return s.justifyContent === 'center' && parseFloat(dot.height) > 0}"
     )
     footer_centers = page.evaluate("""() => ['[data-studio-play]', '.studio-drag-controls',
       '[data-studio-follow]', '[data-studio-reset]'].map(selector => {
@@ -813,6 +879,8 @@ def test_webcam_recordings_use_file_playback_and_release_devices(browser_page, w
             timeout=8000,
         )
         assert play.is_disabled()
+        assert page.locator("#studio-run").is_disabled()
+        assert page.locator("#studio-status").get_attribute("data-phase") == "waiting"
         assert page.evaluate("""() => {
           const state = document.querySelector('.gradio-container').__chimeraStudioSync;
           const frame = document.querySelector('[data-studio-frame]');
@@ -938,28 +1006,40 @@ def test_webcam_permission_denial_leaves_upload_available(browser_page, workspac
     assert error.count() == 0
 
 
-def test_inference_error_is_visible_beside_status(browser_page, workspace):
+def test_inference_error_is_compact_and_details_open_on_request(browser_page, workspace):
     page = browser_page
     replay_result(page, workspace, "oragen")
     page.get_by_label("Inference configuration", exact=True).click()
     page.get_by_role("option", name="failure", exact=True).click()
-    page.locator("#studio-status").filter(has_text="Ready").wait_for()
-    page.get_by_role("button", name="Run inference", exact=True).click()
-    page.locator("#studio-status").filter(has_text="Failed — see diagnostics").wait_for()
-    assert page.locator("#studio-errors").is_visible()
-    assert "ValueError: Checkpoint is unavailable" in page.locator("#studio-errors").inner_text()
-    page.locator("#studio-errors").evaluate("e => {e.scrollTop=e.scrollHeight}")
-    assert page.locator("#studio-errors").evaluate("e => e.scrollTop > 0 && e.clientHeight <= 180")
+    status = page.locator("#studio-status")
+    status.filter(has_text="Ready").wait_for()
+    header = page.locator(".studio-topbar").bounding_box()
+    button = page.get_by_role("button", name="Run inference", exact=True)
+    button.click()
+    status.locator(".studio-status-reason").filter(has_text="Checkpoint is unavailable").wait_for()
+    assert status.get_attribute("data-phase") == "error"
+    details = status.locator(".studio-status-body")
+    assert details.is_hidden()
+    assert page.locator(".studio-topbar").bounding_box() == header
+    page.get_by_label("Details", exact=True).click()
+    assert "ValueError: Checkpoint is unavailable" in details.inner_text()
+    assert details.evaluate("e => e.scrollHeight > e.clientHeight && e.clientHeight <= 180")
+    assert page.locator(".studio-topbar").bounding_box() == header
     page.locator("[data-studio-language]").click()
-    assert "Ошибка" in page.locator("#studio-status").inner_text()
-    assert "ValueError: Checkpoint is unavailable" in page.locator("#studio-errors").inner_text()
+    assert "Ошибка" in status.locator("p").inner_text()
+    assert "ValueError: Checkpoint is unavailable" in details.inner_text()
+    page.get_by_label("Подробности", exact=True).click()
+    page.locator("#studio-run").click()
+    status.filter(has_text="Распознавание завершено").wait_for()
+    assert page.locator("#studio-run").is_enabled()
+    assert details.is_hidden()
 
 
 def test_missing_points_repeated_inference_and_replaced_media(browser_page, workspace):
     page = browser_page
     replay_result(page, workspace, "edge_cases")
     page.set_viewport_size({"width": 390, "height": 844})
-    assert "<safe text>" in page.locator("#studio-overview").inner_text()
+    assert "<safe text> · original." in page.locator("#studio-overview").inner_text()
     transcript = page.locator("#studio-overview .studio-result-text")
     assert transcript.evaluate("e => e.scrollHeight > e.clientHeight")
     transcript.evaluate("e => {e.scrollTop=e.scrollHeight}")
@@ -1059,14 +1139,15 @@ def test_inflight_completion_cannot_restore_stale_results(browser_page, workspac
 
     page.locator("#studio-run").click()
     page.locator("#studio-status").filter(
-        has_text="Вычисление" if change == "config" else "Running inference"
+        has_text="Выполняется распознавание" if change == "config" else "Running inference"
     ).wait_for()
     assert control["started"].wait(timeout=5)
+    assert page.locator("#studio-run").is_disabled()
     try:
         if change == "video":
             show_screen(page, "overview")
             page.locator("#studio-video").get_by_role("button", name="Clear", exact=True).click()
-            page.locator("#studio-status").filter(has_text="Waiting for input").wait_for()
+            page.locator("#studio-status").filter(has_text="Waiting for video").wait_for()
             page.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["affective_states"]["input"])
         else:
             page.locator("#studio-config input").click()
@@ -1091,8 +1172,8 @@ def test_inflight_completion_cannot_restore_stale_results(browser_page, workspac
     replay_result(page, workspace, "affective_states")
 
 
-@pytest.mark.parametrize("installed", [False, True])
-def test_discovered_task_labels_and_empty_state(tmp_path, monkeypatch, installed):
+@pytest.mark.parametrize("discovery_case", ["none", "installed", "broken", "partial"])
+def test_discovered_task_labels_and_empty_state(tmp_path, monkeypatch, discovery_case):
     from types import SimpleNamespace
 
     from playwright.sync_api import expect, sync_playwright
@@ -1102,7 +1183,12 @@ def test_discovered_task_labels_and_empty_state(tmp_path, monkeypatch, installed
 
     resource = tmp_path / "task.yaml"
     resource.write_text("steps: [{name: print_json_predictions_step}]")
+    installed = discovery_case in {"installed", "partial"}
+    broken = discovery_case in {"broken", "partial"}
     entries = [SimpleNamespace(name="example", load=lambda: ("Readable installed task", resource))] if installed else []
+    if broken:
+        entries.append(SimpleNamespace(name="broken", load=lambda: ("Unavailable task", tmp_path / "missing.yaml")))
+
     monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: entries)
     demo = app.create_demo(search_root=tmp_path)
     try:
@@ -1118,20 +1204,40 @@ def test_discovered_task_labels_and_empty_state(tmp_path, monkeypatch, installed
             page = browser.new_page()
             page.goto(url)
             button = page.get_by_role("button", name="Run inference", exact=True)
+            status = page.locator("#studio-status p")
+            expected = "Waiting for video" if installed else "Error" if broken else "No inference tasks installed"
+            expect(status).to_contain_text(expected)
+            expect(button).to_be_disabled()
             if installed:
-                expect(button).to_be_enabled()
                 expect(page.get_by_label("Inference configuration", exact=True)).to_have_value(
                     "Readable installed task"
                 )
+
+            if broken:
+                details = page.locator(".studio-status-body")
+                expect(details).to_be_hidden()
+                page.get_by_label("Details", exact=True).click()
+                expect(details).to_contain_text("missing.yaml")
+                page.get_by_label("Details", exact=True).click()
+
+            page.locator('#studio-video input[type="file"]').set_input_files("examples/oragen/samples/m_21.mp4")
+            page.wait_for_function("document.querySelector('#studio-video video')?.readyState >= 2")
+            expect(status).to_contain_text("Ready" if installed else expected)
+            if installed:
+                expect(button).to_be_enabled()
             else:
                 expect(button).to_be_disabled()
-                expect(page.get_by_label("Inference configuration", exact=True)).to_have_value(
-                    "No inference tasks found"
-                )
-                expect(page.get_by_role("link", name="Studio Quick Start")).to_be_visible()
-                page.locator("[data-studio-language]").click()
+
+            page.locator("#studio-video").get_by_role("button", name="Clear", exact=True).click()
+            expect(status).to_contain_text(expected)
+            expect(button).to_be_disabled()
+            page.locator("[data-studio-language]").click()
+            localized = (
+                "Ожидание видео" if installed else "Ошибка" if broken else "Нет установленных задач распознавания"
+            )
+            expect(status).to_contain_text(localized)
+            if discovery_case == "none":
                 expect(page.get_by_role("link", name="Быстрый старт Studio")).to_be_visible()
-                expect(page.get_by_role("button", name="Запустить", exact=True)).to_be_disabled()
 
             browser.close()
     finally:

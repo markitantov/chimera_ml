@@ -11,13 +11,14 @@
   const state = shell.__chimeraStudioSync = {charts: [], mode: 'aggregated', range: null, time: 0, rawID: null, follow: true, revision: 0, tab: 'timeline', language: 'en', drag: 'zoom'};
   const ru = {
     'Multimodal model analysis': 'Мультимодальный анализ', 'Inference configuration': 'Конфигурация',
-    'Device': 'Устройство', 'Run inference': 'Запустить', 'Ready': 'Готово к запуску', 'Waiting for input': 'Ожидание файла',
-    'Running inference…': 'Вычисление…', 'Inference complete': 'Вычисление завершено', 'Failed — see diagnostics': 'Ошибка — см. диагностику',
+    'Device': 'Устройство', 'Run inference': 'Запустить', 'Ready': 'Готово к запуску', 'Waiting for video': 'Ожидание видео',
+    'Running inference…': 'Выполняется распознавание…', 'Inference complete': 'Распознавание завершено', 'Error': 'Ошибка',
+    'Details': 'Подробности', 'Task discovery diagnostics': 'Диагностика обнаружения задач',
     'View analysis': 'К анализу', 'Back to overview': 'К обзору',
     'Source video': 'Исходное видео', 'Timeline': 'Графики', 'Segments': 'Сегменты',
-    'View': 'Режим', 'Aggregated': 'Агрегация', 'Raw windows': 'Исходные окна', 'Prediction': 'Прогноз',
-    'Prediction task': 'Задача прогноза', 'XAI task': 'Задача XAI', 'Output / class': 'Выход / класс', 'XAI output': 'Выход XAI',
-    'Prediction Timeline': 'Динамика прогноза', 'XAI Timeline': 'Динамика XAI', 'Zoom': 'Масштаб', 'Pan': 'Сдвиг',
+    'Time windows': 'Временные окна', 'Aggregated': 'Агрегированные', 'Raw': 'Исходные', 'Prediction': 'Предсказание',
+    'Prediction task': 'Задача предсказания', 'XAI task': 'Задача XAI', 'XAI output / class': 'Выход / класс XAI',
+    'Prediction timeline': 'Динамика предсказаний', 'XAI timeline': 'Динамика XAI', 'Zoom': 'Масштаб', 'Pan': 'Сдвиг',
     'Follow': 'Следовать', 'Reset zoom': 'Сброс масштаба', 'Play': 'Воспроизвести', 'Pause': 'Пауза',
     'Playback position': 'Позиция воспроизведения', 'Visible range': 'Видимый диапазон', 'Video navigation': 'Навигация по видео',
     'Current video frame': 'Текущий кадр видео', 'Analysis view': 'Представление анализа', 'Timeline interaction': 'Управление графиками',
@@ -30,31 +31,36 @@
     'Video-level prediction': 'Прогноз для всего видео', 'Model outputs': 'Выходы модели', 'Prediction scope': 'Область прогноза',
     'Text': 'Текст', 'Transcript': 'Транскрипция', 'Audio': 'Аудио', 'Video': 'Видео', 'Image': 'Изображение', 'Face': 'Лицо', 'Scene': 'Сцена',
     'years': 'лет', 'probability': 'вероятность', 'unit unspecified': 'единица не задана', 'model units': 'единицы модели',
-    'model units · unspecified': 'единицы модели · не заданы', 'Unit not provided': 'Единица не задана', 'Value': 'Значение',
+    'model units, unspecified': 'единицы модели, не заданы', 'logits': 'логиты',
+    'pre-sigmoid age score': 'оценка возраста до сигмоиды', 'Age before sigmoid × 100': 'Возраст до сигмоиды × 100', 'Unit not provided': 'Единица не задана', 'Value': 'Значение',
     'Signed delta': 'Разность со знаком', 'Baseline': 'Исходное', 'Ablated': 'После вмешательства', 'active': 'активных',
     'valid samples': 'валидных наблюдений', 'Evaluated': 'Вычислено', 'Unsupported': 'Не поддерживается',
     'Already missing': 'Уже отсутствует', 'Missing': 'Отсутствует', 'Unknown': 'Неизвестно',
     'Input unavailable': 'Вход недоступен', 'No input': 'Нет входа',
-    'No inference tasks found': 'Задачи inference не найдены',
-    'No inference tasks found. Install an example plugin.': 'Задачи inference не найдены. Установите плагин примера.',
-    'Studio Quick Start': 'Быстрый старт Studio', 'Select a video before starting inference.': 'Перед запуском выберите видео.',
-    'Select an inference YAML configuration.': 'Выберите YAML-конфигурацию inference.',
+    'No inference tasks installed': 'Нет установленных задач распознавания',
+    'Select an inference task': 'Выберите задачу распознавания',
+    'Install an example plugin to run inference.': 'Установите плагин примера для запуска распознавания.',
+    'Studio Quick Start': 'Быстрый старт Studio',
     'Upload a video to inspect its audio track.': 'Загрузите видео для просмотра аудиодорожки.',
-    'No audio available.': 'Аудио недоступно.', 'Time (s)': 'Время (с)', 's': 'с', 'fps': 'кадр/с',
+    'No audio available.': 'Аудио недоступно.', 'Time, s': 'Время, с', 's': 'с', 'fps': 'кадр/с',
     'This video has no audio track.': 'В этом видео нет аудиодорожки.',
     'Media duration is unavailable.': 'Длительность видео недоступна.',
     'Camera or microphone access was denied. Allow access in your browser and try again.': 'Доступ к камере или микрофону запрещён. Разрешите доступ в браузере и повторите попытку.',
     'The source audio track could not be decoded.': 'Не удалось декодировать аудиодорожку.',
-    'Source audio · mono min/max envelope · amplitude': 'Исходное аудио · моно огибающая min/max · амплитуда',
+    'Source audio, mono min/max amplitude envelope': 'Исходное аудио, монофоническая огибающая амплитуды min/max',
     'Drop Video Here': 'Перетащите видео сюда', 'Click to Upload': 'Нажмите для загрузки',
     'Upload': 'Загрузить', 'Clear': 'Очистить', 'Download': 'Скачать', 'Fullscreen': 'На весь экран',
     'ORAGEN — Age & Gender': 'ORAGEN — Возраст и пол', 'Affective States Recognition': 'Распознавание аффективных состояний',
     'Ambivalence Recognition': 'Распознавание амбивалентности', 'XAI without temporal boundaries': 'XAI без временных границ'
   };
-  const t = value => state.language === 'ru' ? ru[value] || value : value;
+  const t = value => {
+    const label = value === 'model units · unspecified' ? 'model units, unspecified' : value;
+    return state.language === 'ru' ? ru[label] || label : label;
+  };
   const token = name => getComputedStyle(shell).getPropertyValue('--studio-' + name).trim();
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]));
   const pretty = name => t(String(name).replaceAll('_', ' ').replace(/^./, c => c.toUpperCase()));
+  const xaiLabel = label => label === 'Age · before sigmoid × 100' ? t('Age before sigmoid × 100') : label;
   const number = (value, probability = false) => !Number.isFinite(value) ? t('Unavailable') : probability ? (value * 100).toFixed(1) + '%' : value.toLocaleString(state.language, {maximumFractionDigits: 3});
   const modality = name => t(({audio: 'Audio', a_features: 'Audio', video: 'Video', image: 'Image', v_features: 'Video', text: 'Text', t_features: 'Text', face: 'Face', scene: 'Scene'})[name] || pretty(name));
   const color = (name, index) => token(({audio: 'audio', a_features: 'audio', video: 'video', image: 'video', face: 'video', v_features: 'video', text: 'text-modality', t_features: 'text-modality'})[name] || ['audio', 'video', 'text-modality', 'positive', 'danger', 'series-6', 'series-7'][index % 7]);
@@ -81,7 +87,7 @@
     if (!finite.length) return t('Unavailable');
 
     const winner = pred?.probability ? finite.reduce((a, b) => b[1] > a[1] ? b : a) : finite[0];
-    return pred?.probability ? (pred.labels[winner[0]] || winner[0]) + ' · ' + number(winner[1], true) : number(winner[1]) + ' ' + t(pred?.unit || explanation()?.unit || '');
+    return pred?.probability ? (pred.labels[winner[0]] || winner[0]) + ' ' + number(winner[1], true) : number(winner[1]) + ' ' + t(pred?.unit || explanation()?.unit || '');
   };
   const updateSummary = () => {
     const chip = shell.querySelector('.studio-analysis-summary');
@@ -102,7 +108,7 @@
 
       if (Number.isFinite(fps) && fps > 0) media.push(String(Number(fps.toFixed(2))) + ' ' + t('fps'));
 
-      if (media.length) values.push(media.join(' · '));
+      if (media.length) values.push(media.join(', '));
     }
 
     if (chip.children.length !== values.length || values.some((value, index) => chip.children[index].textContent !== value)) {
@@ -130,7 +136,7 @@
         if (value && ru[original] && value !== t(original)) element.setAttribute(attr, t(original));
       }
     });
-    shell.querySelectorAll('#studio-status p, #studio-run, #studio-config span, #studio-device span, #studio-video label, #studio-video span, #studio-video button, #studio-errors p, .studio-empty-overview, .studio-empty-xai, .studio-overview-card h3, .studio-result-value small, .studio-overview-card > .studio-muted, [role="option"], .studio-xai-overview h3').forEach(element => {
+    shell.querySelectorAll('#studio-run, #studio-config span, #studio-device span, #studio-video label, #studio-video span, #studio-video button, .studio-empty-overview, .studio-empty-xai, .studio-overview-card h3, .studio-result-value small, .studio-overview-card > .studio-muted, [role="option"], .studio-xai-overview h3').forEach(element => {
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) {
         const node = walker.currentNode, value = node.textContent.trim();
@@ -250,10 +256,10 @@
       cursor.hidden = x < axis._offset || x > axis._offset + axis._length;
       cursor.style.left = x + 'px';
       cursor.style.top = chart.plot._fullLayout.yaxis._offset + 'px';
-      cursor.style.bottom = chart.plot._fullLayout.margin.b + 'px';
+      cursor.style.height = chart.plot._fullLayout.yaxis._length + 'px';
     });
     query('current-time').textContent = state.time.toFixed(2) + ' ' + t('s');
-    query('range').textContent = range[0].toFixed(2) + '–' + range[1].toFixed(2) + ' ' + t('s') + ' · ' + (state.duration / (range[1] - range[0])).toFixed(1) + '×';
+    query('range').textContent = range[0].toFixed(2) + '–' + range[1].toFixed(2) + ' ' + t('s') + ', ' + (state.duration / (range[1] - range[0])).toFixed(1) + '×';
     query('pan').value = state.duration > range[1] - range[0] ? range[0] / (state.duration - (range[1] - range[0])) : 0;
     query('pan').disabled = range[1] - range[0] >= state.duration;
     query('range-window').style.left = (state.duration ? range[0] / state.duration * 100 : 0) + '%';
@@ -276,9 +282,9 @@
     const pred = prediction(), xai = explanation(), raw = state.mode === 'raw';
     const shown = (pred?.[state.mode] || []).filter((record, index) => contains(record) && recordID(record, index) === state.rawID);
     const selectedIndex = all.findIndex((record, index) => recordID(record, index) === state.rawID);
-    query('segment-heading').textContent = selectedIndex < 0 ? t('No segments') : t('Segment') + ' ' + (selectedIndex + 1) + ' · ' + all[selectedIndex].start + '–' + all[selectedIndex].end + ' ' + t('s');
+    query('segment-heading').textContent = selectedIndex < 0 ? t('No segments') : t('Segment') + ' ' + (selectedIndex + 1) + ' (' + all[selectedIndex].start + '–' + all[selectedIndex].end + ' ' + t('s') + ')';
     const predictionHTML = shown.length ? shown.map(record => {
-      const heading = '<p class="studio-baseline">' + escape(summary(record)) + (raw ? '' : ' · ' + record.active_count + ' ' + t('active') + ' · ' + record.valid_count + ' ' + t('valid samples')) + '</p>';
+      const heading = '<p class="studio-baseline">' + escape(summary(record)) + (raw ? '' : '<br>' + record.active_count + ' ' + t('active') + ', ' + record.valid_count + ' ' + t('valid samples')) + '</p>';
       return heading + Object.entries(record.values).map(([output, value]) => pred.probability
         ? '<div class="studio-probability-row"><span>' + escape(pred.labels[output]) + '</span><span class="studio-probability-track"><span style="width:' + (Number.isFinite(value) ? value * 100 : 0) + '%"></span></span><strong title="' + value + '">' + number(value, true) + '</strong></div>'
         : '<div class="studio-segment-row"><span>' + escape(t(pred.labels[output])) + '</span><strong title="' + value + '">' + number(value) + ' ' + escape(t(pred.unit)) + '</strong></div>').join('');
@@ -290,21 +296,25 @@
 
     const rows = Object.entries(xai?.modalities || {}).flatMap(([name, item]) => item[state.mode].filter((record, index) => contains(record) && recordID(record, index) === state.rawID).map(record => ({name, record, value: (!raw || record.status === 'evaluated') ? record.values[xai.output] : null})));
     const scale = Math.max(1e-9, ...rows.map(row => Math.abs(row.value || 0)));
-    const xaiHTML = rows.length ? '<p class="studio-baseline">' + escape(xai.label) + ' · ' + escape(t(xai.unit)) + ' · ' + escape(xai.policy) + '</p>' + rows.map(({name, record, value}, index) => {
+    const xaiHTML = rows.length ? '<p class="studio-baseline">' + escape(xaiLabel(xai.label)) + '<br>' + escape(t(xai.unit)) + ', ' + escape(xai.policy) + '</p>' + rows.map(({name, record, value}, index) => {
       const width = Number.isFinite(value) ? Math.abs(value) / scale * 48 : 0;
       const baseline = record.baseline?.[xai.output], ablated = record.ablated?.[xai.output];
       const statuses = raw ? [{status: record.status, reason: record.reason}] : record.statuses;
       const details = statuses.map(item => pretty(item.status) + (item.reason ? ': ' + t(item.reason) : '')).join('; ');
-      return '<div class="studio-delta-row"><span>' + escape(modality(name)) + '</span><span class="studio-delta-track"><span class="studio-delta-fill" style="left:' + (value < 0 ? 50 - width : 50) + '%;width:' + width + '%;background:' + color(name, index) + '"></span></span><strong title="' + value + '">' + (value > 0 ? '+' : '') + number(value) + '</strong><span class="studio-delta-status">' + record.start + '–' + record.end + ' ' + t('s') + ' · ' + (raw ? escape(details) : record.valid_count + '/' + record.active_count + ' ' + t('valid samples') + (details ? ' · ' + escape(details) : '')) + '<br>' + t('Baseline') + ' ' + number(baseline) + ' · ' + t('Ablated') + ' ' + number(ablated) + ' ' + escape(t(xai.unit)) + '</span></div>';
+      return '<div class="studio-delta-row"><span>' + escape(modality(name)) + '</span><span class="studio-delta-track"><span class="studio-delta-fill" style="left:' + (value < 0 ? 50 - width : 50) + '%;width:' + width + '%;background:' + color(name, index) + '"></span></span><strong title="' + value + '">' + (value > 0 ? '+' : '') + number(value) + '</strong><span class="studio-delta-status">' + record.start + '–' + record.end + ' ' + t('s') + '<br>' + (raw ? escape(details) : record.valid_count + '/' + record.active_count + ' ' + t('valid samples') + (details ? '<br>' + escape(details) : '')) + '<br>' + t('Baseline') + ' ' + number(baseline) + ', ' + t('Ablated') + ' ' + number(ablated) + ' ' + escape(t(xai.unit)) + '</span></div>';
     }).join('') : '<p class="studio-muted">' + t('No XAI observation at this time for the selected sample.') + '</p>';
     if (query('current-xai').innerHTML !== xaiHTML) query('current-xai').innerHTML = xaiHTML;
   };
-  const availablePlotSpace = () => stage.clientHeight - state.host.querySelector('.studio-workspace-toolbar').offsetHeight - state.host.querySelector('.studio-analysis-top').offsetHeight;
   const draw = chart => {
+    const revision = chart.drawRevision = (chart.drawRevision || 0) + 1;
     const pred = prediction(), xai = explanation();
-    const streams = chart.kind === 'prediction' ? Object.keys(pred?.labels || {}).map(output => ({name: pred.labels[output], output, records: pred[state.mode]})) : Object.entries(xai?.modalities || {}).map(([name, item]) => ({name: modality(name), modality: name, output: xai.output, records: item[state.mode]}));
+    const streams = chart.kind === 'prediction' ? Object.keys(pred?.labels || {}).map(output => ({name: pred.probability ? pred.labels[output] : t(pred.labels[output]), output, records: pred[state.mode]})) : Object.entries(xai?.modalities || {}).map(([name, item]) => ({name: modality(name), modality: name, output: xai.output, records: item[state.mode]}));
     const probability = chart.kind === 'prediction' && pred?.probability;
-    const unit = chart.kind === 'prediction' ? t(pred?.unit || 'Value') : t('Signed delta') + ' · ' + t(xai?.unit || 'model units');
+    const unit = t((chart.kind === 'prediction' ? pred?.unit : xai?.unit) || 'model units');
+    const axisTitle = chart.kind === 'prediction'
+      ? (pred ? t(pred.label) + ', ' + (probability ? '%' : unit) : t('Value'))
+      : t('Signed delta') + ', ' + unit;
+    const hoverUnit = chart.kind === 'xai' ? axisTitle : unit;
     const entries = streams.map((stream, index) => {
       const x = [], y = [], customdata = [];
       stream.records.forEach((record, recordIndex) => {
@@ -312,26 +322,43 @@
         if (!Number.isFinite(value) || state.mode === 'raw' && record.status && record.status !== 'evaluated') return;
 
         const segmentIndex = records().findIndex((sample, index) => recordID(sample, index) === recordID(record, recordIndex) && sample.start === record.start && sample.end === record.end);
-        const detail = [record.start, record.end, (segmentIndex >= 0 ? t('Segment') + ' ' + (segmentIndex + 1) : t('Unlinked sample')) + (state.mode === 'raw' ? '' : ' · ' + record.valid_count + '/' + record.active_count + ' ' + t('valid samples'))];
+        const detail = [record.start, record.end, (segmentIndex >= 0 ? t('Segment') + ' ' + (segmentIndex + 1) : t('Unlinked sample')) + (state.mode === 'raw' ? '' : ', ' + record.valid_count + '/' + record.active_count + ' ' + t('valid samples'))];
         x.push(record.start); y.push(value); customdata.push(detail);
         if (record.end !== record.start) {x.push(record.end); y.push(value); customdata.push(detail);}
 
         x.push(null); y.push(null); customdata.push(null);
       });
       const key = (chart.kind === 'prediction' ? query('output').value : query('xai-output').value) + '-' + index;
-      return {type: 'scatter', mode: 'lines+markers', x, y, customdata, name: stream.name, uid: key, visible: chart.hidden.has(key) ? 'legendonly' : true, connectgaps: false, line: {color: color(stream.modality, index), width: 2}, marker: {size: 6, line: {color: token('surface'), width: 1}}, hovertemplate: '%{customdata[2]}<br>%{customdata[0]:.6f}–%{customdata[1]:.6f} ' + t('s') + '<br>%{y:' + (probability ? '.1%' : '.6f') + '} ' + escape(probability ? '' : unit) + '<extra>%{fullData.name}</extra>'};
+      return {type: 'scatter', mode: 'lines+markers', x, y, customdata, name: stream.name, uid: key, visible: chart.hidden.has(key) ? 'legendonly' : true, connectgaps: false, line: {color: color(stream.modality, index), width: 2}, marker: {size: 6, line: {color: token('surface'), width: 1}}, hovertemplate: '%{customdata[2]}<br>%{customdata[0]:.6f}–%{customdata[1]:.6f} ' + t('s') + '<br>%{y:' + (probability ? '.1%' : '.6f') + '} ' + escape(probability ? '' : hoverUnit) + '<extra>%{fullData.name}</extra>'};
     });
-    chart.plot.closest('.studio-chart-section').querySelector('h3').title = unit;
-    chart.width = chart.plot.clientWidth;
-    const columns = Math.max(1, Math.floor((chart.width - 96) / 190));
-    const extra = Math.max(0, Math.ceil(entries.length / columns) - 1) * 24;
-    chart.availableHeight = availablePlotSpace();
-    // Reserve room for the workspace padding, gaps and both chart headings.
-    const height = Math.max(280 + extra, Math.floor((chart.availableHeight - 176) / 2));
-    chart.plot.style.height = height + 'px';
-    const layout = {autosize: true, height, margin: {l: 76, r: 20, t: 36 + extra, b: 42}, paper_bgcolor: token('surface'), plot_bgcolor: token('surface'), font: {family: 'system-ui, sans-serif', size: 12, color: token('muted')}, xaxis: {range: state.range || [0, state.duration], title: {text: t('Time (s)')}, gridcolor: token('border'), zeroline: false, automargin: false}, yaxis: {title: {text: unit, standoff: 8}, fixedrange: true, automargin: false, gridcolor: token('border'), zeroline: true, zerolinecolor: token('muted'), ...(probability ? {range: [0, 1], tickformat: '.0%'} : {rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})}, showlegend: true, legend: {orientation: 'h', x: 0, y: 1.04, yanchor: 'bottom'}, hovermode: 'closest', dragmode: state.drag, uirevision: state.mode + ':' + query('output').value + ':' + query('xai-output').value};
+    chart.plot.closest('.studio-chart-section').querySelector('h3').title = axisTitle;
+    const wrap = chart.plot.parentElement;
+    chart.width = wrap.clientWidth;
+    chart.height = wrap.clientHeight;
+    const height = chart.height;
+    const titleLines = [];
+    const lineLimit = Math.max(12, Math.floor((height - 50) / 7));
+    for (const word of axisTitle.split(' ')) {
+      const current = titleLines.at(-1);
+      if (current && current.length + word.length + 1 <= lineLimit) titleLines[titleLines.length - 1] += ' ' + word;
+      else titleLines.push(word);
+    }
 
-    return Plotly.react(chart.plot, entries, layout, {displayModeBar: false, showTips: false, responsive: true, scrollZoom: false}).then(() => {
+    const layout = {autosize: true, height, margin: {l: 88, r: 20, t: chart.legendSpace ?? 26, b: 36}, paper_bgcolor: token('surface'), plot_bgcolor: token('surface'), font: {family: 'system-ui, sans-serif', size: 12, color: token('muted')}, xaxis: {range: state.range || [0, state.duration], title: {text: t('Time, s'), standoff: 4}, gridcolor: token('border'), zeroline: false, automargin: false}, yaxis: {title: {text: titleLines.map(escape).join('<br>'), standoff: 5}, fixedrange: true, automargin: false, gridcolor: token('border'), zeroline: true, zerolinecolor: token('muted'), ...(probability ? {range: [0, 1], tickformat: '.0%'} : {rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})}, showlegend: true, legend: {orientation: 'h', x: 0, y: 1, yanchor: 'bottom'}, hovermode: 'closest', dragmode: state.drag, uirevision: state.mode + ':' + query('output').value + ':' + query('xai-output').value};
+
+    return Plotly.react(chart.plot, entries, layout, {displayModeBar: false, showTips: false, responsive: false, scrollZoom: false}).then(async () => {
+      if (chart.drawRevision !== revision || !chart.plot.isConnected) return;
+
+      const legend = chart.plot.querySelector('.legend');
+      const legendSpace = legend ? Math.ceil(legend.getBBox().height) + 3 : 6;
+      if (legendSpace !== layout.margin.t) {
+        chart.legendSpace = legendSpace;
+        wrap.style.setProperty('--studio-legend-space', legendSpace + 'px');
+        chart.height = wrap.clientHeight;
+        await Plotly.relayout(chart.plot, {'margin.t': legendSpace, height: chart.height});
+        if (chart.drawRevision !== revision || !chart.plot.isConnected) return;
+      }
+
       if (!chart.linked) {
         chart.plot.on('plotly_restyle', () => {
           chart.plot.data.forEach(trace => {
@@ -355,9 +382,9 @@
   const redraw = () => {
     if (!state.host) return;
 
-    options(query('output'), state.data.predictions.map((item, index) => [index, t(item.label) + ' · ' + (item.unit === 'probability' ? '%' : t(item.unit))]));
+    options(query('output'), state.data.predictions.map((item, index) => [index, t(item.label) + ', ' + (item.unit === 'probability' ? '%' : t(item.unit))]));
     options(query('xai-task'), [...new Set(state.data.xai.map(item => item.task))].map(task => [task, t(task)]));
-    options(query('xai-output'), state.data.xai.map((item, index) => [index, state.data.xai.filter(other => other.output === item.output).length > 1 ? item.label + ' · ' + t(item.unit) + ' · ' + item.policy : item.label]).filter(([index]) => state.data.xai[index].task === query('xai-task').value));
+    options(query('xai-output'), state.data.xai.map((item, index) => [index, state.data.xai.filter(other => other.output === item.output).length > 1 ? xaiLabel(item.label) + ' (' + t(item.unit) + ', ' + item.policy + ')' : xaiLabel(item.label)]).filter(([index]) => state.data.xai[index].task === query('xai-task').value));
     const list = query('segments');
     const scroll = list.scrollTop;
     list.replaceChildren(...records().map((record, index) => {
@@ -383,14 +410,6 @@
     if (state.video && !state.video.paused) state.frame = requestAnimationFrame(playback);
   };
   const bind = () => {
-    const status = shell.querySelector('#studio-status');
-    if (status) {
-      const text = status.textContent.trim();
-      if (['Running inference…', 'Failed — see diagnostics', 'Inference complete', 'Ready', 'Waiting for input'].includes(text)) status.dataset.phase = text.startsWith('Running') ? 'running' : text.startsWith('Failed') ? 'error' : text === 'Inference complete' ? 'complete' : 'ready';
-
-      status.setAttribute('role', 'status');
-    }
-
     localize();
     // Gradio also mounts a <video> for the live webcam preview.
     const video = [...shell.querySelectorAll('#studio-video video[src]')].find(
@@ -477,12 +496,10 @@
       chart.resize = new ResizeObserver(() => {
         if (state.tab !== 'timeline' || !plot._fullLayout) return;
 
-        if (chart.width !== plot.clientWidth || chart.availableHeight !== availablePlotSpace()) draw(chart);
+        const wrap = plot.parentElement;
+        if (chart.width !== wrap.clientWidth || chart.height !== wrap.clientHeight) draw(chart);
       });
-      chart.resize.observe(plot.closest('.studio-chart-section'));
-      chart.resize.observe(stage);
-      chart.resize.observe(host.querySelector('.studio-workspace-toolbar'));
-      chart.resize.observe(host.querySelector('.studio-analysis-top'));
+      chart.resize.observe(plot.parentElement);
     });
     query('mode').onchange = event => {state.mode = event.target.value; state.rawID = null; redraw();};
     query('output').onchange = redraw;
