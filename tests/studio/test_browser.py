@@ -161,14 +161,19 @@ def browser_page(workspace):
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=os.environ.get("STUDIO_CHROME"), args=["--no-sandbox"])
+        # Use full Chromium in headless mode for getUserMedia support.
+        browser = playwright.chromium.launch(
+            channel="chromium",
+            executable_path=os.environ.get("STUDIO_CHROME"),
+            args=["--no-sandbox", "--use-fake-device-for-media-stream"],
+        )
         page = browser.new_page(viewport={"width": 1440, "height": 1100}, reduced_motion="reduce")
         page.route(
             "**/*", lambda route: route.continue_() if route.request.url.startswith(workspace[0]) else route.abort()
         )
         failed_requests, errors = [], []
         page.on("requestfailed", lambda request: failed_requests.append(request.url))
-        page.on("pageerror", lambda error: errors.append(error.stack))
+        page.on("pageerror", lambda error: errors.append(error.stack or f"{error.name}: {error.message}"))
         page.goto(workspace[0])
         page.get_by_role("button", name="Run inference", exact=True).wait_for()
         yield page
@@ -765,6 +770,172 @@ def test_seeked_frame_and_all_cursors_follow_video_without_extra_player(browser_
         "c => c.width === Math.round(c.clientWidth * devicePixelRatio) && "
         "c.height === Math.round(c.clientHeight * devicePixelRatio)"
     )
+
+
+def test_webcam_recordings_use_file_playback_and_release_devices(browser_page, workspace):
+    page = browser_page
+    page.context.grant_permissions(["camera", "microphone"])
+    show_screen(page, "overview")
+    page.get_by_label("Inference configuration", exact=True).click()
+    page.get_by_role("option", name=TASK_LABELS["oragen"], exact=True).click()
+    component = page.locator("#studio-video")
+    camera = component.get_by_role("button", name="Capture from camera", exact=True)
+    grant = component.get_by_title("grant webcam access").get_by_role("button")
+    start = component.locator('button:has([title="start recording"])')
+    stop = component.locator('button:has([title="stop recording"])')
+    clear = component.get_by_role("button", name="Clear", exact=True)
+    play = page.locator("[data-studio-play]")
+    recordings = []
+    page.evaluate("window.studioStreams = []")
+
+    for attempt in range(2):
+        camera.click()
+        grant.click(timeout=5000)
+        page.wait_for_function(
+            """() => {
+          const preview = document.querySelector('#studio-video video');
+          return preview?.srcObject && preview.readyState >= 2 && !preview.paused;
+        }""",
+            timeout=8000,
+        )
+        component.locator("video").evaluate("preview => studioStreams.push(preview.srcObject)")
+        assert page.evaluate("""() => studioStreams.at(-1).getTracks().map(track => track.kind).sort()""") == [
+            "audio",
+            "video",
+        ]
+        start.click()
+        stop.wait_for(timeout=5000)
+        page.wait_for_function(
+            """() => {
+          const preview = document.querySelector('#studio-video video');
+          return preview?.currentTime > 2.3;
+        }""",
+            timeout=8000,
+        )
+        assert play.is_disabled()
+        assert page.evaluate("""() => {
+          const state = document.querySelector('.gradio-container').__chimeraStudioSync;
+          const frame = document.querySelector('[data-studio-frame]');
+          return !state.video && state.time === 0 &&
+            frame.getContext('2d').getImageData(frame.width / 2, frame.height / 2, 1, 1).data[3] === 0;
+        }""")
+        stop.click(timeout=5000)
+        page.wait_for_function(
+            """() => {
+          const player = document.querySelector('#studio-video video[src]');
+          const workspace = document.querySelector('[data-studio-workspace]');
+          const data = JSON.parse(workspace.dataset.studioWorkspace);
+          return player && !player.srcObject && player.readyState >= 2 && player.seekable.length > 0 &&
+            Number.isFinite(player.duration) && player.duration > 1 &&
+            Math.abs(data.duration - player.duration) < .15 &&
+            data.waveform.peaks.some(([, , low, high]) => high - low > .0001) &&
+            studioStreams.every(stream => stream.getTracks().every(track => track.readyState === 'ended'));
+        }""",
+            timeout=12000,
+        )
+        player = component.locator("video[src]")
+        recordings.append(player.evaluate("video => video.currentSrc"))
+        assert recordings[-1].endswith((".webm", ".mp4"))
+
+        if attempt == 0:
+            play.click()
+            page.wait_for_function("document.querySelector('#studio-video video').currentTime > .15", timeout=5000)
+            play.click()
+            assert player.evaluate("video => video.paused")
+            page.get_by_role("button", name="Run inference", exact=True).click()
+            page.locator("#studio-status").filter(has_text="Inference complete").wait_for(timeout=12000)
+            show_screen(page, "analysis")
+            waveform = page.locator("[data-studio-waveform]")
+            box = waveform.bounding_box()
+            waveform.click(position={"x": round(box["width"] * 0.35), "y": round(box["height"] / 2)})
+            page.wait_for_function(
+                """() => {
+              const video = document.querySelector('#studio-video video');
+              const frame = document.querySelector('[data-studio-frame]');
+              const waveform = document.querySelector('[data-studio-waveform]');
+              const expected = document.createElement('canvas');
+              expected.width = frame.width;
+              expected.height = frame.height;
+              const center = [Math.floor(frame.width / 2), Math.floor(frame.height / 2), 1, 1];
+              const pixel = frame.getContext('2d').getImageData(...center).data;
+              const ctx = expected.getContext('2d');
+              const scale = Math.min(frame.width / video.videoWidth, frame.height / video.videoHeight);
+              const w = video.videoWidth * scale, h = video.videoHeight * scale;
+              ctx.drawImage(video, (frame.width - w) / 2, (frame.height - h) / 2, w, h);
+              return !video.seeking && video.currentTime > .4 &&
+                Math.abs(Number(waveform.getAttribute('aria-valuenow')) - video.currentTime) < .01 &&
+                pixel[3] === 255 && ctx.getImageData(...center).data.every((value, index) => value === pixel[index]);
+            }""",
+                timeout=8000,
+            )
+            assert_aligned(page)
+            assert page.locator("[data-studio-plot]").first.evaluate("""plot => {
+              const axis = plot._fullLayout.xaxis;
+              const cursor = plot.parentElement.querySelector('.studio-playhead');
+              const time = document.querySelector('#studio-video video').currentTime;
+              return Math.abs(parseFloat(cursor.style.left) - (axis._offset + axis.d2p(time))) < .01;
+            }""")
+            show_screen(page, "overview")
+            clear.click()
+            camera.click()
+            component.locator("video").evaluate("""preview => {
+              const play = preview.play.bind(preview);
+              preview.play = () => {
+                const pending = play();
+                studioStreams.push(preview.srcObject);
+                document.querySelector('#studio-video button[aria-label="Upload file"]').click();
+                return pending;
+              };
+            }""")
+            grant.click(timeout=5000)
+            page.wait_for_function(
+                "studioStreams.length === 2 && "
+                "studioStreams.at(-1).getTracks().every(track => track.readyState === 'ended')",
+                timeout=5000,
+            )
+            component.locator('input[type="file"]').set_input_files(workspace[1]["oragen"]["input"])
+            page.wait_for_function(
+                """() => {
+              const player = document.querySelector('#studio-video video[src]');
+              return player?.readyState >= 2 && player.currentSrc.endsWith('.mp4');
+            }""",
+                timeout=8000,
+            )
+            clear.click()
+
+    assert recordings[0] != recordings[1]
+
+
+@pytest.mark.parametrize("permission", ["camera", "microphone"])
+def test_webcam_permission_denial_leaves_upload_available(browser_page, workspace, permission):
+    page = browser_page
+    page.context.grant_permissions(["camera", "microphone"])
+    cdp = page.context.new_cdp_session(page)
+    cdp.send(
+        "Browser.setPermission",
+        {
+            "permission": {"name": permission},
+            "setting": "denied",
+            "origin": workspace[0].rstrip("/"),
+            "browserContextId": cdp.send("Target.getTargetInfo")["targetInfo"]["browserContextId"],
+        },
+    )
+    show_screen(page, "overview")
+    component = page.locator("#studio-video")
+    component.get_by_role("button", name="Capture from camera", exact=True).click()
+    grant = component.get_by_title("grant webcam access").get_by_role("button")
+    grant.click(timeout=5000)
+    error = component.get_by_role("alert")
+    error.filter(has_text="Camera or microphone access was denied").wait_for(timeout=5000)
+    assert grant.is_enabled()
+    assert page.locator("[data-studio-play]").is_disabled()
+    assert not component.locator("video").evaluate("video => video.srcObject")
+    page.locator("[data-studio-language]").click()
+    assert "Доступ к камере или микрофону запрещён" in error.inner_text()
+    component.get_by_role("button", name="Upload file", exact=True).click()
+    component.locator('input[type="file"]').set_input_files(workspace[1]["oragen"]["input"])
+    page.wait_for_function("document.querySelector('#studio-video video[src]')?.readyState >= 2", timeout=8000)
+    assert error.count() == 0
 
 
 def test_inference_error_is_visible_beside_status(browser_page, workspace):

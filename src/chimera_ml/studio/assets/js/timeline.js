@@ -42,6 +42,8 @@
     'Upload a video to inspect its audio track.': 'Загрузите видео для просмотра аудиодорожки.',
     'No audio available.': 'Аудио недоступно.', 'Time (s)': 'Время (с)', 's': 'с', 'fps': 'кадр/с',
     'This video has no audio track.': 'В этом видео нет аудиодорожки.',
+    'Media duration is unavailable.': 'Длительность видео недоступна.',
+    'Camera or microphone access was denied. Allow access in your browser and try again.': 'Доступ к камере или микрофону запрещён. Разрешите доступ в браузере и повторите попытку.',
     'The source audio track could not be decoded.': 'Не удалось декодировать аудиодорожку.',
     'Source audio · mono min/max envelope · amplitude': 'Исходное аудио · моно огибающая min/max · амплитуда',
     'Drop Video Here': 'Перетащите видео сюда', 'Click to Upload': 'Нажмите для загрузки',
@@ -390,8 +392,12 @@
     }
 
     localize();
-    const video = shell.querySelector('#studio-video video');
-    if (video !== state.video) {
+    // Gradio also mounts a <video> for the live webcam preview.
+    const video = [...shell.querySelectorAll('#studio-video video[src]')].find(
+      element => element.getAttribute('src') && !element.srcObject
+    );
+    const videoChanged = video !== state.video;
+    if (videoChanged) {
       for (const event of ['timeupdate', 'seeking', 'seeked', 'loadeddata', 'loadedmetadata', 'pause', 'ended']) state.video?.removeEventListener(event, update);
 
       state.video?.removeEventListener('play', playback);
@@ -403,8 +409,12 @@
     }
 
     const host = shell.querySelector('[data-studio-workspace]');
-    if (!host || host === state.host && host.dataset.studioWorkspace === state.signature) {
+    if (!host) return;
+
+    if (host === state.host && host.dataset.studioWorkspace === state.signature) {
       updateSummary();
+      if (videoChanged) update();
+
       return;
     }
 
@@ -550,8 +560,21 @@
     state.language = state.language === 'en' ? 'ru' : 'en';
     redraw();
   };
-  let queued = false;
+  let queued = false, webcamRequest;
+  const previewStarted = ({currentTarget: preview}) => {
+    if (!preview.isConnected) preview.srcObject?.getTracks().forEach(track => track.stop());
+
+    if (webcamRequest?.preview === preview) webcamRequest = null;
+  };
   shell.addEventListener('click', event => {
+    const prompt = event.target.closest('#studio-video [title="grant webcam access"]');
+    if (prompt) {
+      const preview = shell.querySelector('#studio-video video:not([src])');
+      webcamRequest = {prompt, preview};
+      prompt.querySelector('.studio-webcam-error')?.remove();
+      preview?.addEventListener('playing', previewStarted, {once: true});
+    }
+
     const button = event.target.closest('[data-studio-section]');
     if (!button) return;
 
@@ -563,12 +586,40 @@
     analysisScreen.inert = !toAnalysis;
     stage.dataset.screen = button.dataset.studioSection;
   });
+  window.addEventListener('unhandledrejection', event => {
+    if (!webcamRequest) return;
+
+    const {prompt, preview} = webcamRequest;
+    if (event.reason?.name === 'AbortError' && preview && !preview.isConnected && preview.srcObject) {
+      // Switching sources can destroy the preview before Gradio owns the stream.
+      preview.srcObject.getTracks().forEach(track => track.stop());
+      preview.removeEventListener('playing', previewStarted);
+      event.preventDefault();
+      webcamRequest = null;
+      return;
+    }
+
+    // Gradio leaves its asynchronous webcam permission rejection unhandled.
+    if (event.reason?.name !== 'NotAllowedError') return;
+
+    preview?.removeEventListener('playing', previewStarted);
+    event.preventDefault();
+    webcamRequest = null;
+    if (!prompt.isConnected) return;
+
+    const notice = document.createElement('p');
+    notice.className = 'studio-webcam-error';
+    notice.setAttribute('role', 'alert');
+    notice.dataset.i18n = 'Camera or microphone access was denied. Allow access in your browser and try again.';
+    notice.textContent = t(notice.dataset.i18n);
+    prompt.append(notice);
+  });
   state.observer = new MutationObserver(() => {
     if (queued) return;
 
     queued = true;
     requestAnimationFrame(() => {queued = false; bind();});
   });
-  state.observer.observe(shell, {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['data-studio-workspace']});
+  state.observer.observe(shell, {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['data-studio-workspace', 'src']});
   bind();
 }

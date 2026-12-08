@@ -35,7 +35,49 @@ def extract_waveform(path: str | Path, *, max_peaks: int = 2048) -> dict[str, An
         streams = metadata.get("streams", [])
         video = next((stream for stream in streams if stream.get("codec_type") == "video"), {})
         audio = next((stream for stream in streams if stream.get("codec_type") == "audio"), None)
-        duration = float(metadata.get("format", {}).get("duration", video.get("duration", 0)))
+        container = metadata.get("format", {})
+        raw_duration = container.get("duration", video.get("duration"))
+        duration = float(raw_duration) if raw_duration not in (None, "N/A") else 0.0
+        if not math.isfinite(duration) or duration <= 0:
+            # Browser recordings can omit duration. Read the packet timestamps without decoding video.
+            scan = subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-nostdin",
+                    "-i",
+                    str(path),
+                    "-map",
+                    "0:v:0?",
+                    "-map",
+                    "0:a:0?",
+                    "-c",
+                    "copy",
+                    "-f",
+                    "null",
+                    "-",
+                    "-progress",
+                    "pipe:1",
+                    "-nostats",
+                ],
+                capture_output=True,
+                check=True,
+                timeout=30,
+                text=True,
+            )
+            duration = max(
+                (
+                    int(value) / 1_000_000
+                    for line in scan.stdout.splitlines()
+                    for key, _, value in [line.partition("=")]
+                    if key == "out_time_us" and value.isdigit()
+                ),
+                default=0,
+            )
+            if duration <= 0:
+                return {**empty, "status": "Media duration is unavailable."}
+
         numerator, _, denominator = video.get("avg_frame_rate", "").partition("/")
         if numerator.isdigit() and denominator.isdigit() and int(numerator) > 0 and int(denominator) > 0:
             empty["fps"] = int(numerator) / int(denominator)
@@ -43,7 +85,7 @@ def extract_waveform(path: str | Path, *, max_peaks: int = 2048) -> dict[str, An
         if audio is None:
             return {**empty, "duration": duration, "status": "This video has no audio track."}
 
-        origin = float(metadata.get("format", {}).get("start_time", video.get("start_time", 0)))
+        origin = float(container.get("start_time", video.get("start_time", 0)))
         offset = float(audio.get("start_time", origin)) - origin
         audio_duration = float(audio.get("duration", duration))
         rate = 8000

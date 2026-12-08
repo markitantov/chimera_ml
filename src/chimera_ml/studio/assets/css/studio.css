@@ -123,6 +123,8 @@ body { margin: 0; background: var(--body-background-fill, #f5f7fa); }
 }
 #studio-video .video-container, #studio-video .video-container > .wrap { height: 100% !important; min-height: 0 !important; }
 #studio-video video { height: 100% !important; max-height: none; object-fit: contain; background: #101722; }
+#studio-video [title="grant webcam access"]:has(.studio-webcam-error) { position: relative; }
+#studio-video .studio-webcam-error { position: absolute; inset-inline: 8px; bottom: 8px; margin: 0; color: var(--studio-danger); text-align: center; font-size: 13px; pointer-events: none; }
 .gradio-container :is(#studio-video, #studio-overview, #studio-overview-nav, #studio-workspace, #studio-footer) {
   border: 0 !important;
   padding: 0 !important;

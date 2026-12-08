@@ -100,3 +100,41 @@ def test_audio_before_first_video_frame_uses_media_origin(tmp_path: Path):
     assert waveform["peaks"][0][0] == 0
     assert waveform["peaks"][0][0] == 0
     assert waveform["peaks"][-1][1] == pytest.approx(3)
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="Optional system FFmpeg")
+def test_webm_without_duration_builds_waveform_from_packet_timestamps(tmp_path: Path):
+    video = tmp_path / "live.webm"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            "examples/oragen/samples/m_21.mp4",
+            "-t",
+            "1.5",
+            "-vf",
+            "scale=96:-2",
+            "-c:v",
+            "libvpx",
+            "-c:a",
+            "libopus",
+            "-live",
+            "1",
+            str(video),
+        ],
+        check=True,
+    )
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)],
+        capture_output=True,
+        check=True,
+        text=True,
+    )
+    assert probe.stdout.strip() == "N/A"
+    waveform = extract_waveform(video, max_peaks=128)
+    assert waveform["duration"] == pytest.approx(1.5, abs=0.1)
+    assert 0 < len(waveform["peaks"]) <= 128
+    assert any(low != high for _, _, low, high in waveform["peaks"])
+    assert waveform["peaks"][-1][1] == pytest.approx(waveform["duration"], abs=0.05)
