@@ -15,6 +15,8 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Fixed
 
+- Studio preserves the last decoded thumbnail while seeking, displays recordings in file orientation, and shows the range focus outline for keyboard navigation.
+
 - Studio exposes a typed plugin configuration, localizes classes per task, and uses the concise Influence label for XAI scores.
 - Studio uses consistent result names across Overview and Analysis and distinguishes independent regression outputs.
 

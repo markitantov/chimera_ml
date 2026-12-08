@@ -72,6 +72,28 @@ def workspace(tmp_path_factory):
     }
     edge["xai_sample_ranges"] = {"0": [[0, 1]], "1": [[2, 3]]}
     temp = tmp_path_factory.mktemp("studio-browser")
+    camera_input = temp / "asymmetric-camera.y4m"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=red:s=320x240:r=30:d=3",
+            "-vf",
+            "drawbox=x=160:y=0:w=160:h=240:color=blue:t=fill",
+            str(camera_input),
+        ],
+        check=True,
+    )
+    orientation_input = temp / "asymmetric-upload.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(camera_input), "-vf", "negate", str(orientation_input)], check=True
+    )
+    results["oragen"]["camera_input"] = str(camera_input)
+    results["oragen"]["orientation_input"] = str(orientation_input)
     long_video = temp / "repeated-source-120s.mp4"
     subprocess.run(
         [
@@ -220,7 +242,11 @@ def browser_page(workspace):
         browser = playwright.chromium.launch(
             channel="chromium",
             executable_path=os.environ.get("STUDIO_CHROME"),
-            args=["--no-sandbox", "--use-fake-device-for-media-stream"],
+            args=[
+                "--no-sandbox",
+                "--use-fake-device-for-media-stream",
+                "--use-file-for-fake-video-capture=" + workspace[1]["oragen"]["camera_input"],
+            ],
         )
         page = browser.new_page(viewport={"width": 1440, "height": 1100}, reduced_motion="reduce")
         page.route(
@@ -1056,6 +1082,174 @@ def test_seeked_frame_and_all_cursors_follow_video_without_extra_player(browser_
     )
 
 
+def test_thumbnail_retains_pixels_during_seek_and_clears_on_same_element_source_change(browser_page, workspace):
+    page = browser_page
+    replay_result(page, workspace, "oragen")
+    frame = page.locator("[data-studio-frame]")
+    video = page.locator("#studio-video video")
+    original = frame.evaluate("c => c.toDataURL()")
+    video.evaluate("""v => {
+      Object.defineProperty(v, 'readyState', {configurable: true, value: 1});
+      for (const time of [2.4, .4, 3.2]) {
+        v.currentTime = time;
+        v.dispatchEvent(new Event('seeking'));
+      }
+    }""")
+    assert frame.evaluate("c => c.toDataURL()") == original
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert frame.evaluate("c => c.toDataURL()") == original
+    video.evaluate("v => {delete v.readyState; v.dispatchEvent(new Event('seeked'))}")
+    page.wait_for_function(
+        "original => document.querySelector('[data-studio-frame]').toDataURL() !== original", arg=original
+    )
+    video.evaluate("""v => {
+      v.dataset.originalSrc = v.src;
+      v.src = 'data:video/mp4,invalid';
+      v.dispatchEvent(new Event('emptied'));
+    }""")
+    page.wait_for_function("""() => {
+      const c = document.querySelector('[data-studio-frame]');
+      return c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[3] === 0;
+    }""")
+    video.evaluate("v => {v.src = v.dataset.originalSrc}")
+    page.wait_for_function("""() => {
+      const c = document.querySelector('[data-studio-frame]');
+      return c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[3] === 255;
+    }""")
+    assert video.count() == 1
+
+
+def test_range_focus_and_navigation_do_not_seek_or_change_playback(browser_page, workspace):
+    page = browser_page
+    replay_result(page, workspace, "oragen")
+    pan = page.locator("[data-studio-pan]")
+    plot = page.locator('[data-studio-plot="prediction"]')
+    page.locator("[data-studio-follow]").uncheck()
+    plot.evaluate("p => Plotly.relayout(p, {'xaxis.range': [0, 1]})")
+    page.locator("video").evaluate("v => {v.currentTime = .5}")
+    page.wait_for_function(
+        "document.querySelector('video').currentTime === .5 && !document.querySelector('video').seeking"
+    )
+    box = pan.bounding_box()
+    page.mouse.click(box["x"] + box["width"] * 0.65, box["y"] + box["height"] / 2)
+    assert pan.evaluate("e => getComputedStyle(e.parentElement).outlineStyle") == "none"
+    assert plot.evaluate("p => p._fullLayout.xaxis.range[0]") > 0
+    assert page.locator("video").evaluate("v => v.paused && v.currentTime === .5")
+    page.locator("[data-studio-waveform]").focus()
+    page.keyboard.press("Tab")
+    assert pan.evaluate("e => e === document.activeElement && e.matches(':focus-visible')")
+    assert pan.evaluate("e => getComputedStyle(e.parentElement).outlineStyle") == "solid"
+    before = plot.evaluate("p => p._fullLayout.xaxis.range[0]")
+    pan.press("ArrowRight")
+    assert plot.evaluate("p => p._fullLayout.xaxis.range[0]") > before
+    assert page.locator("video").evaluate("v => v.paused && v.currentTime === .5")
+    cdp = page.context.new_cdp_session(page)
+    before = plot.evaluate("p => p._fullLayout.xaxis.range[0]")
+    center = {"x": box["x"] + box["width"] * 0.15, "y": box["y"] + box["height"] / 2}
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [center]})
+    cdp.send(
+        "Input.dispatchTouchEvent",
+        {
+            "type": "touchMove",
+            "touchPoints": [{**center, "x": center["x"] + box["width"] * 0.15}],
+        },
+    )
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    assert plot.evaluate("p => p._fullLayout.xaxis.range[0]") != before
+    assert pan.evaluate("e => getComputedStyle(e.parentElement).outlineStyle") == "none"
+    assert page.locator("video").evaluate("v => v.paused && v.currentTime === .5")
+    page.locator("video").evaluate("""v => {
+      v.dataset.panSeeks = 0;
+      v.addEventListener('seeking', () => v.dataset.panSeeks++);
+      return v.play();
+    }""")
+    page.mouse.click(box["x"] + box["width"] * 0.6, box["y"] + box["height"] / 2)
+    assert page.locator("video").evaluate("v => !v.paused && Number(v.dataset.panSeeks) === 0")
+    page.locator("video").evaluate("v => v.pause()")
+
+
+def test_waveform_drag_clamps_to_bounds_and_stops_after_capture_loss(browser_page, workspace):
+    page = browser_page
+    replay_result(page, workspace, "oragen")
+    waveform = page.locator("[data-studio-waveform]")
+    box = waveform.bounding_box()
+    midpoint = box["y"] + box["height"] / 2
+    from_x = box["x"] + box["width"] * 0.4
+    page.mouse.move(from_x, midpoint)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] + 30, midpoint, steps=5)
+    page.mouse.up()
+    page.wait_for_function("""() => {
+      const v = document.querySelector('video');
+      return !v.seeking && Math.abs(v.currentTime - v.duration) < .05;
+    }""")
+    waveform.evaluate("""canvas => canvas.addEventListener('pointerdown', event => {
+      canvas.dataset.activePointer = event.pointerId;
+    }, {once: true})""")
+    page.mouse.move(from_x, midpoint)
+    page.mouse.down()
+    selected = page.locator("video").evaluate("v => v.currentTime")
+    waveform.evaluate("c => c.releasePointerCapture(Number(c.dataset.activePointer))")
+    page.mouse.move(box["x"] + box["width"] * 0.7, midpoint)
+    page.mouse.up()
+    assert page.locator("video").evaluate("v => v.currentTime") == pytest.approx(selected, abs=0.05)
+    cdp = page.context.new_cdp_session(page)
+    cdp.send(
+        "Input.dispatchTouchEvent",
+        {
+            "type": "touchStart",
+            "touchPoints": [{"x": from_x, "y": midpoint}],
+        },
+    )
+    selected = page.locator("video").evaluate("v => v.currentTime")
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchCancel", "touchPoints": []})
+    assert page.locator("video").evaluate("v => v.currentTime") == pytest.approx(selected, abs=0.05)
+    assert_aligned(page)
+
+
+def assert_video_orientation(player, frame, *, recorded):
+    """Compare rendered player pixels and footer pixels with known source sides."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    # Hover controls can darken the video. Sample above the central play icon.
+    with Image.open(BytesIO(player.screenshot())) as rendered:
+        left = rendered.getpixel((rendered.width // 3, rendered.height // 3))
+        right = rendered.getpixel((rendered.width * 2 // 3, rendered.height // 3))
+
+    pixels = frame.evaluate("""canvas => {
+      const ctx = canvas.getContext('2d');
+      return [1 / 3, 2 / 3].map(x =>
+        [...ctx.getImageData(Math.floor(x * canvas.width), Math.floor(canvas.height / 3), 1, 1).data]
+      );
+    }""")
+    # The fixture has red on the left and blue on the right. The upload is its
+    # color negative, cyan on the left and yellow on the right.
+    for actual_left, actual_right in ((left, right), pixels):
+        if recorded:
+            assert actual_left[0] > actual_left[2] + 70 and actual_right[2] > actual_right[0] + 70, (
+                actual_left,
+                actual_right,
+            )
+        else:
+            assert actual_left[2] > actual_left[0] + 70 and actual_right[0] > actual_right[2] + 70, (
+                actual_left,
+                actual_right,
+            )
+
+
+def test_uploaded_asymmetric_video_matches_thumbnail(browser_page, workspace):
+    page = browser_page
+    show_screen(page, "overview")
+    page.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["oragen"]["orientation_input"])
+    page.wait_for_function("""() => {
+      const canvas = document.querySelector('[data-studio-frame]');
+      return canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3] === 255;
+    }""")
+    assert_video_orientation(page.locator("#studio-video video"), page.locator("[data-studio-frame]"), recorded=False)
+
+
 def test_webcam_recordings_use_file_playback_and_release_devices(browser_page, workspace):
     page = browser_page
     page.context.grant_permissions(["camera", "microphone"])
@@ -1122,6 +1316,7 @@ def test_webcam_recordings_use_file_playback_and_release_devices(browser_page, w
         player = component.locator("video[src]")
         recordings.append(player.evaluate("video => video.currentSrc"))
         assert recordings[-1].endswith((".webm", ".mp4"))
+        assert_video_orientation(player, page.locator("[data-studio-frame]"), recorded=True)
 
         if attempt == 0:
             play.click()

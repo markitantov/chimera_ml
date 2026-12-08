@@ -98,7 +98,9 @@
       update(time !== state.video?.currentTime ? {type: 'seeked'} : undefined);
     });
   };
-  const navigation = () => {
+  const navigation = event => {
+    if (!state.data) return;
+
     const canvas = query('waveform'), context = canvas.getContext('2d');
     const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight), ratio = window.devicePixelRatio || 1;
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
@@ -132,19 +134,28 @@
     canvas.setAttribute('aria-valuetext', state.time.toFixed(2) + ' ' + t('unit.s'));
     canvas.title = waveformTitle(state.data.waveform.status);
     const frame = query('frame'), frameContext = frame.getContext('2d');
-    const frameWidth = Math.max(1, Math.round(frame.clientWidth * ratio));
-    const frameHeight = Math.max(1, Math.round(frame.clientHeight * ratio));
-    if (frame.width !== frameWidth || frame.height !== frameHeight) {
-      frame.width = frameWidth;
-      frame.height = frameHeight;
+    const video = state.video;
+    const source = video?.isConnected && !video.srcObject && video.getAttribute('src') ? video.src : undefined;
+    const resetFrame = event?.type === 'emptied' || event?.type === 'loadstart';
+    if (video !== state.frameVideo || source !== state.frameSource || resetFrame) {
+      frameContext.clearRect(0, 0, frame.width, frame.height);
+      state.frameVideo = video;
+      state.frameSource = source;
     }
 
-    if (state.video?.readyState >= 2 && state.video.videoWidth && !state.video.seeking) {
-      const scale = Math.min(frame.width / state.video.videoWidth, frame.height / state.video.videoHeight);
+    // Keep the backing canvas intact until the current source has a frame.
+    // CSS continues to size the retained image if the footer resizes mid-seek.
+    if (!resetFrame && source && video.currentSrc === source && video.readyState >= 2 && video.videoWidth && !video.seeking) {
+      const frameWidth = Math.max(1, Math.round(frame.clientWidth * ratio));
+      const frameHeight = Math.max(1, Math.round(frame.clientHeight * ratio));
+      if (frame.width !== frameWidth || frame.height !== frameHeight) {
+        frame.width = frameWidth;
+        frame.height = frameHeight;
+      }
+
+      const scale = Math.min(frame.width / video.videoWidth, frame.height / video.videoHeight);
       frameContext.clearRect(0, 0, frame.width, frame.height);
-      frameContext.drawImage(state.video, (frame.width - state.video.videoWidth * scale) / 2, (frame.height - state.video.videoHeight * scale) / 2, state.video.videoWidth * scale, state.video.videoHeight * scale);
-    } else if (!state.video || state.video.readyState < 2) {
-      frameContext.clearRect(0, 0, frame.width, frame.height);
+      frameContext.drawImage(video, (frame.width - video.videoWidth * scale) / 2, (frame.height - video.videoHeight * scale) / 2, video.videoWidth * scale, video.videoHeight * scale);
     }
 
     const play = query('play');
@@ -162,6 +173,7 @@
     if (!state.host) return;
 
     if (event?.type === 'loadedmetadata') updateSummary();
+    if (event?.type === 'emptied' || event?.type === 'loadstart') cancelAnimationFrame(state.frame);
 
     const range = state.range || [0, state.duration];
     if (state.follow && (state.time !== previousTime || event?.type === 'seeked') && !state.relayout && (state.time < range[0] || state.time > range[1])) {
@@ -186,7 +198,7 @@
     query('pan').disabled = range[1] - range[0] >= state.duration;
     query('range-window').style.left = (state.duration ? range[0] / state.duration * 100 : 0) + '%';
     query('range-window').style.width = (state.duration ? (range[1] - range[0]) / state.duration * 100 : 100) + '%';
-    navigation();
+    navigation(event);
     updateStudioSegments({
       state, previousTime, records, contains, recordID, prediction, explanation, query,
       summary, predictionLabel, xaiLabel, unitLabel, xaiStatus, number, modality, color, t, escape
@@ -217,6 +229,7 @@
     update();
     if (state.video && !state.video.paused) state.frame = requestAnimationFrame(playback);
   };
+  const videoEvents = ['timeupdate', 'seeking', 'seeked', 'loadeddata', 'loadedmetadata', 'pause', 'ended', 'emptied', 'loadstart'];
   const bind = () => {
     localize();
     // Gradio also mounts a <video> for the live webcam preview.
@@ -224,13 +237,14 @@
       element => element.getAttribute('src') && !element.srcObject
     );
     const videoChanged = video !== state.video;
+    const sourceChanged = video?.src !== state.frameSource;
     if (videoChanged) {
-      for (const event of ['timeupdate', 'seeking', 'seeked', 'loadeddata', 'loadedmetadata', 'pause', 'ended']) state.video?.removeEventListener(event, update);
+      for (const event of videoEvents) state.video?.removeEventListener(event, update);
 
       state.video?.removeEventListener('play', playback);
       cancelAnimationFrame(state.frame);
       state.video = video;
-      for (const event of ['timeupdate', 'seeking', 'seeked', 'loadeddata', 'loadedmetadata', 'pause', 'ended']) video?.addEventListener(event, update);
+      for (const event of videoEvents) video?.addEventListener(event, update);
 
       video?.addEventListener('play', playback);
     }
@@ -240,7 +254,7 @@
 
     if (host === state.host && host.dataset.studioWorkspace === state.signature) {
       updateSummary();
-      if (videoChanged) update();
+      if (videoChanged || sourceChanged) update();
 
       return;
     }
@@ -348,9 +362,19 @@
       const rect = waveform.getBoundingClientRect();
       seek((event.clientX - rect.left) / rect.width * state.duration);
     };
-    waveform.onpointerdown = event => {waveform.setPointerCapture(event.pointerId); scrub(event);};
+    waveform.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0) return;
+
+      waveform.setPointerCapture(event.pointerId);
+      scrub(event);
+    };
     waveform.onpointermove = event => {if (waveform.hasPointerCapture(event.pointerId)) scrub(event);};
-    waveform.onpointerup = event => {scrub(event); waveform.releasePointerCapture(event.pointerId);};
+    waveform.onpointerup = event => {
+      if (!waveform.hasPointerCapture(event.pointerId)) return;
+
+      scrub(event);
+      waveform.releasePointerCapture(event.pointerId);
+    };
     waveform.onkeydown = event => {
       if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
         event.preventDefault();
@@ -359,6 +383,7 @@
     };
     state.navigationResize = new ResizeObserver(navigation);
     state.navigationResize.observe(waveform);
+    state.navigationResize.observe(query('frame'));
     query('pan').oninput = event => {
       const width = state.range[1] - state.range[0], start = Number(event.target.value) * (state.duration - width);
       setRange([start, start + width]);
@@ -367,7 +392,7 @@
     let panOrigin;
     pan.onpointerdown = event => {
       event.preventDefault();
-      pan.focus();
+      pan.blur();
       pan.setPointerCapture(event.pointerId);
       const rect = pan.getBoundingClientRect();
       const position = (event.clientX - rect.left) / rect.width * state.duration;
@@ -461,5 +486,6 @@
     requestAnimationFrame(() => {queued = false; bind();});
   });
   state.observer.observe(shell, {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['data-studio-workspace', 'src']});
+  window.addEventListener('resize', navigation);
   bind();
 }

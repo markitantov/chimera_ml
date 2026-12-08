@@ -129,6 +129,8 @@ body { margin: 0; background: var(--body-background-fill, #f5f7fa); }
 }
 #studio-video .video-container, #studio-video .video-container > .wrap { height: 100% !important; min-height: 0 !important; }
 #studio-video video { height: 100% !important; max-height: none; object-fit: contain; background: #101722; }
+/* Gradio mirrors the recorded-file player while the webcam source tab is active. */
+#studio-video .mirror:has(video[src]) { transform: none; }
 #studio-video [title="grant webcam access"]:has(.studio-webcam-error) { position: relative; }
 #studio-video .studio-webcam-error { position: absolute; inset-inline: 8px; bottom: 8px; margin: 0; color: var(--studio-danger); text-align: center; font-size: 13px; pointer-events: none; }
 .gradio-container :is(#studio-video, #studio-overview, #studio-overview-nav, #studio-workspace, #studio-footer) {
@@ -276,7 +278,7 @@ body { margin: 0; background: var(--body-background-fill, #f5f7fa); }
 .studio-range-track::before { content: ''; position: absolute; top: 5px; height: 4px; width: 100%; border-radius: 2px; background: var(--dock-empty); }
 [data-studio-range-window] { position: absolute; top: 5px; height: 4px; left: 0; width: 100%; border-radius: 2px; background: var(--studio-accent); opacity: .45; pointer-events: none; }
 .studio-range-track input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: grab; touch-action: none; }
-.studio-range-track:focus-within { outline: 2px solid var(--studio-accent); outline-offset: 2px; }
+.studio-range-track:has(input:focus-visible) { outline: 2px solid var(--studio-accent); outline-offset: 2px; }
 .studio-range-track:active input { cursor: grabbing; }
 .gradio-container .studio-navigation-footer .studio-play-button { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; padding: 0; margin: 0 !important; border-radius: 6px; background: var(--studio-surface); color: var(--studio-text); flex-shrink: 0; }
 .studio-check { display: flex; align-items: center; gap: 5px; font-size: 13px; white-space: nowrap; }
