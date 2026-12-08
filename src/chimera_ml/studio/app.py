@@ -133,6 +133,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                     session["waveform"],
                     display_metadata.get("translations"),
                     overview=result["overview"],
+                    complete=True,
                 ),
                 render_status("complete"),
             )
@@ -227,39 +228,42 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 elem_id="studio-preferences",
             )
 
-        with gr.Column(elem_classes="studio-viewport-stage"), gr.Column(elem_classes="studio-screens-track"):
-            with (
-                gr.Column(elem_id="studio-screen-overview", elem_classes="studio-screen"),
-                gr.Column(elem_classes=["studio-overview-inner", "studio-screen-inner"]),
-            ):
-                if not choices and not diagnostics:
+        with gr.Column(elem_classes="studio-viewport-stage"):
+            with gr.Column(elem_classes="studio-screens-track"):
+                with (
+                    gr.Column(elem_id="studio-screen-overview", elem_classes="studio-screen"),
+                    gr.Column(elem_classes=["studio-overview-inner", "studio-screen-inner"]),
+                ):
+                    if not choices and not diagnostics:
+                        gr.HTML(
+                            '<p><span data-i18n="help.install_plugin">'
+                            "Install an example plugin to run inference.</span> "
+                            '<a href="https://chimera-ml.readthedocs.io/en/latest/inference/studio/" '
+                            'data-i18n="help.studio_quick_start">Studio Quick Start</a></p>'
+                        )
+
+                    with gr.Row(elem_classes="studio-main-area"):
+                        with gr.Column(scale=1, elem_classes="studio-video-column"):
+                            video = gr.Video(label="Source video", elem_id="studio-video", height=340)
+
+                        with gr.Column(scale=1, elem_classes="studio-overview-column"):
+                            overview = gr.HTML(value="", elem_id="studio-overview")
+
                     gr.HTML(
-                        '<p><span data-i18n="help.install_plugin">'
-                        "Install an example plugin to run inference.</span> "
-                        '<a href="https://chimera-ml.readthedocs.io/en/latest/inference/studio/" '
-                        'data-i18n="help.studio_quick_start">Studio Quick Start</a></p>'
+                        '<button type="button" class="studio-screen-nav studio-primary-cta" '
+                        'data-studio-section="analysis"><span data-i18n="nav.view_analysis">View analysis</span>'
+                        '<span class="studio-nav-circle" aria-hidden="true">↓</span></button>',
+                        elem_id="studio-overview-nav",
                     )
 
-                with gr.Row(elem_classes="studio-main-area"):
-                    with gr.Column(scale=1, elem_classes="studio-video-column"):
-                        video = gr.Video(label="Source video", elem_id="studio-video", height=340)
+                with gr.Column(elem_id="studio-screen-analysis", elem_classes="studio-screen"):
+                    timeline = gr.HTML(
+                        value=render_workspace({}, empty_waveform),
+                        elem_id="studio-workspace",
+                        elem_classes="studio-screen-inner",
+                    )
 
-                    with gr.Column(scale=1, elem_classes="studio-overview-column"):
-                        overview = gr.HTML(value=render_prediction_overview(None), elem_id="studio-overview")
-
-                gr.HTML(
-                    '<button type="button" class="studio-screen-nav studio-primary-cta" '
-                    'data-studio-section="analysis"><span data-i18n="nav.view_analysis">View analysis</span>'
-                    '<span class="studio-nav-circle" aria-hidden="true">↓</span></button>',
-                    elem_id="studio-overview-nav",
-                )
-
-            with gr.Column(elem_id="studio-screen-analysis", elem_classes="studio-screen"):
-                timeline = gr.HTML(
-                    value=render_workspace({}, empty_waveform),
-                    elem_id="studio-workspace",
-                    elem_classes="studio-screen-inner",
-                )
+            gr.HTML(render_template("frame_preview.html", {}), elem_id="studio-frame-preview")
 
         gr.HTML(render_template("navigation.html", {}), elem_id="studio-footer")
         outputs = [overview, timeline, status, run_button]

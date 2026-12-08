@@ -6,6 +6,14 @@
   const overviewScreen = shell.querySelector('#studio-screen-overview');
   const analysisScreen = shell.querySelector('#studio-screen-analysis');
   const footer = shell.querySelector('.studio-navigation-footer');
+  const videoColumn = overviewScreen.querySelector('.studio-video-column');
+  const dialog = stage.querySelector('[data-studio-expanded-frame]');
+  const expanded = dialog.querySelector('[data-studio-expanded-canvas]');
+  const expandedTime = dialog.querySelector('[data-studio-expanded-time]');
+  const closeFrame = dialog.querySelector('[data-studio-frame-close]');
+  const frameToggle = footer.querySelector('[data-studio-frame-toggle]');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  overviewScreen.tabIndex = -1;
   stage.dataset.screen = 'overview';
   analysisScreen.inert = true;
   const state = shell.__chimeraStudioSync = {charts: [], mode: 'aggregated', range: null, time: 0, rawID: null, follow: true, revision: 0, tab: 'timeline', language: 'en', drag: 'zoom'};
@@ -98,6 +106,37 @@
       update(time !== state.video?.currentTime ? {type: 'seeked'} : undefined);
     });
   };
+  const setFramePreview = (open, keyboard = false) => {
+    if (open) dialog.style.setProperty('--frame-aspect', state.video.videoWidth / state.video.videoHeight);
+
+    dialog.hidden = !open;
+    frameToggle.setAttribute('aria-expanded', String(open));
+    if (open) {
+      navigation();
+      if (keyboard) closeFrame.focus({preventScroll: true});
+    } else if (keyboard && !frameToggle.disabled) {
+      frameToggle.focus({preventScroll: true});
+    }
+  };
+  const paintFrame = (canvas, video, ratio, fitSource = false) => {
+    let width = Math.max(1, Math.round(canvas.clientWidth * ratio));
+    let height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+    const scale = Math.min(width / video.videoWidth, height / video.videoHeight, fitSource ? 1 : Infinity);
+    const w = video.videoWidth * scale, h = video.videoHeight * scale;
+    if (fitSource) {
+      width = Math.max(1, Math.round(w));
+      height = Math.max(1, Math.round(h));
+    }
+
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+
+    const context = canvas.getContext('2d');
+    context.clearRect(0, 0, width, height);
+    context.drawImage(video, (width - w) / 2, (height - h) / 2, w, h);
+  };
   const navigation = event => {
     if (!state.data) return;
 
@@ -133,12 +172,16 @@
     canvas.setAttribute('aria-valuenow', String(state.time));
     canvas.setAttribute('aria-valuetext', state.time.toFixed(2) + ' ' + t('unit.s'));
     canvas.title = waveformTitle(state.data.waveform.status);
-    const frame = query('frame'), frameContext = frame.getContext('2d');
+    const frame = query('frame');
     const video = state.video;
     const source = video?.isConnected && !video.srcObject && video.getAttribute('src') ? video.src : undefined;
     const resetFrame = event?.type === 'emptied' || event?.type === 'loadstart';
     if (video !== state.frameVideo || source !== state.frameSource || resetFrame) {
-      frameContext.clearRect(0, 0, frame.width, frame.height);
+      frame.getContext('2d').clearRect(0, 0, frame.width, frame.height);
+      expanded.getContext('2d').clearRect(0, 0, expanded.width, expanded.height);
+      state.expandedTime = undefined;
+      frameToggle.disabled = true;
+      if (!dialog.hidden) setFramePreview(false);
       state.frameVideo = video;
       state.frameSource = source;
     }
@@ -146,16 +189,17 @@
     // Keep the backing canvas intact until the current source has a frame.
     // CSS continues to size the retained image if the footer resizes mid-seek.
     if (!resetFrame && source && video.currentSrc === source && video.readyState >= 2 && video.videoWidth && !video.seeking) {
-      const frameWidth = Math.max(1, Math.round(frame.clientWidth * ratio));
-      const frameHeight = Math.max(1, Math.round(frame.clientHeight * ratio));
-      if (frame.width !== frameWidth || frame.height !== frameHeight) {
-        frame.width = frameWidth;
-        frame.height = frameHeight;
+      paintFrame(frame, video, ratio);
+      frameToggle.disabled = false;
+      if (!dialog.hidden) {
+        paintFrame(expanded, video, ratio, true);
+        state.expandedTime = video.currentTime;
       }
+    }
 
-      const scale = Math.min(frame.width / video.videoWidth, frame.height / video.videoHeight);
-      frameContext.clearRect(0, 0, frame.width, frame.height);
-      frameContext.drawImage(video, (frame.width - video.videoWidth * scale) / 2, (frame.height - video.videoHeight * scale) / 2, video.videoWidth * scale, video.videoHeight * scale);
+    if (!dialog.hidden && state.expandedTime !== undefined) {
+      const timestamp = state.expandedTime.toFixed(2) + ' ' + t('unit.s');
+      if (expandedTime.textContent !== timestamp) expandedTime.textContent = timestamp;
     }
 
     const play = query('play');
@@ -229,6 +273,15 @@
     update();
     if (state.video && !state.video.paused) state.frame = requestAnimationFrame(playback);
   };
+  const showScreen = toAnalysis => {
+    const target = toAnalysis ? analysisScreen : overviewScreen;
+    target.inert = false;
+    const control = target.querySelector('[data-studio-section]');
+    (control?.getClientRects().length ? control : target).focus({preventScroll: true});
+    overviewScreen.inert = toAnalysis;
+    analysisScreen.inert = !toAnalysis;
+    stage.dataset.screen = toAnalysis ? 'analysis' : 'overview';
+  };
   const videoEvents = ['timeupdate', 'seeking', 'seeked', 'loadeddata', 'loadedmetadata', 'pause', 'ended', 'emptied', 'loadstart'];
   const bind = () => {
     localize();
@@ -252,7 +305,27 @@
     const host = shell.querySelector('[data-studio-workspace]');
     if (!host) return;
 
-    if (host === state.host && host.dataset.studioWorkspace === state.signature) {
+    const unchanged = host === state.host && host.dataset.studioWorkspace === state.signature;
+    const data = unchanged ? state.data : JSON.parse(host.dataset.studioWorkspace);
+    const hasResults = host.hasAttribute('data-studio-results-ready') &&
+      Boolean(overviewScreen.querySelector('[data-studio-final-results]') ||
+        data.predictions.length || data.xai.length || data.texts?.length);
+    if (hasResults !== (overviewScreen.dataset.results === 'true')) {
+      const before = videoColumn.getBoundingClientRect();
+      state.overviewMotion?.cancel();
+      overviewScreen.dataset.results = String(hasResults);
+      if (!reducedMotion.matches) {
+        const after = videoColumn.getBoundingClientRect();
+        state.overviewMotion = videoColumn.animate(
+          [{transform: 'translate(' + (before.x - after.x) + 'px, ' + (before.y - after.y) + 'px)'}, {transform: 'none'}],
+          {duration: 640, easing: 'cubic-bezier(0.22, 1, 0.36, 1)'}
+        );
+      }
+
+      if (!hasResults && stage.dataset.screen === 'analysis') showScreen(false);
+    }
+
+    if (unchanged) {
       updateSummary();
       if (videoChanged || sourceChanged) update();
 
@@ -268,7 +341,7 @@
     state.charts = [];
     state.host = host;
     state.signature = host.dataset.studioWorkspace;
-    state.data = JSON.parse(state.signature);
+    state.data = data;
     state.tasks = state.data.predictions.map((_, index) => ({id: String(index), prediction: index, explanations: []}));
     const unmatched = new Map();
     state.data.xai.forEach((item, index) => {
@@ -384,6 +457,7 @@
     state.navigationResize = new ResizeObserver(navigation);
     state.navigationResize.observe(waveform);
     state.navigationResize.observe(query('frame'));
+    state.navigationResize.observe(expanded);
     query('pan').oninput = event => {
       const width = state.range[1] - state.range[0], start = Number(event.target.value) * (state.duration - width);
       setRange([start, start + width]);
@@ -444,12 +518,18 @@
     if (!button) return;
 
     const toAnalysis = button.dataset.studioSection === 'analysis';
-    const target = toAnalysis ? analysisScreen : overviewScreen;
-    target.inert = false;
-    target.querySelector('[data-studio-section]').focus({preventScroll: true});
-    overviewScreen.inert = toAnalysis;
-    analysisScreen.inert = !toAnalysis;
-    stage.dataset.screen = button.dataset.studioSection;
+    if (!toAnalysis || overviewScreen.dataset.results === 'true') showScreen(toAnalysis);
+  });
+  frameToggle.onclick = event => setFramePreview(dialog.hidden, event.detail === 0);
+  closeFrame.onclick = event => setFramePreview(false, event.detail === 0);
+  stage.addEventListener('click', event => {
+    if (!dialog.hidden && !dialog.contains(event.target)) setFramePreview(false);
+  });
+  shell.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !dialog.hidden) {
+      event.preventDefault();
+      setFramePreview(false, true);
+    }
   });
   window.addEventListener('unhandledrejection', event => {
     if (!webcamRequest) return;

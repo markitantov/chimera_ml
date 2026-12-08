@@ -1,6 +1,6 @@
 <div class="studio-navigation-footer" role="region" aria-label="Video navigation" data-i18n-aria-label="playback.video_navigation">
   <div class="studio-dock-inner">
-    <div class="studio-frame"><canvas data-studio-frame width="128" height="72" aria-label="Current video frame" data-i18n-aria-label="playback.current_video_frame"></canvas><output data-studio-current-time>0.00 s</output></div>
+    <button type="button" class="studio-frame" data-studio-frame-toggle aria-label="Open frame preview" data-i18n-aria-label="playback.open_frame_preview" aria-expanded="false" aria-controls="studio-expanded-frame" disabled><canvas data-studio-frame width="128" height="72" aria-label="Current video frame" data-i18n-aria-label="playback.current_video_frame"></canvas><output data-studio-current-time>0.00 s</output></button>
     <div class="studio-navigation-track">
       <canvas data-studio-waveform role="slider" tabindex="0" aria-label="Playback position" data-i18n-aria-label="playback.playback_position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
       <div class="studio-range-navigation"><div class="studio-range-track"><div data-studio-range-window></div><input type="range" min="0" max="1" step="0.0001" value="0" data-studio-pan aria-label="Visible range" data-i18n-aria-label="playback.visible_range"></div><output data-studio-range></output></div>

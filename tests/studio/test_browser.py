@@ -825,8 +825,178 @@ def test_desktop_tabs_language_thumbnail_and_navigation_preserve_state(browser_p
     assert len(workspace[2]) == calls
 
 
-def test_screen_switch_buttons_keep_white_text_on_hover(browser_page):
+def test_overview_reveals_current_results_without_remounting_video(browser_page, workspace):
+    from playwright.sync_api import expect
+
     page = browser_page
+    page.emulate_media(reduced_motion="no-preference")
+    overview = page.locator("#studio-screen-overview")
+    columns = overview.locator(".studio-main-area")
+    video_column = overview.locator(".studio-video-column")
+    results = overview.locator(".studio-overview-column")
+    action = overview.locator('[data-studio-section="analysis"]')
+
+    def assert_centered():
+        expect(results).to_be_hidden()
+        expect(action).to_be_hidden()
+        video_box, row_box = video_column.bounding_box(), columns.bounding_box()
+        assert video_box["x"] + video_box["width"] / 2 == pytest.approx(row_box["x"] + row_box["width"] / 2, abs=1)
+
+    show_screen(page, "overview")
+    assert_centered()
+    page.locator("#studio-config input").click()
+    page.get_by_role("option", name="delayed", exact=True).click()
+    page.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["oragen"]["input"])
+    run = page.locator("#studio-run")
+    expect(run).to_be_enabled()
+    assert_centered()
+    control = workspace[3]
+    for event in control.values():
+        event.clear()
+
+    video = page.locator("#studio-video video")
+    video.evaluate("""v => {
+      window.stage3OriginalVideo = v;
+      v.volume = .4;
+      v.playbackRate = .25;
+      v.currentTime = .3;
+    }""")
+    page.locator("[data-studio-play]").click()
+    start = video_column.bounding_box()["x"]
+    run.click()
+    try:
+        assert control["started"].wait(timeout=5)
+        assert_centered()
+        page.evaluate("""() => {
+          const overview = document.querySelector('#studio-screen-overview');
+          const video = overview.querySelector('.studio-video-column');
+          window.stage3Transitions = [];
+          new MutationObserver(() => {
+            if (overview.dataset.results === 'true') {
+              requestAnimationFrame(() => window.stage3Transitions.push(video.getBoundingClientRect().x));
+              setTimeout(() => window.stage3Transitions.push(video.getBoundingClientRect().x), 170);
+            }
+          }).observe(overview, {attributes:true, attributeFilter:['data-results']});
+        }""")
+    finally:
+        control["release"].set()
+
+    expect(action).to_be_visible()
+    page.wait_for_function("stage3Transitions.length === 2")
+    video_column.evaluate("el => Promise.all(el.getAnimations().map(anim => anim.finished))")
+    finish = video_column.bounding_box()["x"]
+    assert finish < page.evaluate("stage3Transitions[1]") < start
+    assert finish + video_column.bounding_box()["width"] <= results.bounding_box()["x"]
+    assert video.evaluate("v => v === stage3OriginalVideo && !v.paused && v.currentTime > .3 && v.volume === .4")
+    assert video.evaluate("v => v.playbackRate === .25")
+    control["release"].clear()
+    run.click()
+    try:
+        expect(action).to_be_visible()
+        expect(page.locator("#studio-status")).to_contain_text("Running inference")
+    finally:
+        control["release"].set()
+
+    expect(page.locator("#studio-status")).to_contain_text("Inference complete")
+    assert page.evaluate("stage3Transitions.length") == 2
+    show_screen(page, "analysis")
+    page.locator("#studio-config input").click()
+    page.get_by_role("option", name=TASK_LABELS["affective_states"], exact=True).click()
+    expect(page.locator(".studio-viewport-stage")).to_have_attribute("data-screen", "overview")
+    video_column.evaluate("el => Promise.all(el.getAnimations().map(anim => anim.finished))")
+    assert_centered()
+    assert video.evaluate("v => v === stage3OriginalVideo && !v.paused")
+
+
+def test_expanded_preview_preserves_pixels_state_and_footer_controls(browser_page, workspace):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    replay_result(page, workspace, "oragen")
+    toggle = page.locator("[data-studio-frame-toggle]")
+    dialog = page.locator("[data-studio-expanded-frame]")
+    canvas = dialog.locator("canvas")
+    player = page.locator("#studio-video video")
+    page.evaluate("""() => {
+      const draw = CanvasRenderingContext2D.prototype.drawImage;
+      window.stage3Draws = 0;
+      CanvasRenderingContext2D.prototype.drawImage = function(source, ...args) {
+        if (this.canvas.matches('[data-studio-expanded-canvas]') && source instanceof HTMLVideoElement) {
+          window.stage3Draws++;
+        }
+        return draw.call(this, source, ...args);
+      };
+    }""")
+    assert page.evaluate("stage3Draws") == 0
+    toggle.press("Enter")
+    expect(dialog).to_be_visible()
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    expect(dialog.get_by_role("button", name="Close frame preview")).to_be_focused()
+    assert canvas.evaluate("c => c.width > document.querySelector('[data-studio-frame]').width")
+    assert canvas.evaluate("c => c.width <= document.querySelector('video').videoWidth")
+    assert canvas.evaluate("c => c.height <= document.querySelector('video').videoHeight")
+    stage = page.locator(".studio-viewport-stage").bounding_box()
+    box = dialog.bounding_box()
+    assert stage["y"] <= box["y"] and box["y"] + box["height"] <= stage["y"] + stage["height"]
+    canvas.click()
+    expect(dialog).to_be_visible()
+    page.locator("[data-studio-language]").click()
+    expect(dialog.get_by_role("button", name="Закрыть просмотр кадра")).to_be_visible()
+    page.locator("[data-studio-theme]").click()
+    expect(dialog).to_be_visible()
+    page.locator("[data-studio-play]").click()
+    page.wait_for_function("document.querySelector('video').currentTime > .25")
+    page.locator("[data-studio-play]").click()
+    expect(dialog).to_be_visible()
+    before = canvas.evaluate("c => c.toDataURL()")
+    rendered_time = page.locator("[data-studio-expanded-time]").inner_text()
+    player.evaluate("v => Object.defineProperty(v, 'readyState', {configurable:true,value:1})")
+    wave = page.locator("[data-studio-waveform]")
+    bounds = wave.bounding_box()
+    for fraction in (0.8, 0.15, 0.55):
+        wave.click(position={"x": round(bounds["width"] * fraction), "y": round(bounds["height"] / 2)})
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert canvas.evaluate("c => c.toDataURL()") == before
+    assert page.locator("[data-studio-expanded-time]").inner_text() == rendered_time
+    player.evaluate("v => {delete v.readyState; v.dispatchEvent(new Event('seeked'))}")
+    page.wait_for_function("""() => {
+      const v = document.querySelector('video'), c = document.querySelector('[data-studio-expanded-canvas]');
+      const expected = document.createElement('canvas');
+      expected.width = c.width;
+      expected.height = c.height;
+      expected.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      const pixels = expected.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      return !v.seeking && c.getContext('2d').getImageData(0,0,c.width,c.height).data.every(
+        (pixel, index) => pixel === pixels[index]
+      );
+    }""")
+    assert page.locator("video").count() == 1
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    expect(toggle).to_be_focused()
+    before_draws = page.evaluate("stage3Draws")
+    wave.click()
+    assert page.evaluate("stage3Draws") == before_draws
+    toggle.click()
+    dialog.get_by_role("button", name="Закрыть просмотр кадра").click()
+    expect(dialog).to_be_hidden()
+    toggle.click()
+    toggle.click()
+    expect(dialog).to_be_hidden()
+    toggle.click()
+    page.mouse.click(4, page.locator(".studio-viewport-stage").bounding_box()["y"] + 4)
+    expect(dialog).to_be_hidden()
+    toggle.click()
+    player.evaluate("v => {v.src = 'data:video/mp4,invalid'; v.dispatchEvent(new Event('emptied'));}")
+    expect(dialog).to_be_hidden()
+    expect(toggle).to_be_disabled()
+    assert canvas.evaluate("c => c.getContext('2d').getImageData(0,0,1,1).data[3]") == 0
+
+
+def test_screen_switch_buttons_keep_white_text_on_hover(browser_page, workspace):
+    page = browser_page
+    replay_result(page, workspace, "oragen")
     for theme in ("light", "dark"):
         if page.evaluate("document.documentElement.classList.contains('dark')") != (theme == "dark"):
             page.locator("[data-studio-theme]").click()

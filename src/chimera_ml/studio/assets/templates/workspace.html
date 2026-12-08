@@ -1,4 +1,4 @@
-<section class="studio-workspace" data-studio-workspace='{{ workspace_json }}'>
+<section class="studio-workspace" data-studio-workspace='{{ workspace_json }}'{% if complete %} data-studio-results-ready{% endif %}>
   <div class="studio-workspace-toolbar">
     <button type="button" class="studio-screen-nav studio-back" data-studio-section="overview">
       <span class="studio-nav-circle" aria-hidden="true">↑</span><span data-i18n="nav.back_to_overview">Back to overview</span>

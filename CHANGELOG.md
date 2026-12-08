@@ -13,6 +13,10 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 - Studio restores native plot legends and readable chart spacing, keeps segment numbering consistent with missing XAI, and synchronizes navigation with completed video seeks.
 - Studio aligns header controls and places overview predictions at the top of the video row.
 
+### Added
+
+- Studio centers the player until inference results are available and opens an enlarged live frame from the footer thumbnail.
+
 ### Fixed
 
 - Studio preserves the last decoded thumbnail while seeking, displays recordings in file orientation, and shows the range focus outline for keyboard navigation.

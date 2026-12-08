@@ -1,4 +1,4 @@
-<div class="studio-overview-grid">
+<div class="studio-overview-grid" data-studio-final-results>
 {% for card in cards %}
 <article class="studio-overview-card studio-card-{{ card.kind }}">
   <h3><span data-label-kind="tasks" data-label-id="{{ card.key }}" data-label-fallback="{{ card.name }}"{% if card.key == "prediction_scope" %} data-label-locale="result.prediction_scope"{% endif %}>{{ card.name }}</span>{% if card.independent %} — {{ card.output_label }}{% endif %}</h3>

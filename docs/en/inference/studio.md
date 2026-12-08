@@ -79,6 +79,8 @@ The compact header contains configuration, device, Run inference, status, and th
 
 View analysis and Back to overview switch between the video/results and analysis areas. The header and navigation footer remain available during scrolling; playback and analysis selections are preserved.
 
+Before the first successful result, Overview centers the video for upload, webcam capture, and playback. Analysis becomes available when the current selection has results. Click the footer thumbnail to enlarge the current frame while continuing to use the playback controls. Close the preview with Escape, its close button, the thumbnail, or a click outside the image in the workspace.
+
 | Area or control | Meaning |
 | --- | --- |
 | Overview | Original video and all final classification distributions, regression values and text. Use View analysis to move to the workspace. |
