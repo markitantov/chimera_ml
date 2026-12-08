@@ -319,7 +319,6 @@ class XAIStep:
     output_mask: str | Callable[[nn.Module, ModelOutput], torch.Tensor] | None = None
     ablation_policy: str = "remove"
     output_metadata: dict[str, dict[str, str]] | None = None
-    modality_ids: dict[str, str] | None = None
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
         callback = getattr(self.step, "on_prediction", None)
@@ -371,7 +370,6 @@ class XAIStep:
                 "ablation_policy": self.ablation_policy,
                 "modalities": used_modalities,
                 "samples": samples,
-                **({"modality_ids": dict(self.modality_ids)} if self.modality_ids is not None else {}),
                 **({"output_metadata": deepcopy(self.output_metadata)} if self.output_metadata is not None else {}),
             },
         )

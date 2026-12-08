@@ -1,10 +1,10 @@
 // Render the task selectors and segment details from the current workspace.
 function renderStudioAnalysisControls({
-  state, options, query, task, taskLabel, xaiLabel, unitLabel, records, recordID, summary, t, escape, seek, update
+  state, options, query, task, taskLabel, groupLabel, xaiLabel, unitLabel, records, recordID, summary, t, escape, seek, update
 }) {
     const taskNames = state.tasks.map(item => item.prediction === undefined
       ? (item.task ? taskLabel(item) : t('result.model_outputs')) + ' (' + t('filter.xai_only') + ')'
-      : taskLabel(state.data.predictions[item.prediction]));
+      : groupLabel(state.data.predictions[item.prediction]));
     const taskOptions = taskNames.map((name, index) => {
       const item = state.data.predictions[state.tasks[index].prediction];
       return !item || taskNames.indexOf(name) === taskNames.lastIndexOf(name)

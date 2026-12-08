@@ -64,7 +64,6 @@
     ]
   },
   "xai": {
-    "modality_ids": {"a_features": "audio", "v_features": "video", "t_features": "text"},
     "ablation_policy": "mask",
     "modalities": [
       "a_features",

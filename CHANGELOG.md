@@ -16,6 +16,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 ### Fixed
 
 - Studio exposes a typed plugin configuration, localizes classes per task, and uses the concise Influence label for XAI scores.
+- Studio uses consistent result names across Overview and Analysis and distinguishes independent regression outputs.
 
 - Studio loads packaged English and Russian UI strings, accepts localized plugin metadata, and uses one Analysis task selector for predictions and XAI.
 

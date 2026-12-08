@@ -70,6 +70,7 @@ def test_optional_metadata_survives_local_deduplication_and_explicit_paths(tmp_p
         assert errors and "invalid optional Studio translations" in errors[0]
         assert metadata[str(expected)] == {
             "tasks": tasks,
+            "modalities": (),
             "translations": {"en": {"name": "First"}, "ru": {"tasks.score": "Оценка"}},
         }
 

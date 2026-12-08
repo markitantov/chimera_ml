@@ -11,7 +11,7 @@
   const state = shell.__chimeraStudioSync = {charts: [], mode: 'aggregated', range: null, time: 0, rawID: null, follow: true, revision: 0, tab: 'timeline', language: 'en', drag: 'zoom'};
   // __STUDIO_MODULES__
   const {
-    t, display, unitLabel, taskLabel, xaiLabel, predictionLabel, xaiStatus, number, modality, localize, waveformTitle
+    t, display, unitLabel, taskLabel, groupLabel, xaiLabel, predictionLabel, xaiStatus, number, modality, localize, waveformTitle
   } = createStudioLocalization(shell, state, __STUDIO_LOCALES__);
   const token = name => getComputedStyle(shell).getPropertyValue('--studio-' + name).trim();
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]));
@@ -200,7 +200,7 @@
     if (!state.host) return;
 
     renderStudioAnalysisControls({
-      state, options, query, task, taskLabel, xaiLabel, unitLabel, records, recordID, summary, t, escape, seek, update
+      state, options, query, task, taskLabel, groupLabel, xaiLabel, unitLabel, records, recordID, summary, t, escape, seek, update
     });
     localize();
     updateSummary();

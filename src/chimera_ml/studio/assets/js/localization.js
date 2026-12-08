@@ -5,8 +5,9 @@ function createStudioLocalization(shell, state, resources) {
   const display = (category, id, fallback, localeKey) => {
     const key = category + '.' + id;
     return state.data?.translations?.[state.language]?.[key]
-      ?? (localeKey && Object.hasOwn(resources.en, localeKey) ? t(localeKey) : undefined)
+      ?? (localeKey ? resources[state.language][localeKey] : undefined)
       ?? state.data?.translations?.en?.[key]
+      ?? (localeKey ? resources.en[localeKey] : undefined)
       ?? fallback;
   };
   const unitLabel = unit => display('units', unit, unit, unit === 'model units · unspecified'
@@ -16,17 +17,22 @@ function createStudioLocalization(shell, state, resources) {
     const group = state.data.predictions[item.prediction];
     if (item.class_id) return display('tasks', item.task + '.classes.' + item.class_id, item.label);
     if (group && !group.probability && state.data.xai.filter(value => value.prediction === item.prediction).length === 1) {
-      return taskLabel(group);
+      return independent(group) ? predictionLabel(group, Object.keys(group.labels)[0]) : taskLabel(group);
     }
 
     return item.label;
   };
+  const independent = group => state.data.predictions.some(
+    other => other !== group && other.task === group.task && !other.probability
+  );
   const predictionLabel = (group, output) => group.probability
     ? display('tasks', group.task + '.classes.' + group.classes?.[output], group.labels[output])
-    : taskLabel(group);
+    : independent(group) ? group.labels[output] : taskLabel(group);
+  const groupLabel = group => !group.probability && independent(group)
+    ? taskLabel(group) + ' — ' + predictionLabel(group, Object.keys(group.labels)[0]) : taskLabel(group);
   const xaiStatus = (name, fallback = pretty(name)) => Object.hasOwn(resources.en, 'xai.' + name) ? t('xai.' + name) : fallback;
   const number = (value, probability = false) => !Number.isFinite(value) ? t('result.unavailable') : probability ? (value * 100).toFixed(1) + '%' : value.toLocaleString(state.language, {maximumFractionDigits: 3});
-  const modality = name => display('modalities', name, pretty(name), 'modality.' + name);
+  const modality = name => display('modalities', name, pretty(name), 'modalities.' + name);
   const waveformTitle = status => {
     const key = Object.keys(resources.en).find(key => key.startsWith('waveform.') && resources.en[key] === status);
     return key ? t(key) : status || t('waveform.no_audio_available');
@@ -119,5 +125,5 @@ function createStudioLocalization(shell, state, resources) {
       button.dataset.dark = String(dark);
     }
   };
-  return {t, display, unitLabel, taskLabel, xaiLabel, predictionLabel, xaiStatus, number, modality, localize, waveformTitle};
+  return {t, display, unitLabel, taskLabel, groupLabel, xaiLabel, predictionLabel, xaiStatus, number, modality, localize, waveformTitle};
 }

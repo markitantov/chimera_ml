@@ -1,6 +1,6 @@
 {
   "predictions": {
-    "weather": {
+    "weather_prediction": {
       "label": "Ready",
       "probabilities": {
         "Ready": 0.6,
@@ -17,7 +17,7 @@
         "sample_id": "station-1",
         "start": 0,
         "end": 4,
-        "weather": {
+        "weather_prediction": {
           "Ready": 0.6,
           "Audio": 0.3,
           "Age": 0.1
@@ -26,18 +26,18 @@
       }
     ],
     "output_metadata": {
-      "weather.Ready": {
+      "weather_prediction.Ready": {
         "task": "weather",
         "class_id": "Ready",
         "semantics": "probability",
         "label": "Ready"
       },
-      "weather.Audio": {
+      "weather_prediction.Audio": {
         "task": "weather",
         "semantics": "probability",
         "label": "Audio"
       },
-      "weather.Age": {
+      "weather_prediction.Age": {
         "task": "weather",
         "semantics": "probability",
         "label": "Age"

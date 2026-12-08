@@ -1,7 +1,7 @@
 <div class="studio-overview-grid">
 {% for card in cards %}
 <article class="studio-overview-card studio-card-{{ card.kind }}">
-  <h3 data-label-kind="tasks" data-label-id="{{ card.key }}" data-label-fallback="{{ card.name }}"{% if card.key == "prediction_scope" %} data-label-locale="result.prediction_scope"{% endif %}>{{ card.name }}</h3>
+  <h3><span data-label-kind="tasks" data-label-id="{{ card.key }}" data-label-fallback="{{ card.name }}"{% if card.key == "prediction_scope" %} data-label-locale="result.prediction_scope"{% endif %}>{{ card.name }}</span>{% if card.independent %} — {{ card.output_label }}{% endif %}</h3>
   {% if card.kind == "classification" %}
     {% set winner = (card.probabilities | selectattr("name", "equalto", card.label) | selectattr("finite") | first) if card.label is not none else (card.probabilities | selectattr("finite") | sort(attribute="value", reverse=true) | first) %}
     {% set result_label = card.label if card.label is not none else (winner.name if winner else 'Unavailable') %}

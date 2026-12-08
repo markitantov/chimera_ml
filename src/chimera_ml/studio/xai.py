@@ -46,7 +46,7 @@ def render_xai_overview(xai: Any) -> str:
 
             rendered_modalities.append(
                 {
-                    "name": xai.get("modality_ids", {}).get(modality, str(modality)),
+                    "name": str(modality),
                     "status": str(result.get("status", "unknown")),
                     "reason": result.get("reason"),
                     "entries": values,

@@ -37,12 +37,15 @@ STUDIO_CONFIG = StudioConfig(
         ),
     ],
     modalities=[
-        ModalitySpec(id="audio"),
-        ModalitySpec(id="video"),
-        ModalitySpec(id="text"),
+        ModalitySpec(id="a_features"),
+        ModalitySpec(id="v_features"),
+        ModalitySpec(id="t_features"),
     ],
     translations={
         "en": {
+            "modalities.t_features": "Text",
+            "modalities.v_features": "Video",
+            "modalities.a_features": "Audio",
             "name": "Affective States Recognition",
             "tasks.emotion": "Emotion",
             "tasks.sentiment": "Sentiment",
@@ -58,6 +61,9 @@ STUDIO_CONFIG = StudioConfig(
             "tasks.sentiment.classes.positive": "Positive",
         },
         "ru": {
+            "modalities.t_features": "Текст",
+            "modalities.v_features": "Видео",
+            "modalities.a_features": "Аудио",
             "name": "Распознавание аффективных состояний",
             "tasks.emotion": "Эмоции",
             "tasks.sentiment": "Тональность",

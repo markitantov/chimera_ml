@@ -89,8 +89,7 @@ def test_workspace_only_serializes_used_task_scoped_translations():
         },
         "xai": {
             "output_metadata": {"0": {"task": "weather", "class_id": "clear"}},
-            "modality_ids": {"features": "barometer"},
-            "samples": [{"sample_id": "0", "baseline": [2], "modalities": {"features": {"delta": [1]}}}],
+            "samples": [{"sample_id": "0", "baseline": [2], "modalities": {"barometer": {"delta": [1]}}}],
         },
     }
     workspace = prepare_workspace(result, {})
@@ -106,3 +105,75 @@ def test_workspace_only_serializes_used_task_scoped_translations():
     markup = render_workspace(workspace, {}, translations, overview=render_prediction_overview(result["predictions"]))
     assert all(text in markup for text in ("Clear weather", "Clear forecast", "Pressure reading"))
     assert "Unused task" not in markup
+
+
+@pytest.mark.parametrize(
+    "predictions,xai,modalities,diagnostic",
+    [
+        (
+            {"reading": {"probabilities": {"bad": 1.0}}},
+            {},
+            (),
+            "Inference classes conflict",
+        ),
+        (
+            {},
+            {"output_metadata": {"0": {"task": "reading", "class_id": "bad"}}},
+            (),
+            "XAI class",
+        ),
+        (
+            {"reading": {"value": 7}},
+            {},
+            (),
+            "Inference result type",
+        ),
+        (
+            {},
+            {"samples": [{"sample_id": "a", "modalities": {"other": {}}}]},
+            ("audio",),
+            "Undeclared XAI modalities",
+        ),
+    ],
+)
+def test_structural_validation_applies_without_timeline(predictions, xai, modalities, diagnostic):
+    with pytest.raises(ValueError, match=diagnostic):
+        prepare_workspace(
+            {"predictions": predictions, "xai": xai},
+            {},
+            tasks=[TaskSpec("reading", TaskType.CLASSIFICATION, ["clear", "rain"])],
+            modalities=modalities,
+        )
+
+
+def test_regression_declared_unit_falls_back_without_creating_observations():
+    from chimera_ml.studio.predictions import render_prediction_overview
+
+    task = TaskSpec("weather", TaskType.REGRESSION, unit="celsius")
+    result = {
+        "predictions": {
+            "output_metadata": {"reading": {"task": "weather"}},
+            "reading": {"value": 7},
+            "windows": [{"sample_id": "a", "start": 0, "end": 1, "reading": 7}],
+        }
+    }
+    data = prepare_workspace(result, {}, tasks=[task], modalities=("audio",))
+    assert data["predictions"][0]["unit"] == "celsius"
+    assert data["predictions"][0]["raw"][0]["values"] == {"reading": 7}
+    assert data["xai"] == []
+    markup = render_prediction_overview(result["predictions"], units={"weather": "celsius"})
+    assert 'data-label-id="weather"' in markup
+    assert 'data-label-id="celsius"' in markup
+
+
+def test_conflicting_prediction_and_xai_class_ids_without_temporal_observations():
+    predictions = {
+        "reading": {"probabilities": {"clear": 0.8, "rain": 0.2}},
+        "output_metadata": {
+            "reading.clear": {"task": "weather", "class_id": "clear"},
+            "reading.rain": {"task": "weather", "class_id": "rain"},
+        },
+    }
+    xai = {"output_metadata": {"reading.clear": {"task": "weather", "class_id": "rain"}}}
+    with pytest.raises(ValueError, match="Conflicting prediction and XAI class identities"):
+        prepare_workspace({"predictions": predictions, "xai": xai}, {})

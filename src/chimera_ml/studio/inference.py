@@ -30,6 +30,7 @@ def run_inference(
     device: str = "auto",
     work_dir_root: str | Path | None = None,
     tasks: list[TaskSpec] | tuple[TaskSpec, ...] = (),
+    modalities: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Run one existing inference pipeline in a fresh working directory."""
     input_file = Path(input_path)
@@ -66,7 +67,7 @@ def run_inference(
         predictions = result.predictions
         xai = result.artifacts.get("xai")
         ranges = extract_xai_sample_ranges(xai, result.artifacts, predictions)
-        overview = render_prediction_overview(predictions)
+        overview = render_prediction_overview(predictions, units={task.id: task.unit for task in tasks if task.unit})
         unlinked_samples = [
             sample
             for sample in (xai.get("samples", []) if isinstance(xai, dict) else [])
@@ -76,7 +77,6 @@ def run_inference(
             overview += render_xai_overview(
                 {
                     "ablation_policy": xai.get("ablation_policy"),
-                    "modality_ids": xai.get("modality_ids", {}),
                     "output_metadata": xai.get("output_metadata", {}),
                     "samples": unlinked_samples,
                 }
@@ -105,5 +105,6 @@ def run_inference(
                 },
                 {},
                 tasks=tasks,
+                modalities=modalities,
             ),
         }

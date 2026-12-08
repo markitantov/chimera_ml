@@ -119,7 +119,13 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         try:
             yield gr.skip(), gr.skip(), render_status("running"), gr.update(interactive=False)
             display_metadata = metadata.get(config_path, {})
-            result = run_inference(input_path, config_path, device=device, tasks=display_metadata.get("tasks", ()))
+            result = run_inference(
+                input_path,
+                config_path,
+                device=device,
+                tasks=display_metadata.get("tasks", ()),
+                modalities=display_metadata.get("modalities", ()),
+            )
             outputs = (
                 result["overview"],
                 render_workspace(

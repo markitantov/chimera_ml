@@ -137,7 +137,7 @@ def workspace(tmp_path_factory):
     results["delayed"] = copy.deepcopy(results["oragen"])
     results["failure"] = results["oragen"]
 
-    def replay(input_path, config_path, *, device, tasks=()):
+    def replay(input_path, config_path, *, device, tasks=(), modalities=()):
         calls.append(config_path)
         if config_path == "failure" and calls.count("failure") == 1:
             raise ValueError("Checkpoint is unavailable. " + "Technical detail. " * 200)
@@ -150,7 +150,7 @@ def workspace(tmp_path_factory):
         result = copy.deepcopy(results[config_path])
         return {
             "overview": render_prediction_overview(result["predictions"]),
-            "workspace": prepare_workspace(result, {}, tasks=tasks),
+            "workspace": prepare_workspace(result, {}, tasks=tasks, modalities=modalities),
         }
 
     previous = app.run_inference
@@ -163,7 +163,11 @@ def workspace(tmp_path_factory):
     plugin_metadata = {}
     for key, name in example_names.items():
         spec = runpy.run_path(f"examples/{name}/src/{name}/studio_config.py")["STUDIO_CONFIG"]
-        plugin_metadata[key] = {"tasks": spec.tasks, "translations": spec.translations}
+        plugin_metadata[key] = {
+            "tasks": spec.tasks,
+            "translations": spec.translations,
+            "modalities": tuple(item.id for item in spec.modalities),
+        }
 
     for key in ("silent", "delayed", "failure", "missing_xai"):
         plugin_metadata[key] = copy.deepcopy(plugin_metadata["oragen"])
@@ -648,9 +652,9 @@ def test_custom_task_options_keep_long_names_and_disambiguate_duplicates(browser
     options = page.locator("[data-studio-output] option")
     expect(options).to_have_text(
         [
-            "Custom observation with a long descriptive name (normalized) #1",
-            "Custom observation with a long descriptive name (normalized) #2",
-            "Custom observation with a long descriptive name (seconds)",
+            "Custom observation with a long descriptive name — First",
+            "Custom observation with a long descriptive name — Second",
+            "Custom observation with a long descriptive name — Third",
         ]
     )
     page.locator("[data-studio-output]").select_option("1")

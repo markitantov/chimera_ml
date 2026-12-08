@@ -52,6 +52,7 @@ def discover_tasks(
                 if isinstance(specification, StudioConfig):
                     resource = specification.inference_config
                     display["tasks"] = specification.tasks
+                    display["modalities"] = tuple(item.id for item in specification.modalities)
                     allowed = {"name"}
                     for task in specification.tasks:
                         allowed.add(f"tasks.{task.id}")

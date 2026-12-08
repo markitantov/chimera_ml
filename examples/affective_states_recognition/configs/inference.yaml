@@ -57,7 +57,6 @@ steps:
     after: ["affective_states_recognition_extract_features_step"]
     params:
       ablation_policy: "mask"
-      modality_ids: {a_features: audio, v_features: video, t_features: text}
       output_metadata:
         "0": {task: "emotion", label: "Neutral", class_id: "neutral", unit: "logits", semantics: "logit"}
         "1": {task: "emotion", label: "Happy", class_id: "happy", unit: "logits", semantics: "logit"}

@@ -7,13 +7,17 @@ from typing import Any
 
 from .aggregation import aggregate_intervals, finite_number
 from .config import TaskSpec, TaskType
-from .predictions import extract_timeline
+from .predictions import extract_timeline, prediction_cards, prediction_identity
 from .timeline import humanize_output, render_template
 from .xai import extract_xai_sample_ranges, iter_xai_values
 
 
 def prepare_workspace(
-    result: dict[str, Any], waveform: dict[str, Any], *, tasks: list[TaskSpec] | tuple[TaskSpec, ...] = ()
+    result: dict[str, Any],
+    waveform: dict[str, Any],
+    *,
+    tasks: list[TaskSpec] | tuple[TaskSpec, ...] = (),
+    modalities: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Prepare semantic groups in Python; JavaScript only selects and renders views."""
     predictions = result.get("predictions") or {}
@@ -36,14 +40,40 @@ def prepare_workspace(
             timeline = {"fusion": result.get("timeline", {}).get("fusion", {})}
 
     specs = {task.id: task for task in tasks}
+    for card in prediction_cards(predictions):
+        spec = specs.get(card["key"])
+        if spec is None or card["kind"] not in ("regression", "classification"):
+            continue
+
+        if spec.type != card["kind"]:
+            raise ValueError(f"Inference result type conflicts with declaration for {spec.id!r}.")
+
+        if spec.classes and not set(card.get("class_ids", {}).values()) <= set(spec.classes):
+            raise ValueError(f"Inference classes conflict with declaration for {spec.id!r}.")
+
+        if spec.unit and card.get("unit") and card["unit"] != spec.unit:
+            raise ValueError(f"Inference unit conflicts with declaration for {spec.id!r}.")
+
     prediction_groups: dict[str, Any] = {}
     for output, points in timeline.get("fusion", {}).items():
         meta = prediction_metadata.get(output, {})
         for point in points:
             semantics = meta.get("semantics", point.get("semantics"))
             probability = semantics == "probability" if semantics else bool(point.get("probability"))
-            task = meta.get("task") or (output.rsplit(".", 1)[0] if probability and "." in output else output)
-            unit = point.get("unit") or meta.get("unit") or ("probability" if probability else "unit unspecified")
+            task, class_id = prediction_identity(output, meta, probability)
+            spec = specs.get(task)
+            if spec and spec.type == TaskType.CLASSIFICATION and semantics == "regression":
+                raise ValueError(f"Inference regression semantics conflict with classification task {task!r}.")
+
+            declared_unit = spec.unit if spec else None
+            if point.get("unit") and meta.get("unit") and point["unit"] != meta["unit"]:
+                raise ValueError(f"Conflicting units for prediction output {output!r}.")
+            unit = (
+                point.get("unit")
+                or meta.get("unit")
+                or declared_unit
+                or ("probability" if probability else "unit unspecified")
+            )
             semantics = semantics or ("probability" if probability else "regression")
             key = json.dumps([task, unit, semantics, None if probability else output])
             group = prediction_groups.setdefault(
@@ -59,8 +89,8 @@ def prepare_workspace(
                 },
             )
             group["labels"][output] = meta.get("label") or humanize_output(output.split(".")[-1])
-            if probability:
-                group.setdefault("classes", {})[output] = meta.get("class_id", output.rsplit(".", 1)[-1])
+            if class_id is not None:
+                group.setdefault("classes", {})[output] = class_id
 
             group["series"].setdefault(output, []).append(point)
 
@@ -106,6 +136,10 @@ def prepare_workspace(
 
     for group in groups:
         spec = specs.get(group["task"])
+        classes = group.get("classes", {})
+        if len(set(classes.values())) != len(classes):
+            raise ValueError(f"Conflicting class identities for task {group['task']!r}.")
+
         if spec is None:
             continue
 
@@ -115,7 +149,7 @@ def prepare_workspace(
         if spec.unit and group["unit"] not in (spec.unit, "unit unspecified"):
             raise ValueError(f"Inference unit conflicts with declaration for {spec.id!r}.")
 
-        if spec.type == TaskType.REGRESSION and group["probability"]:
+        if spec.type == TaskType.REGRESSION and group.get("classes"):
             raise ValueError(f"Inference probabilities conflict with regression task {spec.id!r}.")
 
     order = {task.id: index for index, task in enumerate(tasks)}
@@ -126,8 +160,26 @@ def prepare_workspace(
         ranges = extract_xai_sample_ranges(xai, result.get("artifacts", {}), predictions)
 
     metadata = xai.get("output_metadata", {})
+    for output, meta in metadata.items():
+        spec = specs.get(meta.get("task"))
+        class_id = meta.get("class_id")
+        if spec and class_id and (spec.type == TaskType.REGRESSION or (spec.classes and class_id not in spec.classes)):
+            raise ValueError(f"XAI class {class_id!r} conflicts with task {spec.id!r} for output {output!r}.")
+
+        prediction_meta = prediction_metadata.get(output, {})
+        if (
+            class_id
+            and prediction_meta.get("task") == meta.get("task")
+            and prediction_meta.get("class_id") not in (None, class_id)
+        ):
+            raise ValueError(f"Conflicting prediction and XAI class identities for output {output!r}.")
+
     xai_groups: dict[str, Any] = {}
     for sample in xai.get("samples", []):
+        unexpected = sample.get("modalities", {}).keys() - set(modalities) if modalities else set()
+        if unexpected:
+            raise ValueError(f"Undeclared XAI modalities: {sorted(unexpected)}.")
+
         if str(sample.get("sample_id")) not in ranges:
             continue
 
@@ -161,8 +213,7 @@ def prepare_workspace(
                 if meta.get("class_id"):
                     group["class_id"] = meta["class_id"]
 
-                modality_id = xai.get("modality_ids", {}).get(modality, modality)
-                records = group["modalities"].setdefault(modality_id, {"raw": []})["raw"]
+                records = group["modalities"].setdefault(modality, {"raw": []})["raw"]
                 for start, end in ranges.get(str(identity), []):
                     value = deltas.get(output) if finite_number(deltas.get(output)) else None
                     base = baseline.get(output) if finite_number(baseline.get(output)) else None
@@ -226,6 +277,14 @@ def prepare_workspace(
             continue
 
         candidates = [index for index, group in enumerate(groups) if group["task"] == task]
+        if explanation.get("class_id"):
+            class_id = explanation["class_id"]
+            output = explanation["output"]
+            if any(groups[index].get("classes", {}).get(output) not in (None, class_id) for index in candidates):
+                raise ValueError(f"Conflicting prediction and XAI class identities for output {output!r}.")
+
+            candidates = [index for index in candidates if class_id in groups[index].get("classes", {}).values()]
+
         if len(candidates) > 1:
             candidates = [index for index in candidates if explanation["output"] in groups[index]["labels"]]
 

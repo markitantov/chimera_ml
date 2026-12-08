@@ -103,6 +103,15 @@ STUDIO_CONFIG = StudioConfig(
 
 Package the YAML resource, register its inference steps under `chimera_ml.plugins`, and install the plugin in the environment where Studio runs. The configured pipeline produces numerical results. For a mixed configuration, append `TaskSpec("temperature", TaskType.REGRESSION, unit="celsius")` to the task list and emit that quantity from the pipeline.
 
-Task and modality IDs are case-sensitive and unique. Class IDs are unique within each task. IDs must be nonempty and cannot contain dots. Regression has no classes. Declare a unit only when known and keep it consistent with inference. Predictions and XAI share the same source `task` in output metadata. XAI metadata for indexed classification outputs also supplies `class_id`. Keep tensor indices and values intact. For feature keys that differ from semantic modalities, the XAI step can publish `modality_ids` without changing the model inputs.
+Task and modality IDs are case-sensitive and unique. Class IDs are unique within each task. IDs must be nonempty and cannot contain dots. Regression has no classes. Declare a unit only when known and keep it consistent with inference. Predictions and XAI share the same source `task` in output metadata. XAI metadata for indexed classification outputs also supplies `class_id`. Keep tensor indices and values intact.
 
 The flat translation keys are `name`, `tasks.<id>`, `tasks.<id>.classes.<id>`, and `modalities.<id>`. Studio tries the current plugin locale, a generic Studio translation where applicable, the English plugin entry, and the original label. Class translations are task-scoped. Invalid optional translations generate diagnostics. The original `INFERENCE_CONFIG = (display_name, resource_path)` pair and local YAML remain supported.
+Use the original modality IDs in both lists and translation keys. Plugin labels take precedence over shared labels.
+
+```python
+modalities = [ModalitySpec(id="a_features")]
+translations = {
+    "en": {"modalities.a_features": "Audio"},
+    "ru": {"modalities.a_features": "Аудио"},
+}
+```
