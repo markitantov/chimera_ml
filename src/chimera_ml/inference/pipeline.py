@@ -1,6 +1,9 @@
+from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from copy import deepcopy
 from dataclasses import dataclass
+from logging import getLogger
+from threading import Lock
 
 from chimera_ml.inference.context import InferenceContext
 from chimera_ml.inference.steps.base import BaseInferenceStep
@@ -49,6 +52,15 @@ def _prepare_nodes(nodes: list["InferenceGraphNode"]) -> dict[str, "InferenceGra
         _visit(node.node_id)
 
     return node_map
+
+
+@dataclass(frozen=True)
+class InferenceProgress:
+    """Immutable snapshot of successfully merged and actively executing nodes."""
+
+    total: int
+    completed: int
+    active_steps: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -103,12 +115,16 @@ class InferencePipeline:
         self.parallel_mode = parallel_mode
         self._dependency_cache: dict[tuple[str, str], bool] = {}
 
-    def run(self, ctx: InferenceContext) -> InferenceContext:
+    def run(
+        self, ctx: InferenceContext, *, progress_callback: Callable[[InferenceProgress], None] | None = None
+    ) -> InferenceContext:
         """Run all nodes and update the supplied context's artifacts.
 
         Args:
             ctx: Initial context containing input, runtime, config, and seed
                 artifacts.
+            progress_callback: Optional serialized observer invoked from scheduler
+                and worker threads. Keep it brief. Observer exceptions are logged.
         Returns:
             The same context object with merged artifacts.
         Raises:
@@ -126,6 +142,33 @@ class InferencePipeline:
         completed: set[str] = set()
         running: dict[Future[InferenceContext], InferenceGraphNode] = {}
         artifact_owners: dict[str, str] = {}
+
+        if progress_callback is not None:
+            progress_lock = Lock()
+            active: set[str] = set()
+
+            def publish() -> None:
+                snapshot = InferenceProgress(
+                    len(self.nodes), len(completed), tuple(key for key in self._node_map if key in active)
+                )
+                try:
+                    progress_callback(snapshot)
+                except Exception:
+                    getLogger(__name__).exception("Inference progress observer failed")
+
+            def observed_step(node: InferenceGraphNode, step_ctx: InferenceContext) -> InferenceContext:
+                with progress_lock:
+                    active.add(node.node_id)
+                    publish()
+
+                try:
+                    return self._run_step(node.step, step_ctx)
+                finally:
+                    with progress_lock:
+                        active.remove(node.node_id)
+                        publish()
+
+            publish()
 
         with ThreadPoolExecutor(max_workers=max(len(self.nodes), 1)) as executor:
             while pending or running:
@@ -146,7 +189,11 @@ class InferencePipeline:
                     )
                     print(f"[inference] Starting step '{node.node_id}' ({node.step.__class__.__name__})")
 
-                    future = executor.submit(self._run_step, node.step, step_ctx)
+                    if progress_callback is None:
+                        future = executor.submit(self._run_step, node.step, step_ctx)
+                    else:
+                        future = executor.submit(observed_step, node, step_ctx)
+
                     running[future] = node
 
                 if not running:
@@ -166,7 +213,12 @@ class InferencePipeline:
                         artifact_owners=artifact_owners,
                     )
 
-                    completed.add(node.node_id)
+                    if progress_callback is None:
+                        completed.add(node.node_id)
+                    else:
+                        with progress_lock:
+                            completed.add(node.node_id)
+                            publish()
 
         ctx.artifacts = working_ctx.artifacts
         return ctx

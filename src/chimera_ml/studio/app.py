@@ -2,8 +2,12 @@
 
 import json
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from queue import SimpleQueue
 from typing import Any
+
+from chimera_ml.inference import InferenceProgress
 
 from .discovery import discover_tasks
 from .inference import run_inference
@@ -35,7 +39,14 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
     available = {path for _, path in choices}
     english = load_studio_locales()["en"]
 
-    def render_status(phase: str, error: str = "", reason: str = "") -> str:
+    def render_status(
+        phase: str,
+        error: str = "",
+        reason: str = "",
+        *,
+        progress: InferenceProgress | None = None,
+        revision: int = 0,
+    ) -> str:
         key = "status." + {
             "waiting": "waiting_for_video",
             "select": "select_an_inference_task",
@@ -59,6 +70,8 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 "reason": line,
                 "error": error,
                 "diagnostics": diagnostics,
+                "progress": progress,
+                "revision": revision,
             },
         )
 
@@ -102,7 +115,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
 
         return (
             render_prediction_overview(None),
-            render_workspace({}, session["waveform"]),
+            render_workspace({}, session["waveform"], revision=revision),
             render_status(selection_phase(session)),
             gr.update(interactive=can_run(session)),
         )
@@ -117,15 +130,32 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
 
         session["running"] = True
         try:
-            yield gr.skip(), gr.skip(), render_status("running"), gr.update(interactive=False)
-            display_metadata = metadata.get(config_path, {})
-            result = run_inference(
-                input_path,
-                config_path,
-                device=device,
-                tasks=display_metadata.get("tasks", ()),
-                modalities=display_metadata.get("modalities", ()),
-            )
+            yield gr.skip(), gr.skip(), render_status("running", revision=revision), gr.update(interactive=False)
+            with ThreadPoolExecutor(max_workers=1, thread_name_prefix="studio-inference") as executor:
+                events: SimpleQueue[InferenceProgress | None] = SimpleQueue()
+                display_metadata = metadata.get(config_path, {})
+                task = executor.submit(
+                    run_inference,
+                    input_path,
+                    config_path,
+                    device=device,
+                    tasks=display_metadata.get("tasks", ()),
+                    modalities=display_metadata.get("modalities", ()),
+                    progress_callback=events.put,
+                )
+                task.add_done_callback(lambda _: events.put(None))
+                while (progress := events.get()) is not None:
+                    if revision != session["revision"]:
+                        break
+
+                    yield (
+                        gr.skip(),
+                        gr.skip(),
+                        render_status("running", progress=progress, revision=revision),
+                        gr.skip(),
+                    )
+
+                result = task.result()
             outputs = (
                 result["overview"],
                 render_workspace(
@@ -134,13 +164,14 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                     display_metadata.get("translations"),
                     overview=result["overview"],
                     complete=True,
+                    revision=revision,
                 ),
                 render_status("complete"),
             )
         except Exception as exc:
             outputs = (
                 render_prediction_overview(None),
-                render_workspace({}, session["waveform"]),
+                render_workspace({}, session["waveform"], revision=revision),
                 render_status(
                     "error", f"{type(exc).__name__}: {exc}", str(exc).split("\n", 1)[0] or type(exc).__name__
                 ),

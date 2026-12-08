@@ -36,7 +36,7 @@ def test_reset_clears_all_results_and_reuses_only_current_waveform(callbacks, mo
     assert 'data-phase="ready"' in cleared[2]
     assert cleared[3]["interactive"] is True
     assert cleared[0] == app.render_prediction_overview(None)
-    assert cleared[1] == app.render_workspace({}, session["waveform"])
+    assert cleared[1] == app.render_workspace({}, session["waveform"], revision=session["revision"])
     assert waveforms == ["video-a"]
     reset("video-b", "second", session)
     reset(None, "second", session)
@@ -152,3 +152,48 @@ def test_launch_forwards_explicit_bind_options_without_inventing_defaults(monkey
     if host is not None:
         expected.update(server_name=host, server_port=port)
     assert launches == [expected]
+
+
+def test_progress_streams_are_isolated_and_discard_pending_updates_on_reset(callbacks, monkeypatch):
+    from threading import Event
+
+    from chimera_ml.inference import InferenceProgress
+
+    reset, execute, first, _ = callbacks
+    second = copy.deepcopy(first)
+    reset("first-video", "first", first)
+    reset("second-video", "first", second)
+    releases = {path: Event() for path in ("first-video", "second-video")}
+
+    def replay(input_path, config_path, *, progress_callback, **kwargs):
+        progress_callback(InferenceProgress(2, 0, (input_path,)))
+        assert releases[input_path].wait(timeout=5)
+        progress_callback(InferenceProgress(2, 1, ("late-step",)))
+        return {"overview": input_path, "workspace": {}}
+
+    monkeypatch.setattr(app, "run_inference", replay)
+    first_run = execute("first-video", "first", "cpu", first)
+    second_run = execute("second-video", "first", "cpu", second)
+    next(first_run)
+    next(second_run)
+    try:
+        for run, name in ((first_run, "first-video"), (second_run, "second-video")):
+            progress = next(run)
+            assert progress[:2] == ({"__type__": "update"},) * 2
+            assert name in progress[2]
+            assert progress[3] == {"__type__": "update"}
+
+        changed = reset(None, "first", first)
+        assert 'data-phase="previous_run"' in changed[2]
+    finally:
+        for release in releases.values():
+            release.set()
+
+    stale = list(first_run)
+    assert len(stale) == 1
+    assert 'data-phase="waiting"' in stale[0][2]
+    assert stale[0][3]["interactive"] is False
+    current = list(second_run)
+    assert len(current) == 2 and "late-step" in current[0][2]
+    assert current[1][0] == "second-video"
+    assert current[1][3]["interactive"] is True

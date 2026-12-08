@@ -114,5 +114,16 @@
   "unit.unspecified_model_units": "единицы модели, не заданы",
   "filter.xai_only": "только XAI",
   "chart.no_prediction": "Для этой задачи нет графика предсказаний.",
-  "chart.no_xai": "Для этой задачи нет графика XAI."
+  "chart.no_xai": "Для этой задачи нет графика XAI.",
+  "progress.label": "Ход распознавания",
+  "progress.preparing": "Подготовка распознавания…",
+  "progress.results": "Подготовка результатов…",
+  "progress.resolve_checkpoints": "Загрузка контрольных точек…",
+  "progress.extract_audio": "Извлечение аудио…",
+  "progress.extract_audio_features": "Извлечение аудиопризнаков…",
+  "progress.extract_image_features": "Извлечение визуальных признаков…",
+  "progress.face_detection": "Детекция лиц…",
+  "progress.transcribe_segments": "Распознавание речи…",
+  "progress.xai": "Предсказание и XAI…",
+  "progress.aggregate_predictions": "Агрегация предсказаний…"
 }

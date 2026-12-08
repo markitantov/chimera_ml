@@ -156,10 +156,12 @@ def workspace(tmp_path_factory):
     results["silent"] = {**copy.deepcopy(results["oragen"]), "input": str(silent)}
     calls = []
     delayed = {"started": Event(), "release": Event(), "finished": Event()}
+    progress_gates = {name: Event() for name in ("resolve_checkpoints_step", "extract_audio_step", "write_step")}
+    results["progress"] = copy.deepcopy(results["oragen"])
     results["delayed"] = copy.deepcopy(results["oragen"])
     results["failure"] = results["oragen"]
 
-    def replay(input_path, config_path, *, device, tasks=(), modalities=()):
+    def replay(input_path, config_path, *, device, tasks=(), modalities=(), progress_callback=None):
         calls.append(config_path)
         if config_path == "failure" and calls.count("failure") == 1:
             raise ValueError("Checkpoint is unavailable. " + "Technical detail. " * 200)
@@ -168,6 +170,32 @@ def workspace(tmp_path_factory):
             delayed["started"].set()
             delayed["release"].wait(timeout=20)
             delayed["finished"].set()
+
+        if config_path == "progress":
+            from chimera_ml.inference import InferenceContext, InferencePipeline
+            from chimera_ml.inference.pipeline import InferenceGraphNode
+
+            class ControlledStep:
+                def __init__(self, event):
+                    self.event = event
+
+                def run(self, ctx):
+                    if not self.event.wait(timeout=15):
+                        raise RuntimeError("Test step was not released.")
+
+                    return ctx
+
+            pipeline = InferencePipeline(
+                [
+                    InferenceGraphNode(
+                        name, ControlledStep(event), tuple(progress_gates)[:2] if name == "write_step" else ()
+                    )
+                    for name, event in progress_gates.items()
+                ],
+                parallel_mode=True,
+            )
+            ctx = InferenceContext(input_path=Path(input_path), work_dir=temp, device=device, config={})
+            pipeline.run(ctx, progress_callback=progress_callback)
 
         result = copy.deepcopy(results[config_path])
         return {
@@ -227,7 +255,7 @@ def workspace(tmp_path_factory):
             css=load_studio_css(),
             head=load_studio_head(),
         )
-        yield url, results, calls, delayed
+        yield url, results, calls, delayed, progress_gates
     finally:
         demo.close()
         app.run_inference = previous
@@ -823,6 +851,76 @@ def test_desktop_tabs_language_thumbnail_and_navigation_preserve_state(browser_p
     assert page.locator("#studio-video video").evaluate("v => v.currentTime") == pytest.approx(duration * 0.7, abs=0.05)
     assert page.locator("[data-studio-plot]").first.evaluate("p => p._fullLayout.xaxis.range") == [1, 3]
     assert len(workspace[2]) == calls
+
+
+def test_pipeline_progress_rotates_and_ignores_stale_revision(browser_page, workspace):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    run = page.locator("#studio-run")
+    bar = page.locator(".studio-inference-progress")
+    step = page.locator(".studio-active-step")
+    show_screen(page, "overview")
+    expect(bar).to_be_hidden()
+    page.locator("#studio-config input").click()
+    page.get_by_role("option", name="progress", exact=True).click()
+    page.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["progress"]["input"])
+    expect(run).to_be_enabled()
+    preview = page.locator("[data-studio-expanded-frame]")
+    page.locator("[data-studio-frame-toggle]").click()
+    expect(preview).to_be_visible()
+    page.locator("video").evaluate("v => {v.muted = true; v.playbackRate = .25;}")
+    page.locator("[data-studio-play]").click()
+    gates = workspace[4]
+    for event in gates.values():
+        event.clear()
+
+    run.click()
+    try:
+        expect(bar).to_have_attribute("aria-valuemax", "3")
+        expect(bar).to_have_attribute("aria-valuenow", "0")
+        expect(step).to_have_text("Resolving checkpoints…")
+        expect(step).to_be_visible()
+        assert step.evaluate("e => getComputedStyle(e).webkitTextFillColor") != "rgba(0, 0, 0, 0)"
+        expect(step).to_have_text("Extracting audio…", timeout=3500)
+        expect(page.locator("#studio-overview-nav")).to_be_hidden()
+        page.locator("[data-studio-theme]").click()
+        page.locator("[data-studio-language]").click()
+        expect(step).to_have_text("Извлечение аудио…")
+        assert step.evaluate("e => getComputedStyle(e).animationName") == "none"
+        gates["extract_audio_step"].set()
+        expect(bar).to_have_attribute("aria-valuenow", "1")
+        expect(step).to_have_text("Загрузка контрольных точек…")
+        gates["resolve_checkpoints_step"].set()
+        expect(preview).to_be_visible()
+        assert page.locator("video").evaluate("v => !v.paused && v.currentTime > .1")
+        expect(bar).to_have_attribute("aria-valuenow", "2")
+        expect(step).to_have_text("Write…")
+    finally:
+        for event in gates.values():
+            event.set()
+
+    expect(page.locator("#studio-status")).to_have_attribute("data-phase", "complete")
+    expect(bar).to_be_hidden()
+    expect(page.locator("#studio-overview-nav")).to_be_visible()
+    for event in gates.values():
+        event.clear()
+
+    run.click()
+    try:
+        expect(bar).to_have_attribute("aria-valuemax", "3")
+        page.locator("#studio-video").get_by_role("button", name="Очистить", exact=True).click()
+        expect(bar).to_be_hidden()
+        expect(page.locator("#studio-status")).to_have_attribute("data-phase", "previous_run")
+        gates["extract_audio_step"].set()
+        expect(run).to_be_disabled()
+    finally:
+        for event in gates.values():
+            event.set()
+
+    expect(page.locator("#studio-status")).to_have_attribute("data-phase", "waiting")
+    expect(bar).to_be_hidden()
+    expect(page.locator("#studio-overview-nav")).to_be_hidden()
 
 
 def test_overview_reveals_current_results_without_remounting_video(browser_page, workspace):
@@ -1590,6 +1688,8 @@ def test_webcam_permission_denial_leaves_upload_available(browser_page, workspac
 
 
 def test_inference_error_is_compact_and_details_open_on_request(browser_page, workspace):
+    from playwright.sync_api import expect
+
     page = browser_page
     replay_result(page, workspace, "oragen")
     page.get_by_label("Inference configuration", exact=True).click()
@@ -1601,6 +1701,7 @@ def test_inference_error_is_compact_and_details_open_on_request(browser_page, wo
     button.click()
     status.locator(".studio-status-reason").filter(has_text="Checkpoint is unavailable").wait_for()
     assert status.get_attribute("data-phase") == "error"
+    expect(page.locator(".studio-inference-progress")).to_be_hidden()
     details = status.locator(".studio-status-body")
     assert details.is_hidden()
     assert page.locator(".studio-topbar").bounding_box() == header

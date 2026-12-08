@@ -444,3 +444,36 @@ body { margin: 0; background: var(--body-background-fill, #f5f7fa); }
 }
 #studio-config .wrap-inner[data-studio-config-label]:not([data-studio-config-label=""]) input[aria-expanded="false"] { color: transparent; }
 .studio-chart-empty { position: absolute; inset: 45% 0 auto; margin: 0; text-align: center; color: var(--studio-muted); font-size: 12px; pointer-events: none; }
+
+.studio-inference-progress {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  pointer-events: none;
+  z-index: 5;
+  background: color-mix(in srgb, var(--studio-accent) 15%, transparent);
+}
+.studio-inference-progress::after {
+  content: "";
+  display: block;
+  width: var(--completion, 0%);
+  height: 100%;
+  background: var(--studio-accent);
+  transition: width 180ms ease;
+}
+.studio-status[data-phase="running"] p:has(.studio-active-step) > [data-i18n] { display: none; }
+.studio-active-step {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--header-ink);
+  animation: studio-progress-shimmer 2.4s ease-in-out infinite;
+}
+@keyframes studio-progress-shimmer {
+  0%, 100% { color: var(--header-ink); }
+  50% { color: color-mix(in srgb, var(--studio-accent) 80%, var(--header-ink)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-active-step { animation: none; }
+  .studio-inference-progress::after { transition: none; }
+}

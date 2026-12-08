@@ -1,5 +1,7 @@
 # Chimera ML Studio
 
+During inference, the header shows an active step. Parallel steps rotate in place. The line under the header shows the share of DAG nodes that have completed and merged. It can reach 100% while Studio prepares the results. It does not estimate remaining time.
+
 Studio is the optional Gradio interface for existing Chimera ML inference pipelines. It runs the selected YAML and displays predictions and XAI artifacts alongside the source video. It does not train models or generate extra unimodal predictions.
 
 ## Quick Start

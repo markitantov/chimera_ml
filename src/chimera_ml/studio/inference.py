@@ -1,12 +1,14 @@
 """Inference execution and result serialization for Studio."""
 
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from chimera_ml.inference import (
     InferenceConfig,
     InferenceContext,
+    InferenceProgress,
     build_inference_pipeline,
     resolve_inference_device,
 )
@@ -31,6 +33,7 @@ def run_inference(
     work_dir_root: str | Path | None = None,
     tasks: list[TaskSpec] | tuple[TaskSpec, ...] = (),
     modalities: tuple[str, ...] = (),
+    progress_callback: Callable[[InferenceProgress], None] | None = None,
 ) -> dict[str, Any]:
     """Run one existing inference pipeline in a fresh working directory."""
     input_file = Path(input_path)
@@ -52,7 +55,12 @@ def run_inference(
             device=resolve_inference_device(device or config.runtime_device()),
             config=config.raw,
         )
-        result = build_inference_pipeline(config).run(context)
+        pipeline = build_inference_pipeline(config)
+        result = (
+            pipeline.run(context)
+            if progress_callback is None
+            else pipeline.run(context, progress_callback=progress_callback)
+        )
         try:
             import cv2
 

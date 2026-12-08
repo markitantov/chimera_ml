@@ -21,6 +21,62 @@
   const {
     t, display, unitLabel, taskLabel, groupLabel, xaiLabel, predictionLabel, xaiStatus, number, modality, localize, waveformTitle
   } = createStudioLocalization(shell, state, __STUDIO_LOCALES__);
+  const progressBar = document.createElement('div');
+  progressBar.className = 'studio-inference-progress';
+  progressBar.hidden = true;
+  progressBar.setAttribute('role', 'progressbar');
+  progressBar.setAttribute('aria-valuemin', '0');
+  stage.append(progressBar);
+  let progressKey, rotation, stepIndex = 0;
+  const renderProgress = (advance = false) => {
+    const status = shell.querySelector('[data-progress-revision]');
+    const current = shell.querySelector('[data-selection-revision]')?.dataset.selectionRevision;
+    const valid = status && status.dataset.progressRevision === current;
+    const step = valid && status.querySelector('[data-active-steps]');
+    const active = step ? JSON.parse(step.dataset.activeSteps) : [];
+    const key = valid ? JSON.stringify([current, active]) : '';
+    if (key !== progressKey) {
+      clearInterval(rotation);
+      stepIndex = 0;
+      progressKey = key;
+      if (active.length > 1) rotation = setInterval(() => renderProgress(true), 2000);
+    }
+
+    progressBar.hidden = !valid;
+    if (status && !valid) {
+      status.dataset.phase = 'previous_run';
+      const label = status.querySelector('[data-i18n]');
+      label.dataset.i18n = 'status.previous_run_active';
+      if (label.textContent !== t(label.dataset.i18n)) label.textContent = t(label.dataset.i18n);
+      status.querySelector('[data-active-steps]')?.remove();
+    }
+
+    if (!valid) return;
+
+    const total = Number(step?.dataset.total) || 0;
+    const completed = Number(step?.dataset.completed) || 0;
+    progressBar.setAttribute('aria-label', t('progress.label'));
+    if (total) {
+      progressBar.setAttribute('aria-valuemax', String(total));
+      progressBar.setAttribute('aria-valuenow', String(completed));
+    } else {
+      progressBar.removeAttribute('aria-valuemax');
+      progressBar.removeAttribute('aria-valuenow');
+    }
+    progressBar.style.setProperty('--completion', (total ? 100 * completed / total : 0) + '%');
+    if (!step) return;
+
+    if (advance && active.length) stepIndex = (stepIndex + 1) % active.length;
+    const id = active[stepIndex];
+    const operations = ['resolve_checkpoints', 'extract_audio_features', 'extract_image_features',
+      'extract_audio', 'face_detection', 'transcribe_segments', 'xai', 'aggregate_predictions'];
+    const operation = id && operations.find(name => id === name + '_step' || id.endsWith('_' + name + '_step'));
+    const readable = id && id.replace(/_step$/, '').replaceAll('_', ' ').replace(/^./, c => c.toUpperCase()) + '…';
+    const label = operation ? t('progress.' + operation) : readable ||
+      t(total === completed && total ? 'progress.results' : 'progress.preparing');
+    if (step.textContent !== label) step.textContent = label;
+    if (step.title !== label) step.title = label;
+  };
   const token = name => getComputedStyle(shell).getPropertyValue('--studio-' + name).trim();
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]));
   const color = (name, index) => token(({audio: 'audio', video: 'video', image: 'video', face: 'video', text: 'text-modality'})[name] || ['audio', 'video', 'text-modality', 'positive', 'danger', 'series-6', 'series-7'][index % 7]);
@@ -259,6 +315,7 @@
       state, options, query, task, taskLabel, groupLabel, xaiLabel, unitLabel, records, recordID, summary, t, escape, seek, update
     });
     localize();
+    renderProgress();
     updateSummary();
     if (state.tab === 'timeline') {
       const selectedCharts = event?.target === query('xai-output')
@@ -285,6 +342,7 @@
   const videoEvents = ['timeupdate', 'seeking', 'seeked', 'loadeddata', 'loadedmetadata', 'pause', 'ended', 'emptied', 'loadstart'];
   const bind = () => {
     localize();
+    renderProgress();
     // Gradio also mounts a <video> for the live webcam preview.
     const video = [...shell.querySelectorAll('#studio-video video[src]')].find(
       element => element.getAttribute('src') && !element.srcObject

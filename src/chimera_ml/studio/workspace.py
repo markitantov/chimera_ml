@@ -320,6 +320,7 @@ def render_workspace(
     *,
     overview: str = "",
     complete: bool = False,
+    revision: int = 0,
 ) -> str:
     """Render the shared timeline and its controls with escaped serialized data."""
     data = {
@@ -353,5 +354,6 @@ def render_workspace(
             data["translations"] = localized
 
     return render_template(
-        "workspace.html", {"workspace_json": json.dumps(data, separators=(",", ":")), "complete": complete}
+        "workspace.html",
+        {"workspace_json": json.dumps(data, separators=(",", ":")), "complete": complete, "revision": revision},
     )
