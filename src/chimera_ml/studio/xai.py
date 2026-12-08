@@ -1,6 +1,7 @@
 """Rendering and extraction of existing XAI artifacts."""
 
 from collections.abc import Iterable
+from math import isfinite
 from typing import Any
 
 from .timeline import render_template
@@ -21,7 +22,7 @@ def render_xai_overview(xai: Any) -> str:
             value
             for result in modalities.values()
             for _, value in iter_xai_values(result.get("delta"))
-            if value is not None
+            if value is not None and isfinite(value)
         ]
         scale = max((abs(value) for value in numeric_deltas), default=1.0)
         if scale == 0.0:
@@ -31,6 +32,9 @@ def render_xai_overview(xai: Any) -> str:
         for modality, result in modalities.items():
             values = []
             for label, value in iter_xai_values(result.get("delta")):
+                if value is not None and not isfinite(value):
+                    value = None
+
                 width = min(abs(value) / scale * 45.0, 45.0) if value is not None else 0.0
                 metadata = xai.get("output_metadata", {}).get(label, {})
                 task, class_id = metadata.get("task"), metadata.get("class_id")
@@ -56,7 +60,10 @@ def render_xai_overview(xai: Any) -> str:
         rendered_samples.append(
             {
                 "sample_id": str(sample.get("sample_id", "unknown")),
-                "baseline": list(iter_xai_values(sample.get("baseline"))),
+                "baseline": [
+                    (label, value if value is not None and isfinite(value) else None)
+                    for label, value in iter_xai_values(sample.get("baseline"))
+                ],
                 "modalities": rendered_modalities,
             }
         )

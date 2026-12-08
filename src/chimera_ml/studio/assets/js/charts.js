@@ -1,7 +1,7 @@
 // Render the selected series while retaining viewport and legend state.
 function createStudioChartRenderer({
   state, query, prediction, explanation, records, recordID, setRange, update,
-  t, display, predictionLabel, unitLabel, modality, token, escape, color
+  t, predictionLabel, unitLabel, modality, number, token, escape, color
 }) {
   const axisTitleFont = {family: 'system-ui, sans-serif', size: 14};
   const axisTitleMeasure = document.createElement('canvas').getContext('2d');
@@ -39,14 +39,18 @@ function createStudioChartRenderer({
         if (!Number.isFinite(value) || state.mode === 'raw' && record.status && record.status !== 'evaluated') return;
 
         const segmentIndex = records().findIndex((sample, index) => recordID(sample, index) === recordID(record, recordIndex) && sample.start === record.start && sample.end === record.end);
-        const detail = [record.start, record.end, (segmentIndex >= 0 ? t('segment.segment') + ' ' + (segmentIndex + 1) : t('chart.unlinked_sample')) + (state.mode === 'raw' ? '' : ', ' + record.valid_count + '/' + record.active_count + ' ' + t('chart.valid_samples'))];
+        const segment = segmentIndex >= 0 ? t('segment.segment') + ' ' + (segmentIndex + 1) : t('chart.unlinked_sample');
+        const interval = number(record.start) + '–' + number(record.end) + ' ' + t('unit.s');
+        const formatted = chart.kind === 'xai' ? t('chart.influence') + ': ' + number(value)
+          : probability ? t('chart.probability') + ': ' + number(value, true) : number(value) + ' ' + unit;
+        const detail = [record.start, record.end, segment, escape(interval), escape(formatted)];
         x.push(record.start); y.push(value); customdata.push(detail);
         if (record.end !== record.start) {x.push(record.end); y.push(value); customdata.push(detail);}
 
         x.push(null); y.push(null); customdata.push(null);
       });
       const key = (chart.kind === 'prediction' ? query('output').value : query('xai-output').value) + '-' + index;
-      return {type: 'scatter', mode: 'lines+markers', x, y, customdata, name: stream.name, uid: key, visible: chart.hidden.has(key) ? 'legendonly' : true, connectgaps: false, line: {color: color(stream.modality, index), width: 2}, marker: {size: 6, line: {color: token('surface'), width: 1}}, hovertemplate: '%{customdata[2]}<br>%{customdata[0]:.6f}–%{customdata[1]:.6f} ' + t('unit.s') + '<br>%{y:' + (probability ? '.1%' : '.6f') + '} ' + escape(probability ? '' : hoverUnit) + '<extra>%{fullData.name}</extra>'};
+      return {type: 'scatter', mode: 'lines+markers', x, y, customdata, name: stream.name, uid: key, visible: chart.hidden.has(key) ? 'legendonly' : true, connectgaps: false, line: {color: color(stream.modality, index), width: 2}, marker: {size: 6, line: {color: token('surface'), width: 1}}, hovertemplate: '<b>' + escape(stream.name) + '</b><br>%{customdata[2]}<br>%{customdata[3]}<br>%{customdata[4]}<extra></extra>'};
     });
     chart.plot.closest('.studio-chart-section').querySelector('h3').title = chart.kind === 'xai' ? hoverUnit : axisTitle;
     const empty = chart.plot.parentElement.querySelector('.studio-chart-empty');
@@ -57,7 +61,7 @@ function createStudioChartRenderer({
     chart.height = wrap.clientHeight;
     const height = chart.height;
     const margin = {l: 88, r: 20, t: chart.legendSpace ?? 26, b: 36};
-    const layout = {autosize: true, height, margin, paper_bgcolor: token('surface'), plot_bgcolor: token('surface'), font: {family: 'system-ui, sans-serif', size: 12, color: token('muted')}, xaxis: {range: state.range || [0, state.duration], title: {text: t('chart.time_s'), standoff: 4}, gridcolor: token('border'), zeroline: false, automargin: false}, yaxis: {title: {text: wrapAxisTitle(axisTitle, height, margin), font: axisTitleFont, standoff: 5}, fixedrange: true, automargin: false, gridcolor: token('border'), zeroline: true, zerolinecolor: token('muted'), ...(probability ? {range: [0, 1], tickformat: '.0%'} : {rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})}, showlegend: true, legend: {orientation: 'h', x: 0, y: 1, yanchor: 'bottom'}, hovermode: 'closest', dragmode: state.drag, uirevision: state.mode + ':' + query(chart.kind === 'prediction' ? 'output' : 'xai-output').value};
+    const layout = {autosize: true, height, margin, paper_bgcolor: token('surface'), plot_bgcolor: token('surface'), font: {family: 'system-ui, sans-serif', size: 12, color: token('muted')}, separators: state.language === 'ru' ? ', ' : '.,', hoverlabel: {bgcolor: token('surface'), bordercolor: token('border'), font: {family: 'system-ui, sans-serif', size: 12, color: token('text')}, align: 'left'}, xaxis: {tickformat: '.2~f', range: state.range || [0, state.duration], title: {text: t('chart.time_s'), standoff: 4}, gridcolor: token('border'), zeroline: false, automargin: false}, yaxis: {title: {text: wrapAxisTitle(axisTitle, height, margin), font: axisTitleFont, standoff: 5}, fixedrange: true, automargin: false, gridcolor: token('border'), zeroline: true, zerolinecolor: token('muted'), ...(probability ? {range: [0, 1], tickformat: '.2~%'} : {tickformat: '.2~f', rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})}, showlegend: true, legend: {orientation: 'h', x: 0, y: 1, yanchor: 'bottom'}, hovermode: 'closest', dragmode: state.drag, uirevision: state.mode + ':' + query(chart.kind === 'prediction' ? 'output' : 'xai-output').value};
 
     return Plotly.react(chart.plot, entries, layout, {displayModeBar: false, showTips: false, responsive: false, scrollZoom: false}).then(async () => {
       if (chart.drawRevision !== revision || !chart.plot.isConnected) return;

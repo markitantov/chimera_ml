@@ -8,12 +8,13 @@
   const footer = shell.querySelector('.studio-navigation-footer');
   const videoColumn = overviewScreen.querySelector('.studio-video-column');
   const dialog = stage.querySelector('[data-studio-expanded-frame]');
+  const motion = getComputedStyle(shell);
   const expanded = dialog.querySelector('[data-studio-expanded-canvas]');
   const expandedTime = dialog.querySelector('[data-studio-expanded-time]');
   const closeFrame = dialog.querySelector('[data-studio-frame-close]');
   const frameToggle = footer.querySelector('[data-studio-frame-toggle]');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  overviewScreen.tabIndex = -1;
+  overviewScreen.tabIndex = analysisScreen.tabIndex = -1;
   stage.dataset.screen = 'overview';
   analysisScreen.inert = true;
   const state = shell.__chimeraStudioSync = {charts: [], mode: 'aggregated', range: null, time: 0, rawID: null, follow: true, revision: 0, tab: 'timeline', language: 'en', drag: 'zoom'};
@@ -27,7 +28,16 @@
   progressBar.setAttribute('role', 'progressbar');
   progressBar.setAttribute('aria-valuemin', '0');
   stage.append(progressBar);
-  let progressKey, rotation, stepIndex = 0;
+  const operations = ['resolve_checkpoints', 'extract_audio_features', 'extract_image_features',
+    'extract_audio', 'face_detection', 'transcribe_segments', 'xai', 'aggregate_predictions'];
+  const stepName = id => {
+    const operation = operations.find(name => id === name + '_step' || id.endsWith('_' + name + '_step'));
+    return operation ? t('progress.' + operation) : id.replace(/_step$/, '').replaceAll('_', ' ').trim().replace(/^./, c => c.toUpperCase());
+  };
+  // Gradio's CSS scoper drops @supports blocks.
+  const textClip = CSS.supports('background-clip', 'text') || CSS.supports('-webkit-background-clip', 'text');
+  let progressKey, rotation, currentStep, progressRevision;
+  const seenSteps = new Set();
   const renderProgress = (advance = false) => {
     const status = shell.querySelector('[data-progress-revision]');
     const current = shell.querySelector('[data-selection-revision]')?.dataset.selectionRevision;
@@ -35,9 +45,12 @@
     const step = valid && status.querySelector('[data-active-steps]');
     const active = step ? JSON.parse(step.dataset.activeSteps) : [];
     const key = valid ? JSON.stringify([current, active]) : '';
+    if (!valid || current !== progressRevision) seenSteps.clear();
+    progressRevision = valid ? current : undefined;
     if (key !== progressKey) {
       clearInterval(rotation);
-      stepIndex = 0;
+      advance = false;
+      if (!active.includes(currentStep)) currentStep = active[0];
       progressKey = key;
       if (active.length > 1) rotation = setInterval(() => renderProgress(true), 2000);
     }
@@ -66,16 +79,45 @@
     progressBar.style.setProperty('--completion', (total ? 100 * completed / total : 0) + '%');
     if (!step) return;
 
-    if (advance && active.length) stepIndex = (stepIndex + 1) % active.length;
-    const id = active[stepIndex];
-    const operations = ['resolve_checkpoints', 'extract_audio_features', 'extract_image_features',
-      'extract_audio', 'face_detection', 'transcribe_segments', 'xai', 'aggregate_predictions'];
-    const operation = id && operations.find(name => id === name + '_step' || id.endsWith('_' + name + '_step'));
-    const readable = id && id.replace(/_step$/, '').replaceAll('_', ' ').replace(/^./, c => c.toUpperCase()) + '…';
-    const label = operation ? t('progress.' + operation) : readable ||
+    if (advance) currentStep = active[(active.indexOf(currentStep) + 1) % active.length];
+    const label = (currentStep && stepName(currentStep)) ||
       t(total === completed && total ? 'progress.results' : 'progress.preparing');
-    if (step.textContent !== label) step.textContent = label;
-    if (step.title !== label) step.title = label;
+    active.forEach(id => seenSteps.add(id));
+    const sizes = [...seenSteps].map(stepName);
+    const signature = JSON.stringify([key, label, sizes]);
+    if (step.dataset.rendered === signature) return;
+
+    const previous = step.querySelector('[data-current-step]')?.textContent;
+    const switching = advance && previous && previous !== label && !reducedMotion.matches;
+    const incoming = document.createElement('span');
+    const text = document.createElement('span');
+    text.className = 'studio-step-label';
+    text.toggleAttribute('data-shimmer', textClip);
+    text.setAttribute('data-current-step', '');
+    text.textContent = label;
+    incoming.append(text);
+    const measures = sizes.map(name => {
+      const element = document.createElement('span');
+      element.className = 'studio-step-measure';
+      element.setAttribute('aria-hidden', 'true');
+      element.textContent = name;
+      return element;
+    });
+    step.dataset.rendered = signature;
+    step.replaceChildren(...measures, incoming);
+    if (switching) {
+      const outgoing = document.createElement('span');
+      outgoing.className = 'studio-step-exit';
+      outgoing.setAttribute('aria-hidden', 'true');
+      const oldText = document.createElement('span');
+      oldText.className = 'studio-step-label';
+      oldText.toggleAttribute('data-shimmer', textClip);
+      oldText.textContent = previous;
+      outgoing.append(oldText);
+      incoming.className = 'studio-step-enter';
+      step.append(outgoing);
+      outgoing.addEventListener('animationend', () => outgoing.remove(), {once: true});
+    }
   };
   const token = name => getComputedStyle(shell).getPropertyValue('--studio-' + name).trim();
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]));
@@ -124,9 +166,9 @@
       const duration = state.video?.duration;
       const fps = state.data?.waveform.fps;
       const media = [];
-      if (Number.isFinite(duration) && duration > 0) media.push(duration.toFixed(2) + ' ' + t('unit.s'));
+      if (Number.isFinite(duration) && duration > 0) media.push(number(duration) + ' ' + t('unit.s'));
 
-      if (Number.isFinite(fps) && fps > 0) media.push(String(Number(fps.toFixed(2))) + ' ' + t('unit.fps'));
+      if (Number.isFinite(fps) && fps > 0) media.push(number(fps) + ' ' + t('unit.fps'));
 
       if (media.length) values.push(media.join(', '));
     }
@@ -162,16 +204,25 @@
       update(time !== state.video?.currentTime ? {type: 'seeked'} : undefined);
     });
   };
+  let previewFocus;
   const setFramePreview = (open, keyboard = false) => {
-    if (open) dialog.style.setProperty('--frame-aspect', state.video.videoWidth / state.video.videoHeight);
+    cancelAnimationFrame(previewFocus);
+    if (open) {
+      dialog.style.setProperty('--frame-aspect', state.video.videoWidth / state.video.videoHeight);
+      dialog.removeAttribute('data-reset');
+    }
 
-    dialog.hidden = !open;
+    const returnFocus = keyboard || dialog.contains(document.activeElement);
+    dialog.toggleAttribute('data-open', open);
+    dialog.inert = !open;
     frameToggle.setAttribute('aria-expanded', String(open));
     if (open) {
       navigation();
-      if (keyboard) closeFrame.focus({preventScroll: true});
-    } else if (keyboard && !frameToggle.disabled) {
-      frameToggle.focus({preventScroll: true});
+      if (keyboard) {
+        previewFocus = requestAnimationFrame(() => closeFrame.focus({preventScroll: true}));
+      }
+    } else if (returnFocus) {
+      (frameToggle.disabled ? stage.querySelector('#studio-screen-' + stage.dataset.screen) : frameToggle).focus({preventScroll: true});
     }
   };
   const paintFrame = (canvas, video, ratio, fitSource = false) => {
@@ -226,7 +277,7 @@
     context.moveTo(playhead, 0); context.lineTo(playhead, height); context.stroke();
     canvas.setAttribute('aria-valuemax', String(state.duration));
     canvas.setAttribute('aria-valuenow', String(state.time));
-    canvas.setAttribute('aria-valuetext', state.time.toFixed(2) + ' ' + t('unit.s'));
+    canvas.setAttribute('aria-valuetext', number(state.time) + ' ' + t('unit.s'));
     canvas.title = waveformTitle(state.data.waveform.status);
     const frame = query('frame');
     const video = state.video;
@@ -237,7 +288,9 @@
       expanded.getContext('2d').clearRect(0, 0, expanded.width, expanded.height);
       state.expandedTime = undefined;
       frameToggle.disabled = true;
-      if (!dialog.hidden) setFramePreview(false);
+      dialog.setAttribute('data-reset', '');
+      expandedTime.textContent = '';
+      if (!dialog.inert) setFramePreview(false, dialog.contains(document.activeElement));
       state.frameVideo = video;
       state.frameSource = source;
     }
@@ -247,14 +300,14 @@
     if (!resetFrame && source && video.currentSrc === source && video.readyState >= 2 && video.videoWidth && !video.seeking) {
       paintFrame(frame, video, ratio);
       frameToggle.disabled = false;
-      if (!dialog.hidden) {
+      if (!dialog.inert) {
         paintFrame(expanded, video, ratio, true);
         state.expandedTime = video.currentTime;
       }
     }
 
-    if (!dialog.hidden && state.expandedTime !== undefined) {
-      const timestamp = state.expandedTime.toFixed(2) + ' ' + t('unit.s');
+    if (!dialog.inert && state.expandedTime !== undefined) {
+      const timestamp = number(state.expandedTime) + ' ' + t('unit.s');
       if (expandedTime.textContent !== timestamp) expandedTime.textContent = timestamp;
     }
 
@@ -292,8 +345,8 @@
       cursor.style.top = chart.plot._fullLayout.yaxis._offset + 'px';
       cursor.style.height = chart.plot._fullLayout.yaxis._length + 'px';
     });
-    query('current-time').textContent = state.time.toFixed(2) + ' ' + t('unit.s');
-    query('range').textContent = range[0].toFixed(2) + '–' + range[1].toFixed(2) + ' ' + t('unit.s') + ', ' + (state.duration / (range[1] - range[0])).toFixed(1) + '×';
+    query('current-time').textContent = number(state.time) + ' ' + t('unit.s');
+    query('range').textContent = number(range[0]) + '–' + number(range[1]) + ' ' + t('unit.s') + ', ' + number(state.duration / (range[1] - range[0])) + '×';
     query('pan').value = state.duration > range[1] - range[0] ? range[0] / (state.duration - (range[1] - range[0])) : 0;
     query('pan').disabled = range[1] - range[0] >= state.duration;
     query('range-window').style.left = (state.duration ? range[0] / state.duration * 100 : 0) + '%';
@@ -306,13 +359,13 @@
   };
   const draw = createStudioChartRenderer({
     state, query, prediction, explanation, records, recordID, setRange, update,
-    t, display, predictionLabel, unitLabel, modality, token, escape, color
+    t, predictionLabel, unitLabel, modality, number, token, escape, color
   });
   const redraw = event => {
     if (!state.host) return;
 
     renderStudioAnalysisControls({
-      state, options, query, task, taskLabel, groupLabel, xaiLabel, unitLabel, records, recordID, summary, t, escape, seek, update
+      state, options, query, task, taskLabel, groupLabel, xaiLabel, unitLabel, records, recordID, summary, number, t, escape, seek, update
     });
     localize();
     renderProgress();
@@ -376,7 +429,8 @@
         const after = videoColumn.getBoundingClientRect();
         state.overviewMotion = videoColumn.animate(
           [{transform: 'translate(' + (before.x - after.x) + 'px, ' + (before.y - after.y) + 'px)'}, {transform: 'none'}],
-          {duration: 640, easing: 'cubic-bezier(0.22, 1, 0.36, 1)'}
+          {duration: parseFloat(motion.getPropertyValue('--studio-motion-duration')),
+            easing: motion.getPropertyValue('--studio-motion-curve').trim()}
         );
       }
 
@@ -578,13 +632,13 @@
     const toAnalysis = button.dataset.studioSection === 'analysis';
     if (!toAnalysis || overviewScreen.dataset.results === 'true') showScreen(toAnalysis);
   });
-  frameToggle.onclick = event => setFramePreview(dialog.hidden, event.detail === 0);
+  frameToggle.onclick = event => setFramePreview(dialog.inert, event.detail === 0);
   closeFrame.onclick = event => setFramePreview(false, event.detail === 0);
   stage.addEventListener('click', event => {
-    if (!dialog.hidden && !dialog.contains(event.target)) setFramePreview(false);
+    if (!dialog.inert && !dialog.contains(event.target)) setFramePreview(false);
   });
   shell.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !dialog.hidden) {
+    if (event.key === 'Escape' && !dialog.inert) {
       event.preventDefault();
       setFramePreview(false, true);
     }

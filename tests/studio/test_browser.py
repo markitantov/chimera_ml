@@ -4,6 +4,7 @@ import copy
 import json
 import math
 import os
+import re
 import runpy
 import subprocess
 import time
@@ -156,7 +157,8 @@ def workspace(tmp_path_factory):
     results["silent"] = {**copy.deepcopy(results["oragen"]), "input": str(silent)}
     calls = []
     delayed = {"started": Event(), "release": Event(), "finished": Event()}
-    progress_gates = {name: Event() for name in ("resolve_checkpoints_step", "extract_audio_step", "write_step")}
+    writer = "write_results_after_joining_every_parallel_artifact_producer_and_validating_outputs_step"
+    progress_gates = {name: Event() for name in ("resolve_checkpoints_step", "extract_audio_step", writer)}
     results["progress"] = copy.deepcopy(results["oragen"])
     results["delayed"] = copy.deepcopy(results["oragen"])
     results["failure"] = results["oragen"]
@@ -187,9 +189,7 @@ def workspace(tmp_path_factory):
 
             pipeline = InferencePipeline(
                 [
-                    InferenceGraphNode(
-                        name, ControlledStep(event), tuple(progress_gates)[:2] if name == "write_step" else ()
-                    )
+                    InferenceGraphNode(name, ControlledStep(event), tuple(progress_gates)[:2] if name == writer else ())
                     for name, event in progress_gates.items()
                 ],
                 parallel_mode=True,
@@ -373,7 +373,7 @@ def test_real_media_modes_navigation_and_semantics(browser_page, workspace, name
     replay_result(page, workspace, name)
     summary = page.locator(".studio-analysis-summary")
     expected = (
-        ["Male 98.5%", "22.146 years"] if name == "oragen" else ["Emotion Neutral 94.1%", "Sentiment Neutral 91.0%"]
+        ["Male 98.54%", "22.15 years"] if name == "oragen" else ["Emotion Neutral 94.06%", "Sentiment Neutral 90.95%"]
     )
     assert summary.locator("span").all_text_contents()[:2] == expected
     assert summary.locator("span").last.inner_text().endswith(" fps")
@@ -389,11 +389,11 @@ def test_real_media_modes_navigation_and_semantics(browser_page, workspace, name
     page.wait_for_function("document.querySelector('[data-studio-current-time]').textContent === '2.50 s'")
     assert_aligned(page)
     if name == "oragen":
-        assert "98.5%" in page.locator("[data-studio-current-predictions]").inner_text()
+        assert "98.54%" in page.locator("[data-studio-current-predictions]").inner_text()
         assert "2 active" in page.locator("[data-studio-current-predictions]").inner_text()
         page.locator("[data-studio-output]").select_option("1")
         page.wait_for_function(
-            "document.querySelector('[data-studio-current-predictions]').textContent.includes('22.146 years')"
+            "document.querySelector('[data-studio-current-predictions]').textContent.includes('22.15 years')"
         )
         assert "years" in page.locator("#studio-overview").inner_text()
         page.locator("[data-studio-output]").select_option(label="Gender")
@@ -421,7 +421,7 @@ def test_real_media_modes_navigation_and_semantics(browser_page, workspace, name
     if name == "oragen":
         page.locator('[data-segment-id="id:1"]').click()
         assert page.locator('[data-segment-id="id:1"]').get_attribute("aria-current") == "true"
-        assert "22.317 years" in page.locator("[data-studio-current-predictions]").inner_text()
+        assert "22.32 years" in page.locator("[data-studio-current-predictions]").inner_text()
         page.locator('[data-segment-id="id:0"]').click()
         assert page.locator('[data-segment-id="id:0"]').get_attribute("aria-current") == "true"
 
@@ -569,9 +569,8 @@ def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, wo
         task.select_option(label="Age")
         expect(page.locator("[data-studio-xai-output] option")).to_have_text("Age")
         expect(page.locator("#studio-timeline .ytitle")).to_have_text("Age, years")
-        page.wait_for_function(
-            "document.querySelector('#studio-xai-timeline [data-studio-plot]').data[0].hovertemplate"
-            ".includes('Signed delta, pre-sigmoid age score')"
+        expect(page.locator("#studio-xai-timeline h3")).to_have_attribute(
+            "title", "Signed delta, pre-sigmoid age score"
         )
 
     if name == "affective_states":
@@ -859,7 +858,7 @@ def test_pipeline_progress_rotates_and_ignores_stale_revision(browser_page, work
     page = browser_page
     run = page.locator("#studio-run")
     bar = page.locator(".studio-inference-progress")
-    step = page.locator(".studio-active-step")
+    step = page.locator("[data-current-step]")
     show_screen(page, "overview")
     expect(bar).to_be_hidden()
     page.locator("#studio-config input").click()
@@ -875,27 +874,53 @@ def test_pipeline_progress_rotates_and_ignores_stale_revision(browser_page, work
     for event in gates.values():
         event.clear()
 
+    page.emulate_media(reduced_motion="no-preference")
     run.click()
     try:
         expect(bar).to_have_attribute("aria-valuemax", "3")
         expect(bar).to_have_attribute("aria-valuenow", "0")
-        expect(step).to_have_text("Resolving checkpoints…")
+        expect(step).to_have_text("Resolving checkpoints")
         expect(step).to_be_visible()
-        assert step.evaluate("e => getComputedStyle(e).webkitTextFillColor") != "rgba(0, 0, 0, 0)"
-        expect(step).to_have_text("Extracting audio…", timeout=3500)
+        assert step.evaluate("""async element => {
+          const style = getComputedStyle(element);
+          if (!style.backgroundImage.startsWith('linear-gradient')) return false;
+          if (style.animationTimingFunction !== 'linear') return false;
+          const before = style.backgroundPosition;
+          const shimmer = element.getAnimations()[0];
+          await shimmer.ready;
+          shimmer.currentTime = 800;
+          return getComputedStyle(element).backgroundPosition !== before;
+        }""")
+        header_height = page.locator(".studio-topbar").bounding_box()["height"]
+        expect(step).to_have_text("Extracting audio", timeout=3500)
+        assert page.locator(".studio-step-enter").evaluate("""element => {
+          const animation = element.getAnimations()[0];
+          const transform = getComputedStyle(element).transform;
+          return animation.effect.getTiming().duration === 640 && transform !== 'none';
+        }""")
+        assert page.locator(".studio-topbar").bounding_box()["height"] == header_height
         expect(page.locator("#studio-overview-nav")).to_be_hidden()
         page.locator("[data-studio-theme]").click()
         page.locator("[data-studio-language]").click()
-        expect(step).to_have_text("Извлечение аудио…")
+        expect(step).to_have_text("Извлечение аудио")
+        page.emulate_media(reduced_motion="reduce")
         assert step.evaluate("e => getComputedStyle(e).animationName") == "none"
+        assert step.evaluate("e => getComputedStyle(e).color") != "rgba(0, 0, 0, 0)"
         gates["extract_audio_step"].set()
         expect(bar).to_have_attribute("aria-valuenow", "1")
-        expect(step).to_have_text("Загрузка контрольных точек…")
+        expect(step).to_have_text("Загрузка контрольных точек")
+        expect(page.locator(".studio-step-exit")).to_have_count(0)
         gates["resolve_checkpoints_step"].set()
         expect(preview).to_be_visible()
         assert page.locator("video").evaluate("v => !v.paused && v.currentTime > .1")
         expect(bar).to_have_attribute("aria-valuenow", "2")
-        expect(step).to_have_text("Write…")
+        page.set_viewport_size({"width": 390, "height": 844})
+        expect(step).to_have_text("Write results after joining every parallel artifact producer and validating outputs")
+        assert step.evaluate("""element => {
+          const rect = element.getBoundingClientRect();
+          return rect.height > 15 && rect.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
+        }""")
+        page.set_viewport_size({"width": 1440, "height": 1100})
     finally:
         for event in gates.values():
             event.set()
@@ -1092,6 +1117,111 @@ def test_expanded_preview_preserves_pixels_state_and_footer_controls(browser_pag
     assert canvas.evaluate("c => c.getContext('2d').getImageData(0,0,1,1).data[3]") == 0
 
 
+def test_frame_preview_transitions_reverse_and_clear_replaced_source(browser_page, workspace):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    replay_result(page, workspace, "oragen")
+    page.emulate_media(reduced_motion="no-preference")
+    toggle = page.locator("[data-studio-frame-toggle]")
+    dialog = page.locator("[data-studio-expanded-frame]")
+    panel = page.locator("#studio-frame-preview")
+    toggle.press("Enter")
+    opening = page.wait_for_function("""() => {
+      const panel = document.querySelector('#studio-frame-preview');
+      const opacity = Number(getComputedStyle(panel).opacity);
+      const scale = new DOMMatrix(getComputedStyle(panel.querySelector('[data-studio-expanded-frame]')).transform).a;
+      return opacity > 0 && opacity < 1 && scale > .94 && scale < 1 && {opacity, scale};
+    }""").json_value()
+    assert opening["opacity"] < 1
+    assert panel.evaluate("e => getComputedStyle(e).transitionDuration") == "0.64s"
+    page.wait_for_function("getComputedStyle(document.querySelector('#studio-frame-preview')).opacity === '1'")
+    close = dialog.get_by_role("button", name="Close frame preview")
+    close.press("Escape")
+    expect(toggle).to_be_focused()
+    expect(toggle).to_have_attribute("aria-expanded", "false")
+    page.wait_for_function("""() => {
+      const e = document.querySelector('#studio-frame-preview'), style = getComputedStyle(e);
+      const dialog = e.querySelector('[data-studio-expanded-frame]');
+      return getComputedStyle(dialog).visibility === 'visible' &&
+        Number(style.opacity) > 0 && Number(style.opacity) < 1;
+    }""")
+    toggle.press("Enter")
+    expect(close).to_be_focused()
+    page.wait_for_function("getComputedStyle(document.querySelector('#studio-frame-preview')).opacity === '1'")
+    expect(dialog).to_be_visible()
+    page.locator("video").evaluate("v => {v.src = 'data:video/mp4,invalid'; v.dispatchEvent(new Event('emptied'));}")
+    assert dialog.evaluate("element => getComputedStyle(element).visibility") == "hidden"
+    assert dialog.locator("canvas").evaluate("c => c.getContext('2d').getImageData(0,0,1,1).data[3]") == 0
+
+
+def test_chart_hover_labels_use_locale_and_preserve_series(browser_page, workspace):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    replay_result(page, workspace, "oragen")
+    task = page.locator("[data-studio-output]")
+    mode = page.locator("[data-studio-mode]")
+    payload = page.locator("[data-studio-workspace]").get_attribute("data-studio-workspace")
+    for language in ("en", "ru"):
+        if language == "ru":
+            page.locator("[data-studio-language]").click()
+
+        for window in ("aggregated", "raw"):
+            mode.select_option(window)
+            for output, regression in (
+                (("Age" if language == "en" else "Возраст"), True),
+                (("Gender" if language == "en" else "Пол"), False),
+            ):
+                task.select_option(label=output)
+                for kind in ("prediction", "xai"):
+                    plot = page.locator(f'[data-studio-plot="{kind}"]')
+                    details = plot.evaluate(
+                        """async (plot, mode) => {
+                      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                      const trace = plot.data[0], index = trace.y.findIndex(Number.isFinite);
+                      const [start, end] = trace.customdata[index];
+                      const host = document.querySelector('[data-studio-workspace]');
+                      const workspace = JSON.parse(host.dataset.studioWorkspace);
+                      const matches = (record, key) =>
+                        record.start === start && record.end === end && record.values[key] === trace.y[index];
+                      const prediction = workspace.predictions.some(group => Object.keys(group.labels).some(key =>
+                        group[mode].some(record => matches(record, key))));
+                      const xai = workspace.xai.some(group => Object.values(group.modalities).some(modality =>
+                        modality[mode].some(record => matches(record, group.output))));
+                      Plotly.Fx.hover(plot, [{curveNumber: 0, pointNumber: index}]);
+                      return {original: plot.dataset.studioPlot === 'prediction' ? prediction : xai,
+                              x: trace.x[index], start, name: trace.name,
+                              background: plot._fullLayout.hoverlabel.bgcolor,
+                              surface: getComputedStyle(plot).getPropertyValue('--studio-surface').trim()};
+                    }""",
+                        window,
+                    )
+                    assert details["original"] and details["x"] == details["start"]
+                    label = plot.locator(".hoverlayer .hovertext")
+                    expect(label.locator(".name")).to_have_count(0)
+                    expect(label).to_contain_text(details["name"])
+                    expect(label).to_contain_text("Segment" if language == "en" else "Сегмент")
+                    decimal = r"\d+\.\d{2}" if language == "en" else r"\d+,\d{2}"
+                    expected = (
+                        ("Influence" if language == "en" else "Влияние") + r": [\u2212-]?" + decimal
+                        if kind == "xai"
+                        else decimal + (r" years" if language == "en" else r" лет")
+                        if regression
+                        else ("Probability" if language == "en" else "Вероятность") + ": " + decimal + "%"
+                    )
+                    expect(label).to_contain_text(re.compile(expected))
+                    assert details["background"] == details["surface"]
+                    assert "Signed delta" not in (label.text_content() or "")
+                    plot.evaluate("p => Plotly.Fx.unhover(p)")
+
+    assert page.locator("[data-studio-workspace]").get_attribute("data-studio-workspace") == payload
+    page.locator('[data-studio-tab="segments"]').click()
+    page.locator("[data-segment-id]").first.click()
+    expect(page.locator("[data-studio-current-xai]")).to_contain_text(re.compile(r"Исходное.*\d+,\d{2}"))
+    expect(page.locator("[data-studio-current-xai]")).to_contain_text(re.compile(r"После вмешательства.*\d+,\d{2}"))
+
+
 def test_screen_switch_buttons_keep_white_text_on_hover(browser_page, workspace):
     page = browser_page
     replay_result(page, workspace, "oragen")
@@ -1102,9 +1232,29 @@ def test_screen_switch_buttons_keep_white_text_on_hover(browser_page, workspace)
         for screen, target in (("overview", "analysis"), ("analysis", "overview")):
             show_screen(page, screen)
             button = page.locator(f'[data-studio-section="{target}"]')
+            before = button.bounding_box()
+            computed = """element => {
+                const style = getComputedStyle(element);
+                const icon = element.firstElementChild.getBoundingClientRect();
+                return [style.padding, style.borderWidth, style.borderRadius, style.fontSize, style.fontWeight,
+                        style.boxShadow, style.transform, icon.width, icon.height];
+            }"""
+            metrics = button.evaluate(computed)
             button.hover()
+            assert button.bounding_box() == before
+            assert button.evaluate(computed) == metrics
             colors = button.locator("span").evaluate_all("spans => spans.map(span => getComputedStyle(span).color)")
             assert colors == ["rgb(255, 255, 255)"] * 2, (theme, target, colors)
+            page.mouse.down()
+            try:
+                assert button.bounding_box() == before
+                assert button.evaluate(computed) == metrics
+                assert (
+                    button.locator("span").evaluate_all("spans => spans.map(span => getComputedStyle(span).color)")
+                    == colors
+                )
+            finally:
+                page.mouse.up()
 
 
 @pytest.mark.parametrize("motion", ["no-preference", "reduce"])
@@ -1744,7 +1894,9 @@ def test_missing_points_repeated_inference_and_replaced_media(browser_page, work
         "document.querySelector('[data-studio-current-predictions]').textContent.includes('Unavailable')"
     )
     page.locator("#studio-video video").evaluate("v => {v.currentTime=3.5}")
-    page.wait_for_function("document.querySelector('[data-studio-current-predictions]').textContent.includes('12 °C')")
+    page.wait_for_function(
+        "document.querySelector('[data-studio-current-predictions]').textContent.includes('12.00 °C')"
+    )
     show_screen(page, "overview")
     capture(page, "long-text-points-missing-mobile")
     calls = len(workspace[2])

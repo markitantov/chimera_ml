@@ -166,9 +166,9 @@ def test_unlinked_xai_preserves_nested_values_zero_deltas_and_missing_statuses()
             "samples": [
                 {
                     "sample_id": "<untimed>",
-                    "baseline": [1.0, 0.0],
+                    "baseline": [1.12345, 0.0, float("nan")],
                     "modalities": {
-                        "audio": {"status": "evaluated", "delta": [0.0, 0.0]},
+                        "audio": {"status": "evaluated", "delta": [0.0, 0.0, float("inf")]},
                         "text": {"status": "already_missing", "delta": None},
                     },
                 }
@@ -176,8 +176,10 @@ def test_unlinked_xai_preserves_nested_values_zero_deltas_and_missing_statuses()
         }
     )
     assert "width:0.00%" in markup
+    assert 'data-display-number="1.12345">1.12' in markup
+    assert "inf%" not in markup
     assert "already_missing" in markup
-    assert "null" in markup
+    assert "Unavailable" in markup
     assert "&lt;untimed&gt;" in markup
     assert "nan" not in markup.lower()
     assert "No XAI" in render_xai_overview(None)

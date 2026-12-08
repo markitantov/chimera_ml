@@ -56,7 +56,7 @@ def test_prediction_overview_renders_classification_and_regression_cards() -> No
         }
     )
     assert "Happy" in markup
-    assert 'title="0.8"' in markup
+    assert 'title="80.00%"' in markup
     assert "32.5" in markup
     assert "hello" in markup
 
@@ -117,6 +117,12 @@ def test_summary_values_use_final_class_and_finite_numbers() -> None:
         }
     )
     assert markup.count("data-studio-summary-value") == 2
-    assert '>Presence</span> <span class="studio-result-confidence">40.0%' in markup
-    assert '>Neutral</span> <span class="studio-result-confidence">75.0%' in markup
+    assert (
+        '>Presence</span> <span class="studio-result-confidence" data-display-number="0.4" data-probability>40.00%'
+        in markup
+    )
+    assert (
+        '>Neutral</span> <span class="studio-result-confidence" data-display-number="0.75" data-probability>75.00%'
+        in markup
+    )
     assert "private text" in markup

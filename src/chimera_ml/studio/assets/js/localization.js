@@ -31,7 +31,16 @@ function createStudioLocalization(shell, state, resources) {
   const groupLabel = group => !group.probability && independent(group)
     ? taskLabel(group) + ' — ' + predictionLabel(group, Object.keys(group.labels)[0]) : taskLabel(group);
   const xaiStatus = (name, fallback = pretty(name)) => Object.hasOwn(resources.en, 'xai.' + name) ? t('xai.' + name) : fallback;
-  const number = (value, probability = false) => !Number.isFinite(value) ? t('result.unavailable') : probability ? (value * 100).toFixed(1) + '%' : value.toLocaleString(state.language, {maximumFractionDigits: 3});
+  const decimals = Object.fromEntries(['en', 'ru'].map(language => [
+    language, new Intl.NumberFormat(language, {minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false})
+  ]));
+  const number = (value, probability = false) => {
+    const scaled = probability ? value * 100 : value;
+    if (!Number.isFinite(value) || !Number.isFinite(scaled)) return t('result.unavailable');
+
+    return decimals[state.language].format(Math.abs(scaled) < .005 ? 0 : scaled).replace(/^-/, '−') +
+      (probability ? '%' : '');
+  };
   const modality = name => display('modalities', name, pretty(name), 'modalities.' + name);
   const waveformTitle = status => {
     const key = Object.keys(resources.en).find(key => key.startsWith('waveform.') && resources.en[key] === status);
@@ -54,6 +63,12 @@ function createStudioLocalization(shell, state, resources) {
 
       if (element.dataset.i18n && element.textContent !== t(element.dataset.i18n)) element.textContent = t(element.dataset.i18n);
     });
+
+    for (const element of shell.querySelectorAll('[data-display-number]')) {
+      const shown = number(Number(element.dataset.displayNumber), element.hasAttribute('data-probability'));
+      if (element.textContent !== shown) element.textContent = shown;
+      if (element.hasAttribute('title') && element.title !== shown) element.title = shown;
+    }
 
     // These are Gradio-owned controls. Change presentation only. The option
     // index, search text, selected value, and Gradio event handlers stay intact.

@@ -12,6 +12,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 - Studio uses compact Timeline/Segments tabs, persistent video navigation, and English/Russian interface controls without rerunning inference.
 - Studio restores native plot legends and readable chart spacing, keeps segment numbering consistent with missing XAI, and synchronizes navigation with completed video seeks.
 - Studio aligns header controls and places overview predictions at the top of the video row.
+- Studio smooths Frame Preview and active inference step transitions, and uses compact localized chart tooltips and two-decimal display values.
 
 ### Added
 
