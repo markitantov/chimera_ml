@@ -12,6 +12,7 @@ from threading import Event
 import pytest
 
 pytestmark = pytest.mark.skipif(os.environ.get("STUDIO_BROWSER_TESTS") != "1", reason="Opt-in browser acceptance")
+TASK_LABELS = {"oragen": "ORAGEN — Age & Gender", "affective_states": "Affective States Recognition"}
 
 
 @pytest.fixture(scope="module")
@@ -137,7 +138,9 @@ def workspace(tmp_path_factory):
     previous = app.run_inference
     app.run_inference = replay
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(app, "discover_tasks", lambda *a, **k: ([(key, key) for key in results], []))
+        patch.setattr(
+            app, "discover_tasks", lambda *a, **k: ([(TASK_LABELS.get(key, key), key) for key in results], [])
+        )
         demo = app.create_demo(list(results))
     try:
         _, url, _ = demo.launch(
@@ -197,7 +200,7 @@ def replay_result(page, workspace, name):
     """Upload real media and invoke the existing Gradio event chain once."""
     selector = page.get_by_label("Inference configuration", exact=True)
     selector.click()
-    page.get_by_role("option", name=name, exact=True).click()
+    page.get_by_role("option", name=TASK_LABELS.get(name, name), exact=True).click()
     if page.locator("#studio-video video").count():
         page.locator("#studio-video").get_by_role("button", name="Clear", exact=True).click()
         page.wait_for_function(
@@ -426,6 +429,15 @@ def test_desktop_tabs_language_thumbnail_and_navigation_preserve_state(browser_p
       return rect.y + rect.height / 2;
     })""")
     assert max(header_centers) - min(header_centers) <= 1
+    assert page.locator("#studio-status p").evaluate(
+        "e => {const s=getComputedStyle(e), dot=getComputedStyle(e,'::before'); "
+        "return s.alignItems === 'center' && parseFloat(dot.height) > 0}"
+    )
+    footer_centers = page.evaluate("""() => ['[data-studio-play]', '.studio-drag-controls',
+      '[data-studio-follow]', '[data-studio-reset]'].map(selector => {
+      const rect = document.querySelector(selector).getBoundingClientRect(); return rect.y + rect.height / 2;
+    })""")
+    assert max(footer_centers) - min(footer_centers) <= 1
     dock = page.locator(".studio-dock-inner").bounding_box()
     assert dock["width"] == pytest.approx(page.locator(".studio-workspace").bounding_box()["width"], abs=1)
     assert dock["x"] == pytest.approx(page.locator(".studio-workspace").bounding_box()["x"], abs=1)
@@ -443,7 +455,7 @@ def test_desktop_tabs_language_thumbnail_and_navigation_preserve_state(browser_p
     assert overview_box["x"] + overview_box["width"] == pytest.approx(
         workspace_box["x"] + workspace_box["width"], abs=1
     )
-    assert page.locator(".studio-section-title").first.bounding_box()["y"] == pytest.approx(video_box["y"], abs=1)
+    assert overview_box["y"] == pytest.approx(video_box["y"], abs=1)
     page.locator("[data-studio-mode]").select_option("raw")
     page.locator('[data-studio-tab="segments"]').click()
     page.locator('[data-segment-id="id:1"]').click()
@@ -490,6 +502,17 @@ def test_desktop_tabs_language_thumbnail_and_navigation_preserve_state(browser_p
 def test_footer_stays_fixed_and_controls_do_not_shift(browser_page, workspace):
     page = browser_page
     replay_result(page, workspace, "affective_states")
+    calls = len(workspace[2])
+    page.locator("video").evaluate("v => {v.currentTime = 1}")
+    page.wait_for_function("!document.querySelector('video').seeking")
+    page.locator('[data-studio-section="analysis"]').click()
+    page.wait_for_function("document.querySelector('.studio-workspace').getBoundingClientRect().top < 120")
+    assert page.locator(".studio-topbar").bounding_box()["y"] == pytest.approx(0, abs=1)
+    assert page.locator("video").evaluate("v => v.currentTime") == pytest.approx(1, abs=0.1)
+    page.locator('[data-studio-section="overview"]').click()
+    page.wait_for_function("document.querySelector('.studio-main-area').getBoundingClientRect().top < 120")
+    assert len(workspace[2]) == calls
+    assert page.locator("video").count() == 1
     for width, height in [(1366, 768), (1920, 1080), (2560, 1440)]:
         page.set_viewport_size({"width": width, "height": height})
         for tab in ("timeline", "segments"):
@@ -791,7 +814,7 @@ def test_inflight_completion_cannot_restore_stale_results(browser_page, workspac
             page.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["affective_states"]["input"])
         else:
             page.locator("#studio-config input").click()
-            page.get_by_role("option", name="affective_states", exact=True).click()
+            page.get_by_role("option", name="Распознавание аффективных состояний", exact=True).click()
 
         page.locator("#studio-status").filter(has_text="Готово к запуску" if change == "config" else "Ready").wait_for()
     finally:

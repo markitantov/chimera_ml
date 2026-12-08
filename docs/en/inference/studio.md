@@ -77,9 +77,11 @@ inference.
 
 The compact header contains configuration, device, Run inference, status, and theme/language controls. EN is the default; RU changes interface labels without translating model outputs or transcription. Errors appear beside the status.
 
+View analysis and Back to overview scroll between the video/results and analysis areas. The header and navigation footer remain available during scrolling; playback and analysis selections are preserved.
+
 | Area or control | Meaning |
 | --- | --- |
-| Source video / Final Prediction | Original video and all final classification distributions, regression values and text. |
+| Overview | Original video and all final classification distributions, regression values and text. Use View analysis to move to the workspace. |
 | Timeline | Prediction and XAI plots share a viewport and playhead. Legends beside their titles toggle curves. |
 | Segments | Scrollable list of actual intervals with one-based display numbers. Details show predictions, signed XAI deltas, baseline/ablated scores, units, statuses and unavailable reasons. |
 | View / Prediction / XAI task / Output | Shared selectors on both tabs. Raw preserves individual windows, including overlaps; Aggregated shows actual overlap intervals and valid/active counts. |

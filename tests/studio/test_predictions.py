@@ -55,7 +55,7 @@ def test_prediction_overview_renders_classification_and_regression_cards() -> No
             "text": "hello",
         }
     )
-    assert "happy" in markup
+    assert "Happy" in markup
     assert 'title="0.8"' in markup
     assert "32.5" in markup
     assert "hello" in markup

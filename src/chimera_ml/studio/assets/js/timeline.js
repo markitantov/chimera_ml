@@ -6,7 +6,8 @@
   const ru = {
     'Multimodal model analysis': 'Мультимодальный анализ', 'Inference configuration': 'Конфигурация',
     'Device': 'Устройство', 'Run inference': 'Запустить', 'Ready': 'Готово к запуску', 'Waiting for input': 'Ожидание файла',
-    'Running inference…': 'Вычисление…', 'Inference complete': 'Готово', 'Failed — see diagnostics': 'Ошибка — см. диагностику',
+    'Running inference…': 'Вычисление…', 'Inference complete': 'Вычисление завершено', 'Failed — see diagnostics': 'Ошибка — см. диагностику',
+    'View analysis': 'К анализу', 'Back to overview': 'К обзору',
     'Source video': 'Исходное видео', 'Final Prediction': 'Итоговый прогноз', 'Timeline': 'Графики', 'Segments': 'Сегменты',
     'View': 'Режим', 'Aggregated': 'Агрегация', 'Raw windows': 'Исходные окна', 'Prediction': 'Прогноз',
     'Prediction task': 'Задача прогноза', 'XAI task': 'Задача XAI', 'Output / class': 'Выход / класс', 'XAI output': 'Выход XAI',
@@ -97,10 +98,6 @@
         if (ru[original] && value !== t(original)) node.textContent = node.textContent.replace(value, t(original));
       }
     });
-    shell.querySelectorAll('#studio-config input').forEach(input => {
-      const original = reverse[input.value] || input.value;
-      if (ru[original] && input.value !== t(original)) input.value = t(original);
-    });
     const language = shell.querySelector('[data-studio-language]');
     if (language.textContent !== state.language.toUpperCase()) language.textContent = state.language.toUpperCase();
     const dark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
@@ -184,7 +181,10 @@
 
     const play = query('play');
     const label = state.video && !state.video.paused ? 'Pause' : 'Play';
-    play.textContent = label === 'Pause' ? 'Ⅱ' : '▶';
+    if (play.dataset.icon !== label) {
+      play.innerHTML = label === 'Pause' ? '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>' : '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M6 4l14 8-14 8z"/></svg>';
+      play.dataset.icon = label;
+    }
     play.title = play.ariaLabel = t(label);
     play.disabled = !state.video;
   };
@@ -282,7 +282,7 @@
     chart.width = chart.plot.clientWidth;
     const columns = Math.max(1, Math.floor((chart.width - 96) / 190));
     const extra = Math.max(0, Math.ceil(entries.length / columns) - 1) * 24;
-    const height = 280 + extra;
+    const height = Math.max(280 + extra, (window.innerHeight - (query('waveform').closest('.studio-navigation-footer').offsetHeight || 82) - 206) / 2 - 46);
     chart.plot.style.height = height + 'px';
     const layout = {autosize: true, height, margin: {l: 76, r: 20, t: 36 + extra, b: 42}, paper_bgcolor: token('surface'), plot_bgcolor: token('surface'), font: {family: 'system-ui, sans-serif', size: 12, color: token('muted')}, xaxis: {range: state.range || [0, state.duration], title: {text: t('Time (s)')}, gridcolor: token('border'), zeroline: false, automargin: false}, yaxis: {title: {text: unit, standoff: 8}, fixedrange: true, automargin: false, gridcolor: token('border'), zeroline: true, zerolinecolor: token('muted'), ...(probability ? {range: [0, 1], tickformat: '.0%'} : {rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})}, showlegend: true, legend: {orientation: 'h', x: 0, y: 1.04, yanchor: 'bottom'}, hovermode: 'closest', dragmode: state.drag, uirevision: state.mode + ':' + query('output').value + ':' + query('xai-output').value};
 
@@ -422,7 +422,7 @@
 
         if (chart.width !== plot.clientWidth) draw(chart);
       });
-      chart.resize.observe(plot);
+      chart.resize.observe(plot.closest('.studio-chart-section'));
     });
     query('mode').onchange = event => {state.mode = event.target.value; state.rawID = null; redraw();};
     query('output').onchange = redraw;
@@ -456,12 +456,14 @@
     };
     state.navigationResize = new ResizeObserver(() => {
       shell.style.setProperty('--studio-page-width', shell.getBoundingClientRect().width + 'px');
+      shell.style.setProperty('--studio-header-height', shell.querySelector('.studio-topbar').offsetHeight + 'px');
       shell.style.setProperty('--studio-footer-height', query('waveform').closest('.studio-navigation-footer').offsetHeight + 'px');
       navigation();
     });
     state.navigationResize.observe(waveform);
     state.navigationResize.observe(waveform.closest('.studio-navigation-footer'));
     state.navigationResize.observe(shell);
+    state.navigationResize.observe(shell.querySelector('.studio-topbar'));
     query('pan').oninput = event => {
       const width = state.range[1] - state.range[0], start = Number(event.target.value) * (state.duration - width);
       setRange([start, start + width]);
@@ -504,6 +506,13 @@
     redraw();
   };
   let queued = false;
+  shell.addEventListener('click', event => {
+    const button = event.target.closest('[data-studio-section]');
+    if (!button) return;
+
+    const target = button.dataset.studioSection === 'analysis' ? shell.querySelector('#studio-workspace') : shell.querySelector('.studio-main-area');
+    target?.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start'});
+  });
   state.observer = new MutationObserver(() => {
     if (queued) return;
 

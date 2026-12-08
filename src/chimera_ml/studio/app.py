@@ -110,7 +110,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 elem_id="studio-config",
             )
             device = gr.Dropdown(
-                choices=["auto", "cpu", "cuda"],
+                choices=[("Auto", "auto"), ("CPU", "cpu"), ("CUDA", "cuda")],
                 value="auto",
                 label="Device",
                 scale=0,
@@ -154,8 +154,12 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 video = gr.Video(label="Source video", elem_id="studio-video", height=190)
 
             with gr.Column(scale=1, elem_classes="studio-overview-column"):
-                gr.HTML('<h2 data-i18n="Final Prediction">Final Prediction</h2>', elem_classes="studio-section-title")
                 overview = gr.HTML(value=render_prediction_overview(None), elem_id="studio-overview")
+
+        gr.HTML(
+            '<button type="button" class="studio-section-link" data-studio-section="analysis" '
+            'data-i18n="View analysis">View analysis</button>'
+        )
 
         timeline = gr.HTML(
             value=render_workspace({}, {"peaks": [], "status": "Upload a video to inspect its audio track."}),
