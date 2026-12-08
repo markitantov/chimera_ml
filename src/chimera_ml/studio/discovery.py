@@ -9,6 +9,7 @@ from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.inference import InferenceConfig
 from chimera_ml.plugins import register_all
 
+from .config import StudioConfig
 from .inference import discover_inference_configs
 
 
@@ -47,73 +48,51 @@ def discover_tasks(
         for entry in sorted(entry_points(group="chimera_ml.inference_configs"), key=lambda item: item.name):
             try:
                 specification = entry.load()
-                if not isinstance(specification, (tuple, list)) or len(specification) not in (2, 3):
-                    raise ValueError("Expected (display name, YAML path[, metadata]).")
+                display: dict[str, Any] = {}
+                if isinstance(specification, StudioConfig):
+                    resource = specification.inference_config
+                    display["tasks"] = specification.tasks
+                    allowed = {"name"}
+                    for task in specification.tasks:
+                        allowed.add(f"tasks.{task.id}")
+                        allowed.update(f"tasks.{task.id}.classes.{item}" for item in task.classes)
 
-                label, resource = specification[:2]
-                if not isinstance(label, str) or not label.strip():
-                    raise ValueError("Task display name must be non-empty.")
+                    allowed.update(f"modalities.{item.id}" for item in specification.modalities)
+                    translations = {}
+                    invalid = not isinstance(specification.translations, dict)
+                    if not invalid:
+                        for language, words in specification.translations.items():
+                            if not isinstance(language, str) or not isinstance(words, dict):
+                                invalid = True
+                                continue
+
+                            valid = {
+                                key: value
+                                for key, value in words.items()
+                                if key in allowed and isinstance(value, str) and value.strip()
+                            }
+                            invalid |= len(valid) != len(words)
+                            translations[language] = valid
+
+                    if invalid:
+                        diagnostics.append(
+                            f"{entry.name}: invalid optional Studio translations; using available labels."
+                        )
+
+                    display["translations"] = translations
+                    label = translations.get("en", {}).get("name")
+                elif isinstance(specification, (tuple, list)) and len(specification) == 2:
+                    label, resource = specification
+                    if not isinstance(label, str) or not label.strip():
+                        raise ValueError("Task display name must be non-empty.")
+                else:
+                    raise ValueError("Expected StudioConfig or an (inference name, YAML path) pair.")
 
                 if config_paths is None:
                     candidates.append((label, str(resource)))
 
                 if metadata is not None:
                     content = InferenceConfig.from_yaml(str(resource)).to_yaml_text()
-                    display: dict[str, Any] = {}
-                    raw = specification[2] if len(specification) == 3 else {}
-                    invalid = not isinstance(raw, dict)
-                    aliases = raw.get("xai_task_aliases", {}) if isinstance(raw, dict) else {}
-                    if isinstance(aliases, dict):
-                        display["xai_task_aliases"] = {
-                            key: name
-                            for key, name in aliases.items()
-                            if isinstance(key, str) and key.strip() and isinstance(name, str) and name.strip()
-                        }
-                        invalid |= len(display["xai_task_aliases"]) != len(aliases)
-                    else:
-                        invalid = True
-
-                    for field in ("display_names", "translations"):
-                        values = raw.get(field, {}) if isinstance(raw, dict) else {}
-                        if not isinstance(values, dict):
-                            invalid = True
-                            continue
-
-                        display[field] = {}
-                        for language in ("en", "ru"):
-                            value = values.get(language)
-                            if value is None:
-                                continue
-
-                            if field == "display_names" and isinstance(value, str) and value.strip():
-                                display[field][language] = value
-                                continue
-
-                            if field == "translations" and isinstance(value, dict):
-                                translations = {}
-                                for category in ("tasks", "outputs", "units", "modalities", "classes", "axes"):
-                                    labels = value.get(category, {})
-                                    if not isinstance(labels, dict):
-                                        invalid = True
-                                        continue
-
-                                    valid = {
-                                        key: name
-                                        for key, name in labels.items()
-                                        if isinstance(key, str) and isinstance(name, str) and name.strip()
-                                    }
-                                    invalid |= len(valid) != len(labels)
-                                    if valid:
-                                        translations[category] = valid
-
-                                display[field][language] = translations
-                                continue
-
-                            invalid = True
-
-                    if invalid:
-                        diagnostics.append(f"{entry.name}: invalid optional Studio metadata; using available labels.")
-
                     installed.setdefault(content, (label, display))
                     installed_paths.setdefault(str(Path(str(resource)).resolve()), (label, display))
             except Exception as exc:

@@ -32,6 +32,7 @@
   "chart.probability": "Probability",
   "chart.value": "Value",
   "chart.time_s": "Time, s",
+  "chart.influence": "Influence",
   "chart.signed_delta": "Signed delta",
   "chart.baseline": "Baseline",
   "chart.ablated": "Ablated",

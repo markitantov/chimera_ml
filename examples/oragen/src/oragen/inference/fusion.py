@@ -210,14 +210,14 @@ class AggregateWindowsStep:
             "output_metadata": {
                 **{
                     f"gender_probs.{name}": {
-                        "task": "Gender",
+                        "task": "gender",
                         "label": name.capitalize(),
                         "unit": "probability",
                         "semantics": "probability",
                     }
                     for name in gender_class_names
                 },
-                "age_pred": {"task": "Age", "label": "Age", "unit": "years", "semantics": "regression"},
+                "age_pred": {"task": "age", "label": "Age", "unit": "years", "semantics": "regression"},
             },
             "num_windows": len(window_predictions),
         }

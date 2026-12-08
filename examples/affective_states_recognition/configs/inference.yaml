@@ -57,17 +57,18 @@ steps:
     after: ["affective_states_recognition_extract_features_step"]
     params:
       ablation_policy: "mask"
+      modality_ids: {a_features: audio, v_features: video, t_features: text}
       output_metadata:
-        "0": {task: "Emotion", label: "Neutral", unit: "logits", semantics: "logit"}
-        "1": {task: "Emotion", label: "Happy", unit: "logits", semantics: "logit"}
-        "2": {task: "Emotion", label: "Sad", unit: "logits", semantics: "logit"}
-        "3": {task: "Emotion", label: "Anger", unit: "logits", semantics: "logit"}
-        "4": {task: "Emotion", label: "Surprise", unit: "logits", semantics: "logit"}
-        "5": {task: "Emotion", label: "Disgust", unit: "logits", semantics: "logit"}
-        "6": {task: "Emotion", label: "Fear", unit: "logits", semantics: "logit"}
-        "7": {task: "Sentiment", label: "Negative", unit: "logits", semantics: "logit"}
-        "8": {task: "Sentiment", label: "Neutral", unit: "logits", semantics: "logit"}
-        "9": {task: "Sentiment", label: "Positive", unit: "logits", semantics: "logit"}
+        "0": {task: "emotion", label: "Neutral", class_id: "neutral", unit: "logits", semantics: "logit"}
+        "1": {task: "emotion", label: "Happy", class_id: "happy", unit: "logits", semantics: "logit"}
+        "2": {task: "emotion", label: "Sad", class_id: "sad", unit: "logits", semantics: "logit"}
+        "3": {task: "emotion", label: "Anger", class_id: "anger", unit: "logits", semantics: "logit"}
+        "4": {task: "emotion", label: "Surprise", class_id: "surprise", unit: "logits", semantics: "logit"}
+        "5": {task: "emotion", label: "Disgust", class_id: "disgust", unit: "logits", semantics: "logit"}
+        "6": {task: "emotion", label: "Fear", class_id: "fear", unit: "logits", semantics: "logit"}
+        "7": {task: "sentiment", label: "Negative", class_id: "negative", unit: "logits", semantics: "logit"}
+        "8": {task: "sentiment", label: "Neutral", class_id: "neutral", unit: "logits", semantics: "logit"}
+        "9": {task: "sentiment", label: "Positive", class_id: "positive", unit: "logits", semantics: "logit"}
       modalities: ["a_features", "v_features", "t_features"]
       step:
         name: "affective_states_recognition_fusion_step"

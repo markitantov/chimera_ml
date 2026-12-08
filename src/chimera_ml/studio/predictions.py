@@ -107,6 +107,7 @@ def numeric_outputs(
 def render_prediction_overview(predictions: Any) -> str:
     """Render task-agnostic cards from final prediction values."""
     cards: list[dict[str, Any]] = []
+    metadata = predictions.get("output_metadata", {}) if isinstance(predictions, dict) else {}
 
     def collect(value: Any, prefix: str = "") -> None:
         if isinstance(value, dict):
@@ -116,6 +117,10 @@ def render_prediction_overview(predictions: Any) -> str:
                         "name": humanize_output(prefix or "output"),
                         "key": prefix,
                         "kind": "classification",
+                        "class_ids": {
+                            name: metadata.get(f"{prefix}.{name}", {}).get("class_id", name)
+                            for name in value["probabilities"]
+                        },
                         "label": value.get("label", value.get("class")),
                         "probabilities": [
                             {"name": str(name), "value": float(probability), "finite": math.isfinite(probability)}

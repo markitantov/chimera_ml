@@ -11,6 +11,7 @@ from chimera_ml.inference import (
     resolve_inference_device,
 )
 
+from .config import TaskSpec
 from .predictions import extract_timeline, render_prediction_overview
 from .workspace import prepare_workspace
 from .xai import extract_xai_sample_ranges, render_xai_overview
@@ -28,7 +29,7 @@ def run_inference(
     *,
     device: str = "auto",
     work_dir_root: str | Path | None = None,
-    xai_task_aliases: dict[str, str] | None = None,
+    tasks: list[TaskSpec] | tuple[TaskSpec, ...] = (),
 ) -> dict[str, Any]:
     """Run one existing inference pipeline in a fresh working directory."""
     input_file = Path(input_path)
@@ -73,7 +74,12 @@ def run_inference(
         ]
         if unlinked_samples:
             overview += render_xai_overview(
-                {"ablation_policy": xai.get("ablation_policy"), "samples": unlinked_samples}
+                {
+                    "ablation_policy": xai.get("ablation_policy"),
+                    "modality_ids": xai.get("modality_ids", {}),
+                    "output_metadata": xai.get("output_metadata", {}),
+                    "samples": unlinked_samples,
+                }
             )
 
         timeline = {}
@@ -98,6 +104,6 @@ def run_inference(
                     "timeline_duration": duration_sec,
                 },
                 {},
-                xai_task_aliases=xai_task_aliases,
+                tasks=tasks,
             ),
         }

@@ -69,60 +69,40 @@ chimera-ml registry list --type models
 
 Then use `model: {name: plugin_model, params: {input_dim: 16, output_dim: 2}}`. The entry point is loaded in a new process; a decorator run only in an interactive Python session is not enough for `chimera-ml train`.
 
-## Packaged Studio tasks
+## Studio plugin configuration
 
-To expose a ready inference task, add a separate `chimera_ml.inference_configs` entry point. Keep the existing `chimera_ml.plugins` registration for inference step factories. Studio loads a `(display_name, resource_path)` pair without invoking those factories. Keep the canonical YAML in the example’s `configs/` directory. Map it to a package namespace during installation:
+Register a lightweight module under the existing entry point group.
 
 ```toml
 [project.entry-points."chimera_ml.inference_configs"]
-my_task = "my_plugin.studio_config:INFERENCE_CONFIG"
-
-[tool.setuptools]
-package-dir = {"" = "src", "my_plugin.configs" = "configs"}
+weather = "my_plugin.studio_config:STUDIO_CONFIG"
 
 [tool.setuptools.package-data]
 "my_plugin.configs" = ["inference.yaml"]
 ```
 
 ```python
-# setup.py: discover code packages and add the configuration namespace.
-from setuptools import find_namespace_packages, setup
-
-setup(packages=[*find_namespace_packages(where="src", include=["my_plugin*"]), "my_plugin.configs"])
-```
-
-```python
-# src/my_plugin/studio_config.py
 from importlib.resources import files
+from chimera_ml.studio import ModalitySpec, StudioConfig, TaskSpec, TaskType
 
-INFERENCE_CONFIG = ("My task", files("my_plugin.configs").joinpath("inference.yaml"))
-```
-
-The two-item form remains valid. Add an optional dictionary as the third item to supply presentation metadata for this configuration:
-
-```python
-INFERENCE_CONFIG = (
-    "Weather station",
-    files("my_plugin.configs").joinpath("inference.yaml"),
-    {
-        "display_names": {"ru": "Метеостанция"},
-        "xai_task_aliases": {"station_weather": "weather"},
-        "translations": {
-            "ru": {
-                "tasks": {"weather": "Погода"},
-                "outputs": {"index": "Индекс станции"},
-                "classes": {"Clear": "Ясно"},
-                "units": {"sensor marks": "деления датчика"},
-                "modalities": {"barometer": "Барометр"},
-                "axes": {"weather": "Вероятность ясной погоды"},
-            }
+STUDIO_CONFIG = StudioConfig(
+    inference_config=files("my_plugin.configs").joinpath("inference.yaml"),
+    tasks=[TaskSpec("weather", TaskType.CLASSIFICATION, ["clear", "rain"])],
+    modalities=[ModalitySpec("barometer")],
+    translations={
+        "en": {"name": "Weather station", "tasks.weather": "Weather"},
+        "ru": {
+            "name": "Метеостанция",
+            "tasks.weather": "Погода",
+            "tasks.weather.classes.clear": "Ясно",
+            "tasks.weather.classes.rain": "Дождь",
         },
     },
 )
 ```
 
-Use the original output metadata identifiers as dictionary keys. For `tasks` and `axes`, use the source `task` in prediction output metadata, or the task inferred from the source field path when absent. Task titles in Overview use final result field paths. `outputs` uses the full regression output key or the raw flattened XAI output key, including numeric keys written as strings. `classes` uses the original class key in prediction data and the declared class label in XAI metadata. `units` and `modalities` use the source unit and modality keys. `axes` customizes the prediction quantity name. Studio supplies the unit from the data.
+Package the YAML resource, register its inference steps under `chimera_ml.plugins`, and install the plugin in the environment where Studio runs. The configured pipeline produces numerical results. For a mixed configuration, append `TaskSpec("temperature", TaskType.REGRESSION, unit="celsius")` to the task list and emit that quantity from the pipeline.
 
-Studio associates XAI with predictions by exact source task identifier. Use `xai_task_aliases` when the two metadata sources give different identifiers for the same task. Where several independent prediction groups share one task, an XAI output is attached only if its source output key identifies a single group. Remaining XAI groups are available under a separate **XAI only** entry in **Task**. The selector drives both timelines and Segments. **XAI output / class** refines the explanation only.
+Task and modality IDs are case-sensitive and unique. Class IDs are unique within each task. IDs must be nonempty and cannot contain dots. Regression has no classes. Declare a unit only when known and keep it consistent with inference. Predictions and XAI share the same source `task` in output metadata. XAI metadata for indexed classification outputs also supplies `class_id`. Keep tensor indices and values intact. For feature keys that differ from semantic modalities, the XAI step can publish `modality_ids` without changing the model inputs.
 
-The optional fields can be partial. Studio uses source display names when a translation is missing, with built-in translations for shared interface terms and units in their respective contexts. Class labels and model-generated text retain their source wording unless the plugin explicitly translates the class. Metadata is scoped to the current inference configuration. Malformed presentation fields produce a discovery diagnostic and fall back to available labels. Local YAML and explicit `--config-path` work without metadata. An identical installed YAML supplies metadata to a matching explicit path while the explicit path remains the inference input.
+The flat translation keys are `name`, `tasks.<id>`, `tasks.<id>.classes.<id>`, and `modalities.<id>`. Studio tries the current plugin locale, a generic Studio translation where applicable, the English plugin entry, and the original label. Class translations are task-scoped. Invalid optional translations generate diagnostics. The original `INFERENCE_CONFIG = (display_name, resource_path)` pair and local YAML remain supported.

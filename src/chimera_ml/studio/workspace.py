@@ -6,13 +6,14 @@ from html import unescape
 from typing import Any
 
 from .aggregation import aggregate_intervals, finite_number
+from .config import TaskSpec, TaskType
 from .predictions import extract_timeline
 from .timeline import humanize_output, render_template
 from .xai import extract_xai_sample_ranges, iter_xai_values
 
 
 def prepare_workspace(
-    result: dict[str, Any], waveform: dict[str, Any], *, xai_task_aliases: dict[str, str] | None = None
+    result: dict[str, Any], waveform: dict[str, Any], *, tasks: list[TaskSpec] | tuple[TaskSpec, ...] = ()
 ) -> dict[str, Any]:
     """Prepare semantic groups in Python; JavaScript only selects and renders views."""
     predictions = result.get("predictions") or {}
@@ -34,31 +35,8 @@ def prepare_workspace(
         if not timeline.get("fusion"):
             timeline = {"fusion": result.get("timeline", {}).get("fusion", {})}
 
-    # A full-video interval can publish the same classification under its scope.
-    # Recover the final task name only when both the sample and class vector match uniquely.
-    scoped_task = None
-    scope = predictions.get("prediction_scope") if isinstance(predictions, dict) else None
-    sample_id = predictions.get("sample_id") if isinstance(predictions, dict) else None
-    if isinstance(scope, str) and sample_id is not None:
-        scoped_series = {
-            output.removeprefix(f"{scope}."): points
-            for output, points in timeline.get("fusion", {}).items()
-            if output.startswith(f"{scope}.")
-        }
-        if scoped_series and all(
-            len(points) == 1 and points[0].get("sample_id") == str(sample_id) and points[0].get("probability")
-            for points in scoped_series.values()
-        ):
-            scoped_outputs = {name: points[0]["value"] for name, points in scoped_series.items()}
-            matches = [
-                name
-                for name, value in predictions.items()
-                if isinstance(value, dict) and value.get("probabilities") == scoped_outputs
-            ]
-            if len(matches) == 1:
-                scoped_task = matches[0]
-
-    tasks: dict[str, Any] = {}
+    specs = {task.id: task for task in tasks}
+    prediction_groups: dict[str, Any] = {}
     for output, points in timeline.get("fusion", {}).items():
         meta = prediction_metadata.get(output, {})
         for point in points:
@@ -68,12 +46,11 @@ def prepare_workspace(
             unit = point.get("unit") or meta.get("unit") or ("probability" if probability else "unit unspecified")
             semantics = semantics or ("probability" if probability else "regression")
             key = json.dumps([task, unit, semantics, None if probability else output])
-            display_task = scoped_task if scoped_task and not meta.get("task") and task == scope else task
-            group = tasks.setdefault(
+            group = prediction_groups.setdefault(
                 key,
                 {
-                    "task": display_task,
-                    "label": humanize_output(display_task.removesuffix("_probs").removesuffix("_pred")),
+                    "task": task,
+                    "label": humanize_output(task.removesuffix("_probs").removesuffix("_pred")),
                     "unit": unit,
                     "semantics": semantics,
                     "probability": probability,
@@ -82,10 +59,13 @@ def prepare_workspace(
                 },
             )
             group["labels"][output] = meta.get("label") or humanize_output(output.split(".")[-1])
+            if probability:
+                group.setdefault("classes", {})[output] = meta.get("class_id", output.rsplit(".", 1)[-1])
+
             group["series"].setdefault(output, []).append(point)
 
     groups = []
-    for task in tasks.values():
+    for task in prediction_groups.values():
         records: dict[tuple, dict] = {}
         for output, points in task.pop("series").items():
             for index, point in enumerate(points):
@@ -124,6 +104,22 @@ def prepare_workspace(
         task["raw"] = list(records.values())
         groups.append(task)
 
+    for group in groups:
+        spec = specs.get(group["task"])
+        if spec is None:
+            continue
+
+        if spec.classes and not set(group.get("classes", {}).values()) <= set(spec.classes):
+            raise ValueError(f"Inference classes conflict with declaration for {spec.id!r}.")
+
+        if spec.unit and group["unit"] not in (spec.unit, "unit unspecified"):
+            raise ValueError(f"Inference unit conflicts with declaration for {spec.id!r}.")
+
+        if spec.type == TaskType.REGRESSION and group["probability"]:
+            raise ValueError(f"Inference probabilities conflict with regression task {spec.id!r}.")
+
+    order = {task.id: index for index, task in enumerate(tasks)}
+    groups.sort(key=lambda group: order.get(group["task"], len(order)))
     xai = result.get("xai") or {}
     ranges = result.get("xai_sample_ranges")
     if ranges is None:
@@ -162,7 +158,11 @@ def prepare_workspace(
                         "modalities": {},
                     },
                 )
-                records = group["modalities"].setdefault(modality, {"raw": []})["raw"]
+                if meta.get("class_id"):
+                    group["class_id"] = meta["class_id"]
+
+                modality_id = xai.get("modality_ids", {}).get(modality, modality)
+                records = group["modalities"].setdefault(modality_id, {"raw": []})["raw"]
                 for start, end in ranges.get(str(identity), []):
                     value = deltas.get(output) if finite_number(deltas.get(output)) else None
                     base = baseline.get(output) if finite_number(baseline.get(output)) else None
@@ -225,7 +225,6 @@ def prepare_workspace(
         if not task:
             continue
 
-        task = (xai_task_aliases or {}).get(task, task)
         candidates = [index for index, group in enumerate(groups) if group["task"] == task]
         if len(candidates) > 1:
             candidates = [index for index in candidates if explanation["output"] in groups[index]["labels"]]
@@ -269,46 +268,28 @@ def render_workspace(
         "duration": max(workspace.get("duration", 0), waveform.get("duration", 0)),
     }
     if translations:
-        used: dict[str, set[str]] = {
-            "tasks": set(),
-            "axes": set(),
-            "outputs": set(),
-            "classes": set(),
-            "units": set(),
-            "modalities": set(),
-        }
+        used = set()
         for prediction in data["predictions"]:
-            used["tasks"].add(prediction["task"])
-            used["axes"].add(prediction["task"])
-            used["units"].add(prediction["unit"])
-            if prediction["probability"]:
-                used["classes"].update(output.rsplit(".", 1)[-1] for output in prediction["labels"])
-            else:
-                used["outputs"].update(prediction["labels"])
+            task_key = f"tasks.{prediction['task']}"
+            used.add(task_key)
+            used.update(f"{task_key}.classes.{item}" for item in prediction.get("classes", {}).values())
 
         for explanation in data["xai"]:
-            used["tasks"].add(explanation["task"])
-            used["outputs"].add(explanation["output"])
-            used["classes"].add(explanation["label"])
-            used["units"].add(explanation["unit"])
-            used["modalities"].update(explanation["modalities"])
+            task_key = f"tasks.{explanation['task']}"
+            used.add(task_key)
+            if explanation.get("class_id"):
+                used.add(f"{task_key}.classes.{explanation['class_id']}")
+
+            used.update(f"modalities.{item}" for item in explanation["modalities"])
 
         for category, identifier in re.findall(r'data-label-kind="([a-z]+)" data-label-id="([^"]*)"', overview):
-            if category in used:
-                used[category].add(unescape(identifier))
+            used.add(f"{category}.{unescape(identifier)}")
 
-        localized = {}
-        for language, categories in translations.items():
-            labels = {}
-            for category, values in categories.items():
-                selected = {key: value for key, value in values.items() if key in used[category]}
-                if selected:
-                    labels[category] = selected
-
-            if labels:
-                localized[language] = labels
-
-        if localized:
+        localized = {
+            language: {key: value for key, value in labels.items() if key in used}
+            for language, labels in translations.items()
+        }
+        if any(localized.values()):
             data["translations"] = localized
 
     return render_template("workspace.html", {"workspace_json": json.dumps(data, separators=(",", ":"))})

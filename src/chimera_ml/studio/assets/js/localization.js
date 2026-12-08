@@ -2,17 +2,28 @@
 function createStudioLocalization(shell, state, resources) {
   const t = key => resources[state.language][key] ?? resources.en[key] ?? key;
   const pretty = name => String(name).replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
-  const display = (category, id, fallback, localeKey) =>
-    Object.hasOwn(state.data?.translations?.[state.language]?.[category] || {}, id)
-      ? state.data.translations[state.language][category][id]
-      : localeKey && Object.hasOwn(resources.en, localeKey) ? t(localeKey) : fallback;
+  const display = (category, id, fallback, localeKey) => {
+    const key = category + '.' + id;
+    return state.data?.translations?.[state.language]?.[key]
+      ?? (localeKey && Object.hasOwn(resources.en, localeKey) ? t(localeKey) : undefined)
+      ?? state.data?.translations?.en?.[key]
+      ?? fallback;
+  };
   const unitLabel = unit => display('units', unit, unit, unit === 'model units · unspecified'
     ? 'unit.unspecified_model_units' : 'unit.' + unit.replaceAll(' ', '_'));
   const taskLabel = item => display('tasks', item.task, item.label, item.task === 'video-level prediction' ? 'result.video_level_prediction' : null);
-  const xaiLabel = item => display('outputs', item.output, display('classes', item.label, item.label));
+  const xaiLabel = item => {
+    const group = state.data.predictions[item.prediction];
+    if (item.class_id) return display('tasks', item.task + '.classes.' + item.class_id, item.label);
+    if (group && !group.probability && state.data.xai.filter(value => value.prediction === item.prediction).length === 1) {
+      return taskLabel(group);
+    }
+
+    return item.label;
+  };
   const predictionLabel = (group, output) => group.probability
-    ? display('classes', output.split('.').at(-1), group.labels[output])
-    : display('outputs', output, group.labels[output]);
+    ? display('tasks', group.task + '.classes.' + group.classes?.[output], group.labels[output])
+    : taskLabel(group);
   const xaiStatus = (name, fallback = pretty(name)) => Object.hasOwn(resources.en, 'xai.' + name) ? t('xai.' + name) : fallback;
   const number = (value, probability = false) => !Number.isFinite(value) ? t('result.unavailable') : probability ? (value * 100).toFixed(1) + '%' : value.toLocaleString(state.language, {maximumFractionDigits: 3});
   const modality = name => display('modalities', name, pretty(name), 'modality.' + name);

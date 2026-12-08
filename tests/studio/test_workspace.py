@@ -226,7 +226,7 @@ def test_real_metadata_matches_example_output_order_and_preserves_numeric_result
         assert result["xai"]["output_metadata"] == params["output_metadata"]
         metadata = params["output_metadata"]
         if example == "oragen":
-            assert [metadata[str(i)]["task"] for i in range(3)] == ["Gender", "Gender", "Age"]
+            assert [metadata[str(i)]["task"] for i in range(3)] == ["gender", "gender", "age"]
             assert [metadata[str(i)]["label"] for i in range(2)] == ["Female", "Male"]
             assert metadata["2"]["unit"] == "pre-sigmoid age score"
             assert result["predictions"]["age"]["unit"] == "years"
@@ -291,8 +291,8 @@ def test_shared_task_requires_unique_output_when_regression_groups_are_independe
         },
         "xai": {
             "output_metadata": {
-                "reading": {"task": "station_xai"},
-                "different": {"task": "station_xai"},
+                "reading": {"task": "station"},
+                "different": {"task": "station"},
                 "no_match": {"task": "Station"},
             },
             "samples": [
@@ -304,7 +304,7 @@ def test_shared_task_requires_unique_output_when_regression_groups_are_independe
             ],
         },
     }
-    data = prepare_workspace(result, {}, xai_task_aliases={"station_xai": "station"})
+    data = prepare_workspace(result, {})
     assert len(data["predictions"]) == 2
     by_output = {item["output"]: item.get("prediction") for item in data["xai"]}
     assert by_output == {"reading": 0, "different": None, "no_match": None}
@@ -323,41 +323,13 @@ def test_conflicting_partial_records_of_same_id_are_not_combined_into_a_vector()
         prepare_workspace(result, {})
 
 
-@pytest.mark.parametrize(
-    "variant,label",
-    [
-        ("canonical", "Ambivalence"),
-        ("custom", "Custom outcome"),
-        ("mismatched", "Video-level prediction"),
-        ("ambiguous", "Video-level prediction"),
-        ("explicit", "Chosen name"),
-    ],
-)
-def test_scoped_prediction_uses_matching_final_task_name_without_regrouping(variant, label):
+def test_full_video_scope_requires_explicit_task_metadata():
     result = json.loads((Path(__file__).parent / "fixtures/real/ambivalence_prediction.json").read_text())
-    predictions = result["predictions"]
-    if variant == "custom":
-        predictions["custom_outcome"] = predictions.pop("ambivalence")
-    elif variant == "mismatched":
-        predictions["sample_id"] = "different-sample"
-    elif variant == "ambiguous":
-        predictions["another_task"] = deepcopy(predictions["ambivalence"])
-    elif variant == "explicit":
-        predictions["output_metadata"] = {
-            f"video-level prediction.{class_name}": {"task": "Chosen name"} for class_name in ("Absence", "Presence")
-        }
-
-    original = deepcopy(result)
-    baseline = deepcopy(result)
-    baseline["predictions"].pop("prediction_scope")
-    expected = prepare_workspace(baseline, {})
-    actual = prepare_workspace(result, {}, xai_task_aliases={"Ambivalence": "ambivalence"})
-    assert actual["predictions"][0]["label"] == label
-    expected["predictions"][0]["label"] = label
-    expected["predictions"][0]["task"] = actual["predictions"][0]["task"]
-    if label == "Ambivalence":
-        for group in expected["xai"]:
-            group["prediction"] = 0
-
-    assert actual == expected
-    assert result == original
+    linked = prepare_workspace(result, {})
+    assert linked["predictions"][0]["task"] == "ambivalence"
+    assert all(item["prediction"] == 0 for item in linked["xai"])
+    del result["predictions"]["output_metadata"]
+    unlinked = prepare_workspace(result, {})
+    assert unlinked["predictions"][0]["task"] == "video-level prediction"
+    assert all("prediction" not in item for item in unlinked["xai"])
+    assert linked["predictions"][0]["raw"] == unlinked["predictions"][0]["raw"]

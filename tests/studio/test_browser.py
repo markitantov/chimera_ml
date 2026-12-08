@@ -137,7 +137,7 @@ def workspace(tmp_path_factory):
     results["delayed"] = copy.deepcopy(results["oragen"])
     results["failure"] = results["oragen"]
 
-    def replay(input_path, config_path, *, device, xai_task_aliases=None):
+    def replay(input_path, config_path, *, device, tasks=()):
         calls.append(config_path)
         if config_path == "failure" and calls.count("failure") == 1:
             raise ValueError("Checkpoint is unavailable. " + "Technical detail. " * 200)
@@ -150,7 +150,7 @@ def workspace(tmp_path_factory):
         result = copy.deepcopy(results[config_path])
         return {
             "overview": render_prediction_overview(result["predictions"]),
-            "workspace": prepare_workspace(result, {}, xai_task_aliases=xai_task_aliases),
+            "workspace": prepare_workspace(result, {}, tasks=tasks),
         }
 
     previous = app.run_inference
@@ -160,29 +160,30 @@ def workspace(tmp_path_factory):
         "affective_states": "affective_states_recognition",
         "ambivalence": "ambivalence_recognition",
     }
-    plugin_metadata = {
-        key: runpy.run_path(f"examples/{name}/src/{name}/studio_config.py")["INFERENCE_CONFIG"][2]
-        for key, name in example_names.items()
-    }
-    plugin_metadata.update(dict.fromkeys(("silent", "delayed", "failure", "missing_xai"), plugin_metadata["oragen"]))
+    plugin_metadata = {}
+    for key, name in example_names.items():
+        spec = runpy.run_path(f"examples/{name}/src/{name}/studio_config.py")["STUDIO_CONFIG"]
+        plugin_metadata[key] = {"tasks": spec.tasks, "translations": spec.translations}
+
+    for key in ("silent", "delayed", "failure", "missing_xai"):
+        plugin_metadata[key] = copy.deepcopy(plugin_metadata["oragen"])
+        for labels in plugin_metadata[key]["translations"].values():
+            labels.pop("name", None)
 
     plugin_metadata["station"] = {
-        "display_names": {"ru": "Метеостанция"},
-        "xai_task_aliases": {"station_weather": "weather"},
         "translations": {
             "ru": {
-                "tasks": {"weather": "Погода", "sensor": "Датчик"},
-                "classes": {"Ready": "Ясно", "unused": "Лишний перевод"},
-                "units": {"sensor marks": "деления датчика"},
-                "modalities": {"barometer": "Барометр"},
-                "outputs": {"orphan": "Показание"},
+                "name": "Метеостанция",
+                "tasks.weather": "Погода",
+                "tasks.sensor": "Датчик",
+                "tasks.weather.classes.Ready": "Ясно",
+                "tasks.unused": "Лишний перевод",
+                "modalities.barometer": "Барометр",
             }
         },
     }
     plugin_metadata["station_other"] = {
-        "display_names": {"ru": "Другая станция"},
-        "xai_task_aliases": {"station_weather": "weather"},
-        "translations": {"ru": {"tasks": {"weather": "Прогноз погоды"}}},
+        "translations": {"ru": {"name": "Другая станция", "tasks.weather": "Прогноз погоды"}},
     }
 
     def discover(*args, metadata, **kwargs):
@@ -508,7 +509,7 @@ def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, wo
     xai_output = page.locator("[data-studio-xai-output]")
     if name == "oragen":
         task.select_option(label="Age")
-        expect(page.locator("[data-studio-xai-output] option")).to_have_text("Age before sigmoid \u00d7 100")
+        expect(page.locator("[data-studio-xai-output] option")).to_have_text("Age")
         expect(page.locator("#studio-timeline .ytitle")).to_have_text("Age, years")
         page.wait_for_function(
             "document.querySelector('#studio-xai-timeline [data-studio-plot]').data[0].hovertemplate"
@@ -610,13 +611,13 @@ def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, wo
                 assert page.locator("#studio-timeline .ytitle tspan.line").count() == 0
                 if width >= 1366:
                     expect(page.locator("#studio-xai-timeline .ytitle")).to_have_text(
-                        "Разность \u0441\u043e знаком, логиты" if translated else "Signed delta, logits"
+                        "Влияние" if translated else "Influence"
                     )
 
             x_title = "Time, s" if language == "EN" else "Время, \u0441"
             expect(page.locator("#studio-xai-timeline .xtitle")).to_have_text(x_title)
             if name == "oragen":
-                unit = "pre-sigmoid age score" if language == "EN" else "оценка возраста до сигмоиды"
+                unit = "pre-sigmoid age score"
                 assert unit in page.locator("#studio-xai-timeline h3").get_attribute("title")
                 assert "·" not in page.locator("[data-studio-xai-output]").inner_text()
 
@@ -628,13 +629,13 @@ def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, wo
     mode = page.locator("[data-studio-mode]")
     mode.select_option("raw")
     if name == "ambivalence":
-        xai_output.select_option(label="Presence")
+        xai_output.select_option(label="Наличие")
         assert task.input_value() == "0"
 
     assert [control.bounding_box() for control in page.locator(".studio-filter-pill").all()] == initial_boxes
     if name != "ambivalence":
         task.select_option(index=0)
-        expect(xai_output.locator("option").first).to_have_text("Female" if name == "oragen" else "Neutral")
+        expect(xai_output.locator("option").first).to_have_text("Женский" if name == "oragen" else "Нейтральность")
     page.locator('[data-studio-tab="segments"]').click()
     assert "·" not in page.locator("[data-studio-segments]").inner_text()
 
@@ -692,9 +693,9 @@ def test_external_plugin_labels_and_single_task_are_isolated(browser_page, works
     task.select_option(label="Датчик")
     expect(output).to_be_disabled()
     expect(page.locator("#studio-xai-timeline .studio-chart-empty")).to_be_visible()
-    expect(page.locator(".studio-analysis-summary")).to_contain_text("деления датчика")
+    expect(page.locator(".studio-analysis-summary")).to_contain_text("sensor marks")
     task.select_option(label="Auxiliary reading (только XAI)")
-    expect(output.locator("option").first).to_contain_text("Показание")
+    expect(output.locator("option").first).to_contain_text("Raw reading")
     assert prediction.evaluate("p => p.data.length") == 0
     assert xai.evaluate("p => p.data.flatMap(trace => trace.y).some(value => value < 0)")
     assert len(workspace[2]) == calls
@@ -1260,7 +1261,7 @@ def test_missing_points_repeated_inference_and_replaced_media(browser_page, work
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     task = page.locator("[data-studio-output]")
     assert page.locator("[data-studio-xai-output]").is_disabled()
-    task.select_option(label="Gender (XAI only)")
+    task.select_option(label="gender (XAI only)")
     assert page.locator("#studio-timeline [data-studio-plot]").evaluate("p => p.data.length") == 0
     page.locator("#studio-video video").evaluate("v => {v.currentTime=.5}")
     page.wait_for_function(

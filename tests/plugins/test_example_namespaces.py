@@ -104,7 +104,7 @@ def test_packaged_studio_tasks_have_one_canonical_configuration():
             assert not entries
             continue
 
-        assert entries == {name: f"{name}.studio_config:INFERENCE_CONFIG"}
+        assert entries == {name: f"{name}.studio_config:STUDIO_CONFIG"}
         assert metadata["tool"]["setuptools"]["package-data"][f"{name}.configs"] == ["inference.yaml"]
         assert (project / "configs" / "inference.yaml").is_file()
         assert not (project / "src" / name / "configs" / "inference.yaml").exists()

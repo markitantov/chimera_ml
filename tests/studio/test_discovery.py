@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from chimera_ml.studio import discovery
+from chimera_ml.studio import StudioConfig, TaskSpec, TaskType, discovery
 
 
 @pytest.fixture
@@ -59,35 +59,19 @@ def test_optional_metadata_survives_local_deduplication_and_explicit_paths(tmp_p
     installed.write_text("steps: [{name: prediction}]")
     local = tmp_path / "inference.yaml"
     local.write_text(installed.read_text())
-    display = {
-        "display_names": {"ru": "Первая задача"},
-        "xai_task_aliases": {"score_xai": "score"},
-        "translations": {"ru": {"tasks": {"score": "Первая оценка", "broken": 42}, "classes": False}},
-    }
-    entry = SimpleNamespace(name="first", load=lambda: ("First", installed, display))
+    tasks = [TaskSpec("score", TaskType.REGRESSION)]
+    spec = StudioConfig(installed, tasks, [], {"en": {"name": "First"}, "ru": {"tasks.score": "Оценка", "broken": 42}})
+    entry = SimpleNamespace(name="first", load=lambda: spec)
     monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: [entry])
     for paths, expected in ((None, installed), ([str(local)], local)):
         metadata = {}
         choices, errors = discovery.discover_tasks(paths, search_root=tmp_path, metadata=metadata)
         assert choices == [("First", str(expected))]
-        assert errors == ["first: invalid optional Studio metadata; using available labels."]
+        assert errors and "invalid optional Studio translations" in errors[0]
         assert metadata[str(expected)] == {
-            **display,
-            "translations": {"ru": {"tasks": {"score": "Первая оценка"}}},
+            "tasks": tasks,
+            "translations": {"en": {"name": "First"}, "ru": {"tasks.score": "Оценка"}},
         }
-
-
-@pytest.mark.parametrize("invalid", [False, {"display_names": [], "translations": {"ru": []}, "xai_task_aliases": 4}])
-def test_invalid_optional_metadata_leaves_valid_yaml_available(tmp_path, monkeypatch, isolated, invalid):
-    path = tmp_path / "inference.yaml"
-    path.write_text("steps: [{name: prediction}]")
-    entry = SimpleNamespace(name="broken-labels", load=lambda: ("Original title", path, invalid))
-    monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: [entry])
-    metadata = {}
-    choices, diagnostics = discovery.discover_tasks(search_root=tmp_path, metadata=metadata)
-    assert choices == [("Original title", str(path))]
-    assert diagnostics and "invalid optional Studio metadata" in diagnostics[0]
-    assert metadata[str(path)].get("display_names", {}) == {}
 
 
 @pytest.mark.parametrize(

@@ -32,9 +32,12 @@ def render_xai_overview(xai: Any) -> str:
             values = []
             for label, value in iter_xai_values(result.get("delta")):
                 width = min(abs(value) / scale * 45.0, 45.0) if value is not None else 0.0
+                metadata = xai.get("output_metadata", {}).get(label, {})
+                task, class_id = metadata.get("task"), metadata.get("class_id")
                 values.append(
                     {
-                        "label": label,
+                        "label": metadata.get("label", label),
+                        "class_key": f"{task}.classes.{class_id}" if task and class_id else None,
                         "value": value,
                         "width": width,
                         "left": "50%" if value is not None and value >= 0 else f"calc(50% - {width:.2f}%)",
@@ -43,7 +46,7 @@ def render_xai_overview(xai: Any) -> str:
 
             rendered_modalities.append(
                 {
-                    "name": str(modality),
+                    "name": xai.get("modality_ids", {}).get(modality, str(modality)),
                     "status": str(result.get("status", "unknown")),
                     "reason": result.get("reason"),
                     "entries": values,

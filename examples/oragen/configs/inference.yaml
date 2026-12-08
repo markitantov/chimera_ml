@@ -44,9 +44,9 @@ steps:
     params:
       ablation_policy: "mask"
       output_metadata:
-        "0": {task: "Gender", label: "Female", unit: "logits", semantics: "logit"}
-        "1": {task: "Gender", label: "Male", unit: "logits", semantics: "logit"}
-        "2": {task: "Age", label: "Age · before sigmoid × 100", unit: "pre-sigmoid age score", semantics: "pre_sigmoid_regression"}
+        "0": {task: "gender", label: "Female", class_id: "female", unit: "logits", semantics: "logit"}
+        "1": {task: "gender", label: "Male", class_id: "male", unit: "logits", semantics: "logit"}
+        "2": {task: "age", label: "Age · before sigmoid × 100", unit: "pre-sigmoid age score", semantics: "pre_sigmoid_regression"}
       modalities: ["audio", "image"]
       step:
         name: "oragen_fusion_step"

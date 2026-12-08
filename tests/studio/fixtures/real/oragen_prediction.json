@@ -64,19 +64,21 @@
     },
     "output_metadata": {
       "gender_probs.female": {
-        "task": "Gender",
+        "task": "gender",
         "label": "Female",
+        "class_id": "female",
         "unit": "probability",
         "semantics": "probability"
       },
       "gender_probs.male": {
-        "task": "Gender",
+        "task": "gender",
         "label": "Male",
+        "class_id": "male",
         "unit": "probability",
         "semantics": "probability"
       },
       "age_pred": {
-        "task": "Age",
+        "task": "age",
         "label": "Age",
         "unit": "years",
         "semantics": "regression"
@@ -163,19 +165,21 @@
     ],
     "output_metadata": {
       "0": {
-        "task": "Gender",
+        "task": "gender",
         "label": "Female",
+        "class_id": "female",
         "unit": "logits",
         "semantics": "logit"
       },
       "1": {
-        "task": "Gender",
+        "task": "gender",
         "label": "Male",
+        "class_id": "male",
         "unit": "logits",
         "semantics": "logit"
       },
       "2": {
-        "task": "Age",
+        "task": "age",
         "label": "Age · before sigmoid × 100",
         "unit": "pre-sigmoid age score",
         "semantics": "pre_sigmoid_regression"

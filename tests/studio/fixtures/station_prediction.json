@@ -28,6 +28,7 @@
     "output_metadata": {
       "weather.Ready": {
         "task": "weather",
+        "class_id": "Ready",
         "semantics": "probability",
         "label": "Ready"
       },
@@ -50,7 +51,8 @@
   "xai": {
     "output_metadata": {
       "weather.Ready": {
-        "task": "station_weather",
+        "task": "weather",
+        "class_id": "Ready",
         "label": "Ready",
         "unit": "logits"
       },

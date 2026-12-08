@@ -29,9 +29,9 @@ function createStudioChartRenderer({
     const probability = chart.kind === 'prediction' && pred?.probability;
     const unit = unitLabel((chart.kind === 'prediction' ? pred?.unit : xai?.unit) || 'model units');
     const axisTitle = chart.kind === 'prediction'
-      ? (pred ? display('axes', pred.task, probability ? t('chart.probability') : predictionLabel(pred, Object.keys(pred.labels)[0])) + ', ' + (probability ? '%' : unit) : t('chart.value'))
-      : t('chart.signed_delta') + ', ' + unit;
-    const hoverUnit = chart.kind === 'xai' ? axisTitle : unit;
+      ? (pred ? (probability ? t('chart.probability') + ', %' : predictionLabel(pred, Object.keys(pred.labels)[0]) + (pred.unit === 'unit unspecified' ? '' : ', ' + unit)) : t('chart.value'))
+      : t('chart.influence');
+    const hoverUnit = chart.kind === 'xai' ? t('chart.signed_delta') + ', ' + unit : unit;
     const entries = streams.map((stream, index) => {
       const x = [], y = [], customdata = [];
       stream.records.forEach((record, recordIndex) => {
@@ -48,7 +48,7 @@ function createStudioChartRenderer({
       const key = (chart.kind === 'prediction' ? query('output').value : query('xai-output').value) + '-' + index;
       return {type: 'scatter', mode: 'lines+markers', x, y, customdata, name: stream.name, uid: key, visible: chart.hidden.has(key) ? 'legendonly' : true, connectgaps: false, line: {color: color(stream.modality, index), width: 2}, marker: {size: 6, line: {color: token('surface'), width: 1}}, hovertemplate: '%{customdata[2]}<br>%{customdata[0]:.6f}–%{customdata[1]:.6f} ' + t('unit.s') + '<br>%{y:' + (probability ? '.1%' : '.6f') + '} ' + escape(probability ? '' : hoverUnit) + '<extra>%{fullData.name}</extra>'};
     });
-    chart.plot.closest('.studio-chart-section').querySelector('h3').title = axisTitle;
+    chart.plot.closest('.studio-chart-section').querySelector('h3').title = chart.kind === 'xai' ? hoverUnit : axisTitle;
     const empty = chart.plot.parentElement.querySelector('.studio-chart-empty');
     empty.hidden = Boolean(chart.kind === 'prediction' ? pred : xai);
     empty.textContent = t(chart.kind === 'prediction' ? 'chart.no_prediction' : 'chart.no_xai');

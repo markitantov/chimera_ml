@@ -56,60 +56,40 @@ chimera-ml registry list --type models
 
 После установки YAML может использовать `model: {name: plugin_model, params: {input_dim: 16, output_dim: 2}}`. Точка входа загружается в новом процессе CLI; декоратора в интерактивной сессии недостаточно.
 
-## Задачи Studio в пакете
+## Конфигурация плагина для Studio
 
-Для готовой задачи inference добавьте отдельную точку входа `chimera_ml.inference_configs`. Регистрацию фабрик шагов через `chimera_ml.plugins` сохраните. Studio загружает пару `(display_name, resource_path)`, не вызывая фабрики. Храните единственный канонический YAML в каталоге `configs/` примера. При установке сопоставьте его пространству имён пакета:
+Подключите лёгкий модуль через существующую группу entry points.
 
 ```toml
 [project.entry-points."chimera_ml.inference_configs"]
-my_task = "my_plugin.studio_config:INFERENCE_CONFIG"
-
-[tool.setuptools]
-package-dir = {"" = "src", "my_plugin.configs" = "configs"}
+weather = "my_plugin.studio_config:STUDIO_CONFIG"
 
 [tool.setuptools.package-data]
 "my_plugin.configs" = ["inference.yaml"]
 ```
 
 ```python
-# setup.py: discover code packages and add the configuration namespace.
-from setuptools import find_namespace_packages, setup
-
-setup(packages=[*find_namespace_packages(where="src", include=["my_plugin*"]), "my_plugin.configs"])
-```
-
-```python
-# src/my_plugin/studio_config.py
 from importlib.resources import files
+from chimera_ml.studio import ModalitySpec, StudioConfig, TaskSpec, TaskType
 
-INFERENCE_CONFIG = ("My task", files("my_plugin.configs").joinpath("inference.yaml"))
-```
-
-Контракт из двух элементов сохраняется. Третьим элементом можно передать необязательный словарь оформления конкретной конфигурации.
-
-```python
-INFERENCE_CONFIG = (
-    "Weather station",
-    files("my_plugin.configs").joinpath("inference.yaml"),
-    {
-        "display_names": {"ru": "Метеостанция"},
-        "xai_task_aliases": {"station_weather": "weather"},
-        "translations": {
-            "ru": {
-                "tasks": {"weather": "Погода"},
-                "outputs": {"index": "Индекс станции"},
-                "classes": {"Clear": "Ясно"},
-                "units": {"sensor marks": "деления датчика"},
-                "modalities": {"barometer": "Барометр"},
-                "axes": {"weather": "Вероятность ясной погоды"},
-            }
+STUDIO_CONFIG = StudioConfig(
+    inference_config=files("my_plugin.configs").joinpath("inference.yaml"),
+    tasks=[TaskSpec("weather", TaskType.CLASSIFICATION, ["clear", "rain"])],
+    modalities=[ModalitySpec("barometer")],
+    translations={
+        "en": {"name": "Weather station", "tasks.weather": "Weather"},
+        "ru": {
+            "name": "Метеостанция",
+            "tasks.weather": "Погода",
+            "tasks.weather.classes.clear": "Ясно",
+            "tasks.weather.classes.rain": "Дождь",
         },
     },
 )
 ```
 
-В ключах словарей используйте исходные идентификаторы. В `tasks` и `axes` это поле `task` из метаданных выхода или идентификатор из пути исходного поля при отсутствии метаданных. Заголовки итоговых результатов используют пути полей результата. В `outputs` используйте полный ключ регрессионного выхода или развёрнутый ключ XAI, в том числе числовой ключ в виде строки. В `classes` используйте ключ исходного класса в предсказании и объявленную подпись класса в метаданных XAI. В `units` и `modalities` указывайте исходные единицы и идентификаторы модальностей. `axes` задаёт отображаемое название величины предсказания, а единица берётся из данных.
+Включите YAML в пакет, зарегистрируйте шаги в `chimera_ml.plugins` и установите плагин в окружение Studio. Численные результаты выдаёт inference pipeline. Для смешанной конфигурации добавьте в массив `TaskSpec("temperature", TaskType.REGRESSION, unit="celsius")` и возвращайте эту величину из pipeline.
 
-Studio связывает XAI и предсказания по исходному идентификатору задачи. Если для одной задачи источники метаданных используют разные идентификаторы, укажите соответствие в `xai_task_aliases`. Если задаче принадлежат несколько независимых групп предсказаний, XAI связывается с группой только при однозначном совпадении ключа выхода. Для остальных групп XAI доступен отдельный пункт **только XAI** в селекторе **Задача**. Селектор управляет обоими графиками и представлением сегментов. **Выход / класс XAI** меняет только объяснение.
+Идентификаторы задач и модальностей уникальны с учётом регистра, классы уникальны в пределах задачи. Идентификаторы должны быть непустыми и не содержать точек. В регрессии классов нет. Известная единица должна совпадать с единицей в результатах. Предсказания и XAI используют одинаковый исходный `task`. Для индексированных классификационных выходов XAI задайте `class_id` в метаданных исходного выхода. Индексы и численные данные сохраняются. Шаг XAI может объявить `modality_ids` для отображения семантических модальностей при сохранении исходных ключей признаков.
 
-Метаданные могут быть частичными. При отсутствии перевода Studio использует исходную подпись, а общие термины интерфейса и единицы переводит в соответствующем контексте. Произвольный текст модели сохраняется, а классы переводятся только по явной настройке плагина. Метаданные применяются в пределах одной конфигурации. Ошибка в оформлении отображается в диагностике, остальные доступные подписи сохраняются. Локальные YAML и явный `--config-path` работают без метаданных. Для явного пути к копии установленного YAML Studio использует метаданные плагина и запускает конфигурацию по указанному пути.
+Поддерживаются плоские ключи `name`, `tasks.<id>`, `tasks.<id>.classes.<id>` и `modalities.<id>`. Studio ищет перевод текущего языка, применимый общий перевод, английскую подпись плагина и исходное название. Переводы классов ограничены задачей. Ошибки в необязательных переводах видны в диагностике. Исходная пара `INFERENCE_CONFIG = (display_name, resource_path)` и локальный YAML по-прежнему поддерживаются.

@@ -27,7 +27,7 @@ inference = [
 ambivalence_recognition = "ambivalence_recognition.ambivalence_recognition_plugin:register"
 
 [project.entry-points."chimera_ml.inference_configs"]
-ambivalence_recognition = "ambivalence_recognition.studio_config:INFERENCE_CONFIG"
+ambivalence_recognition = "ambivalence_recognition.studio_config:STUDIO_CONFIG"
 
 [tool.setuptools]
 package-dir = {"" = "src", "ambivalence_recognition.configs" = "configs"}

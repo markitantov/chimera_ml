@@ -165,3 +165,5 @@ Each inference uses its own temporary working directory; Studio removes it when
 the run finishes, including failed runs. Persistent checkpoint and external
 model caches remain on disk. Changing inputs discards stale UI results; it does
 not forcibly interrupt a model forward or remove its output files.
+
+The XAI axis **Influence** shows the original signed ablation delta, baseline minus ablated. Hover over the chart or open Segments for the actual score units. Classification probabilities are percentages. Plugin-supplied class translations apply within each task.

@@ -119,9 +119,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         try:
             yield gr.skip(), gr.skip(), render_status("running"), gr.update(interactive=False)
             display_metadata = metadata.get(config_path, {})
-            result = run_inference(
-                input_path, config_path, device=device, xai_task_aliases=display_metadata.get("xai_task_aliases")
-            )
+            result = run_inference(input_path, config_path, device=device, tasks=display_metadata.get("tasks", ()))
             outputs = (
                 result["overview"],
                 render_workspace(
@@ -167,7 +165,17 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                     "header.html",
                     {
                         "config_names": json.dumps(
-                            [[label, metadata.get(path, {}).get("display_names", {})] for label, path in choices]
+                            [
+                                [
+                                    label,
+                                    {
+                                        lang: labels["name"]
+                                        for lang, labels in metadata.get(path, {}).get("translations", {}).items()
+                                        if "name" in labels
+                                    },
+                                ]
+                                for label, path in choices
+                            ]
                         )
                     },
                 ),

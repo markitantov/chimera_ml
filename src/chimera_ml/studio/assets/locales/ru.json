@@ -32,6 +32,7 @@
   "chart.probability": "Вероятность",
   "chart.value": "Значение",
   "chart.time_s": "Время, с",
+  "chart.influence": "Влияние",
   "chart.signed_delta": "Разность со знаком",
   "chart.baseline": "Исходное",
   "chart.ablated": "После вмешательства",

@@ -37,7 +37,7 @@ oragen = "oragen.oragen_plugin:register"
 package-dir = {"" = "src", "oragen.configs" = "configs"}
 
 [project.entry-points."chimera_ml.inference_configs"]
-oragen = "oragen.studio_config:INFERENCE_CONFIG"
+oragen = "oragen.studio_config:STUDIO_CONFIG"
 
 [tool.setuptools.package-data]
 "oragen.configs" = ["inference.yaml"]

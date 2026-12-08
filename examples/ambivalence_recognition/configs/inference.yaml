@@ -47,8 +47,8 @@ steps:
       modalities: ["face", "scene", "audio", "text"]
       ablation_policy: "mask"
       output_metadata:
-        "0": {task: "Ambivalence", label: "Absence", unit: "logits", semantics: "logit"}
-        "1": {task: "Ambivalence", label: "Presence", unit: "logits", semantics: "logit"}
+        "0": {task: "ambivalence", label: "Absence", class_id: "absence", unit: "logits", semantics: "logit"}
+        "1": {task: "ambivalence", label: "Presence", class_id: "presence", unit: "logits", semantics: "logit"}
       step:
         name: "ambivalence_recognition_fusion_step"
 
