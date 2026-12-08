@@ -12,7 +12,11 @@ from threading import Event
 import pytest
 
 pytestmark = pytest.mark.skipif(os.environ.get("STUDIO_BROWSER_TESTS") != "1", reason="Opt-in browser acceptance")
-TASK_LABELS = {"oragen": "ORAGEN — Age & Gender", "affective_states": "Affective States Recognition"}
+TASK_LABELS = {
+    "oragen": "ORAGEN — Age & Gender",
+    "affective_states": "Affective States Recognition",
+    "ambivalence": "Ambivalence Recognition",
+}
 
 
 @pytest.fixture(scope="module")
@@ -23,9 +27,19 @@ def workspace(tmp_path_factory):
     from chimera_ml.studio.workspace import prepare_workspace
 
     fixture_root = Path(__file__).parent / "fixtures" / "real"
-    results = {
-        name: json.loads((fixture_root / f"{name}_prediction.json").read_text())
-        for name in ("affective_states", "oragen")
+    results = {name: json.loads((fixture_root / f"{name}_prediction.json").read_text()) for name in TASK_LABELS}
+    # The control tests replay the recorded Ambivalence scores with a portable input clip.
+    results["ambivalence"]["input"] = results["oragen"]["input"]
+    results["custom_tasks"] = {
+        "input": results["oragen"]["input"],
+        "predictions": {
+            "windows": [{"sample_id": "0", "start": 0, "end": 4, "first": 1.5, "second": -2, "third": 0.1}],
+            "output_metadata": {
+                "first": {"task": "Custom observation with a long descriptive name", "unit": "normalized"},
+                "second": {"task": "Custom observation with a long descriptive name", "unit": "normalized"},
+                "third": {"task": "Custom observation with a long descriptive name", "unit": "seconds"},
+            },
+        },
     }
     results["missing_xai"] = copy.deepcopy(results["oragen"])
     results["missing_xai"]["xai"]["samples"] = results["missing_xai"]["xai"]["samples"][1:]
@@ -443,14 +457,17 @@ def test_real_media_modes_navigation_and_semantics(browser_page, workspace, name
     assert len(workspace[2]) == calls
 
 
-@pytest.mark.parametrize("name", ["oragen", "affective_states"])
+@pytest.mark.parametrize("name", ["oragen", "affective_states", "ambivalence"])
 def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, workspace, name):
     from playwright.sync_api import expect
 
     page = browser_page
     replay_result(page, workspace, name)
+    task = page.locator("[data-studio-output]")
+    xai_task = page.locator("[data-studio-xai-task]")
+    xai_output = page.locator("[data-studio-xai-output]")
     if name == "oragen":
-        page.locator("[data-studio-output]").select_option(label="Age, years")
+        task.select_option(label="Age")
         page.locator("[data-studio-xai-task]").select_option("Age")
         expect(page.locator("[data-studio-xai-output] option")).to_have_text("Age before sigmoid \u00d7 100")
         expect(page.locator("#studio-timeline .ytitle")).to_have_text("Age, years")
@@ -459,6 +476,18 @@ def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, wo
             ".includes('Signed delta, pre-sigmoid age score')"
         )
 
+    if name == "affective_states":
+        task.select_option(label="Sentiment")
+        assert xai_task.input_value() == "Emotion"
+
+    if name == "ambivalence":
+        xai_output.select_option(label="Absence")
+
+    names = {
+        "oragen": (["Gender", "Age"], ["Пол", "Возраст"]),
+        "affective_states": (["Emotion", "Sentiment"], ["Эмоции", "Тональность"]),
+        "ambivalence": (["Ambivalence"], ["Амбивалентность"]),
+    }
     for width, height in ((1920, 1080), (1366, 768), (1440, 760), (1280, 700)):
         page.set_viewport_size({"width": width, "height": height})
         for language, theme in (("EN", "light"), ("EN", "dark"), ("RU", "dark"), ("RU", "light")):
@@ -484,15 +513,67 @@ def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, wo
                   const contents = section.querySelectorAll('h3, .xtick text, .ytick text, .ytitle, .xtitle, .legend');
                   const plotRect = plot.getBoundingClientRect();
                   const legend = section.querySelector('.legend');
+                  const ytitle = section.querySelector('.ytitle')?.getBoundingClientRect();
+                  const clearOfTitle = element => {
+                    const rect = element.getBoundingClientRect();
+                    return rect.right <= ytitle.left + 1 || rect.left >= ytitle.right - 1 ||
+                      rect.bottom <= ytitle.top + 1 || rect.top >= ytitle.bottom - 1;
+                  };
                   return contents.length >= 7 && plot._fullLayout?.yaxis._length >= 110 &&
                     plotRect.height >= plot._fullLayout.height - 1 &&
                     !outside(section.getBoundingClientRect()) && !outside(plotRect) &&
                     [...contents].every(e => !outside(e.getBoundingClientRect())) &&
+                    ytitle && [...section.querySelectorAll('.ytick text, h3, .legend')].every(clearOfTitle) &&
                     legend?.getBoundingClientRect().bottom <= plotRect.top + plot._fullLayout.yaxis._offset + 1;
                 });
             }""",
                 timeout=6000,
             )
+            translated = language == "RU"
+            expect(task.locator("option")).to_have_text(names[name][translated])
+            expect(task).to_have_accessible_name("Задача" if translated else "Task")
+            geometry = page.evaluate("""() => {
+              const toolbar = document.querySelector('.studio-workspace-toolbar');
+              const pills = [...toolbar.querySelectorAll('.studio-filter-pill')];
+              const items = [toolbar.querySelector('.studio-back'), toolbar.querySelector('.studio-tabs'), ...pills];
+              const rects = items.map(el => el.getBoundingClientRect());
+              const divider = toolbar.querySelector('.studio-filter-group + .studio-filter-group');
+              const dividerRect = divider.getBoundingClientRect();
+              const centers = [...rects, dividerRect].map(rect => (rect.top + rect.bottom) / 2);
+              const measure = document.createElement('canvas').getContext('2d');
+              return {
+                spread: Math.max(...centers) - Math.min(...centers),
+                separator: parseFloat(getComputedStyle(divider).borderLeftWidth) > 0,
+                regularText: [...toolbar.querySelectorAll('button, .studio-filter-pill span')].every(
+                  element => getComputedStyle(element).fontWeight === '400'
+                ),
+                horizontal: pills.every(pill => {
+                  const label = pill.querySelector('span').getBoundingClientRect();
+                  const select = pill.querySelector('select');
+                  const box = select.getBoundingClientRect(), style = getComputedStyle(select);
+                  measure.font = style.font;
+                  const available = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+                  return label.right <= box.left && Math.abs((label.top + label.bottom - box.top - box.bottom) / 2) <= 1
+                    && [...select.options].every(option => measure.measureText(option.text).width <= available + 1);
+                }),
+                overlaps: rects.slice(1).some((rect, i) => rect.left < rects[i].right),
+                gapAfterTabs: rects[2].left - rects[1].right
+              };
+            }""")
+            assert geometry["horizontal"] and geometry["separator"], geometry
+            assert geometry["regularText"], geometry
+            assert not geometry["overlaps"], geometry
+            assert geometry["spread"] <= 1, geometry
+            assert 0 < geometry["gapAfterTabs"] <= 16, geometry
+            if name != "oragen":
+                title = "Вероятность, %" if translated else "Probability, %"
+                expect(page.locator("#studio-timeline .ytitle")).to_have_text(title)
+                assert page.locator("#studio-timeline .ytitle tspan.line").count() == 0
+                if width >= 1366:
+                    expect(page.locator("#studio-xai-timeline .ytitle")).to_have_text(
+                        "Разность \u0441\u043e знаком, логиты" if translated else "Signed delta, logits"
+                    )
+
             x_title = "Time, s" if language == "EN" else "Время, \u0441"
             expect(page.locator("#studio-xai-timeline .xtitle")).to_have_text(x_title)
             if name == "oragen":
@@ -504,8 +585,38 @@ def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, wo
                 "e => !e.hidden && getComputedStyle(e, '::before').content === 'none'"
             )
 
+    initial_boxes = [control.bounding_box() for control in page.locator(".studio-filter-pill").all()]
+    mode = page.locator("[data-studio-mode]")
+    mode.select_option("raw")
+    previous_xai_task = xai_task.input_value()
+    if name != "ambivalence":
+        task.select_option(index=0)
+        assert xai_task.input_value() == previous_xai_task
+    else:
+        xai_output.select_option(label="Presence")
+        assert task.input_value() == "0"
+
+    assert [control.bounding_box() for control in page.locator(".studio-filter-pill").all()] == initial_boxes
     page.locator('[data-studio-tab="segments"]').click()
     assert "·" not in page.locator("[data-studio-segments]").inner_text()
+
+
+def test_custom_task_options_keep_long_names_and_disambiguate_duplicates(browser_page, workspace):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    replay_result(page, workspace, "custom_tasks")
+    options = page.locator("[data-studio-output] option")
+    expect(options).to_have_text(
+        [
+            "Custom observation with a long descriptive name (normalized) #1",
+            "Custom observation with a long descriptive name (normalized) #2",
+            "Custom observation with a long descriptive name (seconds)",
+        ]
+    )
+    page.locator("[data-studio-output]").select_option("1")
+    page.wait_for_function("document.querySelector('[data-studio-plot=prediction]').data[0].y.includes(-2)")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 
 @pytest.mark.parametrize("width,height", [(1920, 1080), (1366, 768)])

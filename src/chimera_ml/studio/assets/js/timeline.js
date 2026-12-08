@@ -16,21 +16,20 @@
     'Details': 'Подробности', 'Task discovery diagnostics': 'Диагностика обнаружения задач',
     'View analysis': 'К анализу', 'Back to overview': 'К обзору',
     'Source video': 'Исходное видео', 'Timeline': 'Графики', 'Segments': 'Сегменты',
-    'Time windows': 'Временные окна', 'Aggregated': 'Агрегированные', 'Raw': 'Исходные', 'Prediction': 'Предсказание',
-    'Prediction task': 'Задача предсказания', 'XAI task': 'Задача XAI', 'XAI output / class': 'Выход / класс XAI',
+    'Time windows': 'Временные окна', 'Aggregated': 'Агрегированные', 'Raw': 'Исходные', 'Task': 'Задача', 'XAI task': 'Задача XAI', 'XAI output / class': 'Выход / класс XAI',
     'Prediction timeline': 'Динамика предсказаний', 'XAI timeline': 'Динамика XAI', 'Zoom': 'Масштаб', 'Pan': 'Сдвиг',
     'Follow': 'Следовать', 'Reset zoom': 'Сброс масштаба', 'Play': 'Воспроизвести', 'Pause': 'Пауза',
     'Playback position': 'Позиция воспроизведения', 'Visible range': 'Видимый диапазон', 'Video navigation': 'Навигация по видео',
     'Current video frame': 'Текущий кадр видео', 'Analysis view': 'Представление анализа', 'Timeline interaction': 'Управление графиками',
     'Switch color theme': 'Переключить тему', 'Switch language': 'Переключить язык', 'Light theme': 'Светлая тема', 'Dark theme': 'Тёмная тема',
     'Segment': 'Сегмент', 'Unlinked sample': 'Несвязанное наблюдение', 'No segments': 'Нет сегментов', 'No outputs': 'Нет результатов', 'Unavailable': 'Недоступно',
-    'No prediction observation at this time for the selected sample.': 'В этом интервале нет прогноза для выбранного сегмента.',
+    'No prediction observation at this time for the selected sample.': 'В этом интервале нет предсказания для выбранного сегмента.',
     'No XAI observation at this time for the selected sample.': 'В этом интервале нет XAI для выбранного сегмента.',
-    'No final predictions available.': 'Итоговый прогноз пока недоступен.', 'No XAI artifacts available for this inference.': 'Для этого запуска нет XAI.',
+    'No final predictions available.': 'Итоговое предсказание пока недоступен.', 'No XAI artifacts available for this inference.': 'Для этого запуска нет XAI.',
     'Gender': 'Пол', 'Age': 'Возраст', 'Emotion': 'Эмоции', 'Sentiment': 'Тональность', 'Ambivalence': 'Амбивалентность',
-    'Video-level prediction': 'Прогноз для всего видео', 'Model outputs': 'Выходы модели', 'Prediction scope': 'Область прогноза',
+    'Video-level prediction': 'Предсказание для всего видео', 'Model outputs': 'Выходы модели', 'Prediction scope': 'Область предсказания',
     'Text': 'Текст', 'Transcript': 'Транскрипция', 'Audio': 'Аудио', 'Video': 'Видео', 'Image': 'Изображение', 'Face': 'Лицо', 'Scene': 'Сцена',
-    'years': 'лет', 'probability': 'вероятность', 'unit unspecified': 'единица не задана', 'model units': 'единицы модели',
+    'years': 'лет', 'Probability': 'Вероятность', 'probability': 'вероятность', 'unit unspecified': 'единица не задана', 'model units': 'единицы модели',
     'model units, unspecified': 'единицы модели, не заданы', 'logits': 'логиты',
     'pre-sigmoid age score': 'оценка возраста до сигмоиды', 'Age before sigmoid × 100': 'Возраст до сигмоиды × 100', 'Unit not provided': 'Единица не задана', 'Value': 'Значение',
     'Signed delta': 'Разность со знаком', 'Baseline': 'Исходное', 'Ablated': 'После вмешательства', 'active': 'активных',
@@ -305,6 +304,25 @@
     }).join('') : '<p class="studio-muted">' + t('No XAI observation at this time for the selected sample.') + '</p>';
     if (query('current-xai').innerHTML !== xaiHTML) query('current-xai').innerHTML = xaiHTML;
   };
+  const axisTitleFont = {family: 'system-ui, sans-serif', size: 14};
+  const axisTitleMeasure = document.createElement('canvas').getContext('2d');
+  axisTitleMeasure.font = axisTitleFont.size + 'px ' + axisTitleFont.family;
+  const wrapAxisTitle = (title, height, margin) => {
+    // The title sits beside the plot, centered on its Y axis.
+    const availableWidth = height - Math.abs(margin.t - margin.b) - 6;
+    const lines = [];
+    for (const word of title.split(' ')) {
+      const current = lines.at(-1);
+      const candidate = current ? current + ' ' + word : word;
+      if (current && axisTitleMeasure.measureText(candidate).width <= availableWidth) {
+        lines[lines.length - 1] = candidate;
+      } else {
+        lines.push(word);
+      }
+    }
+
+    return lines.map(escape).join('<br>');
+  };
   const draw = chart => {
     const revision = chart.drawRevision = (chart.drawRevision || 0) + 1;
     const pred = prediction(), xai = explanation();
@@ -312,7 +330,7 @@
     const probability = chart.kind === 'prediction' && pred?.probability;
     const unit = t((chart.kind === 'prediction' ? pred?.unit : xai?.unit) || 'model units');
     const axisTitle = chart.kind === 'prediction'
-      ? (pred ? t(pred.label) + ', ' + (probability ? '%' : unit) : t('Value'))
+      ? (pred ? t(probability && pred.label !== 'Gender' ? 'Probability' : pred.label) + ', ' + (probability ? '%' : unit) : t('Value'))
       : t('Signed delta') + ', ' + unit;
     const hoverUnit = chart.kind === 'xai' ? axisTitle : unit;
     const entries = streams.map((stream, index) => {
@@ -336,15 +354,8 @@
     chart.width = wrap.clientWidth;
     chart.height = wrap.clientHeight;
     const height = chart.height;
-    const titleLines = [];
-    const lineLimit = Math.max(12, Math.floor((height - 50) / 7));
-    for (const word of axisTitle.split(' ')) {
-      const current = titleLines.at(-1);
-      if (current && current.length + word.length + 1 <= lineLimit) titleLines[titleLines.length - 1] += ' ' + word;
-      else titleLines.push(word);
-    }
-
-    const layout = {autosize: true, height, margin: {l: 88, r: 20, t: chart.legendSpace ?? 26, b: 36}, paper_bgcolor: token('surface'), plot_bgcolor: token('surface'), font: {family: 'system-ui, sans-serif', size: 12, color: token('muted')}, xaxis: {range: state.range || [0, state.duration], title: {text: t('Time, s'), standoff: 4}, gridcolor: token('border'), zeroline: false, automargin: false}, yaxis: {title: {text: titleLines.map(escape).join('<br>'), standoff: 5}, fixedrange: true, automargin: false, gridcolor: token('border'), zeroline: true, zerolinecolor: token('muted'), ...(probability ? {range: [0, 1], tickformat: '.0%'} : {rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})}, showlegend: true, legend: {orientation: 'h', x: 0, y: 1, yanchor: 'bottom'}, hovermode: 'closest', dragmode: state.drag, uirevision: state.mode + ':' + query('output').value + ':' + query('xai-output').value};
+    const margin = {l: 88, r: 20, t: chart.legendSpace ?? 26, b: 36};
+    const layout = {autosize: true, height, margin, paper_bgcolor: token('surface'), plot_bgcolor: token('surface'), font: {family: 'system-ui, sans-serif', size: 12, color: token('muted')}, xaxis: {range: state.range || [0, state.duration], title: {text: t('Time, s'), standoff: 4}, gridcolor: token('border'), zeroline: false, automargin: false}, yaxis: {title: {text: wrapAxisTitle(axisTitle, height, margin), font: axisTitleFont, standoff: 5}, fixedrange: true, automargin: false, gridcolor: token('border'), zeroline: true, zerolinecolor: token('muted'), ...(probability ? {range: [0, 1], tickformat: '.0%'} : {rangemode: chart.kind === 'xai' ? 'tozero' : 'normal'})}, showlegend: true, legend: {orientation: 'h', x: 0, y: 1, yanchor: 'bottom'}, hovermode: 'closest', dragmode: state.drag, uirevision: state.mode + ':' + query('output').value + ':' + query('xai-output').value};
 
     return Plotly.react(chart.plot, entries, layout, {displayModeBar: false, showTips: false, responsive: false, scrollZoom: false}).then(async () => {
       if (chart.drawRevision !== revision || !chart.plot.isConnected) return;
@@ -355,7 +366,11 @@
         chart.legendSpace = legendSpace;
         wrap.style.setProperty('--studio-legend-space', legendSpace + 'px');
         chart.height = wrap.clientHeight;
-        await Plotly.relayout(chart.plot, {'margin.t': legendSpace, height: chart.height});
+        await Plotly.relayout(chart.plot, {
+          'margin.t': legendSpace,
+          height: chart.height,
+          'yaxis.title.text': wrapAxisTitle(axisTitle, chart.height, {...margin, t: legendSpace})
+        });
         if (chart.drawRevision !== revision || !chart.plot.isConnected) return;
       }
 
@@ -382,7 +397,16 @@
   const redraw = () => {
     if (!state.host) return;
 
-    options(query('output'), state.data.predictions.map((item, index) => [index, t(item.label) + ', ' + (item.unit === 'probability' ? '%' : t(item.unit))]));
+    const taskNames = state.data.predictions.map(item => t(item.label));
+    const taskOptions = taskNames.map((name, index) => {
+      if (taskNames.indexOf(name) === taskNames.lastIndexOf(name)) return name;
+
+      const item = state.data.predictions[index];
+      return name + ' (' + (item.probability ? '%' : t(item.unit)) + ')';
+    });
+    options(query('output'), taskOptions.map((name, index) => [
+      index, taskOptions.indexOf(name) === taskOptions.lastIndexOf(name) ? name : name + ' #' + (index + 1)
+    ]));
     options(query('xai-task'), [...new Set(state.data.xai.map(item => item.task))].map(task => [task, t(task)]));
     options(query('xai-output'), state.data.xai.map((item, index) => [index, state.data.xai.filter(other => other.output === item.output).length > 1 ? xaiLabel(item.label) + ' (' + t(item.unit) + ', ' + item.policy + ')' : xaiLabel(item.label)]).filter(([index]) => state.data.xai[index].task === query('xai-task').value));
     const list = query('segments');

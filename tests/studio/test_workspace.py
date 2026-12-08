@@ -294,3 +294,38 @@ def test_conflicting_partial_records_of_same_id_are_not_combined_into_a_vector()
     }
     with pytest.raises(ValueError, match="Conflicting prediction records"):
         prepare_workspace(result, {})
+
+
+@pytest.mark.parametrize(
+    "variant,label",
+    [
+        ("canonical", "Ambivalence"),
+        ("custom", "Custom outcome"),
+        ("mismatched", "Video-level prediction"),
+        ("ambiguous", "Video-level prediction"),
+        ("explicit", "Chosen name"),
+    ],
+)
+def test_scoped_prediction_uses_matching_final_task_name_without_regrouping(variant, label):
+    result = json.loads((Path(__file__).parent / "fixtures/real/ambivalence_prediction.json").read_text())
+    predictions = result["predictions"]
+    if variant == "custom":
+        predictions["custom_outcome"] = predictions.pop("ambivalence")
+    elif variant == "mismatched":
+        predictions["sample_id"] = "different-sample"
+    elif variant == "ambiguous":
+        predictions["another_task"] = deepcopy(predictions["ambivalence"])
+    elif variant == "explicit":
+        predictions["output_metadata"] = {
+            f"video-level prediction.{class_name}": {"task": "Chosen name"} for class_name in ("Absence", "Presence")
+        }
+
+    original = deepcopy(result)
+    baseline = deepcopy(result)
+    baseline["predictions"].pop("prediction_scope")
+    expected = prepare_workspace(baseline, {})
+    actual = prepare_workspace(result, {})
+    assert actual["predictions"][0]["label"] == label
+    expected["predictions"][0]["label"] = label
+    assert actual == expected
+    assert result == original

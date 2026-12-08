@@ -16,6 +16,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 ### Fixed
 
 - Studio shows actionable status details in the header and fits both timelines on shorter desktop viewports. Analysis uses consistent window, prediction, and XAI labels.
+- Studio sizes Analysis filters to their options and labels prediction tasks separately from axis units.
 - Studio keeps live webcam previews separate from timeline playback and displays the waveform for completed recordings.
 
 ## [0.4.0] - 2026-12-07

@@ -30,6 +30,30 @@ def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[
         if not timeline.get("fusion"):
             timeline = {"fusion": result.get("timeline", {}).get("fusion", {})}
 
+    # A full-video interval can publish the same classification under its scope.
+    # Recover the final task name only when both the sample and class vector match uniquely.
+    scoped_task = None
+    scope = predictions.get("prediction_scope") if isinstance(predictions, dict) else None
+    sample_id = predictions.get("sample_id") if isinstance(predictions, dict) else None
+    if isinstance(scope, str) and sample_id is not None:
+        scoped_series = {
+            output.removeprefix(f"{scope}."): points
+            for output, points in timeline.get("fusion", {}).items()
+            if output.startswith(f"{scope}.")
+        }
+        if scoped_series and all(
+            len(points) == 1 and points[0].get("sample_id") == str(sample_id) and points[0].get("probability")
+            for points in scoped_series.values()
+        ):
+            scoped_outputs = {name: points[0]["value"] for name, points in scoped_series.items()}
+            matches = [
+                name
+                for name, value in predictions.items()
+                if isinstance(value, dict) and value.get("probabilities") == scoped_outputs
+            ]
+            if len(matches) == 1:
+                scoped_task = matches[0]
+
     tasks: dict[str, Any] = {}
     for output, points in timeline.get("fusion", {}).items():
         meta = prediction_metadata.get(output, {})
@@ -40,10 +64,11 @@ def prepare_workspace(result: dict[str, Any], waveform: dict[str, Any]) -> dict[
             unit = point.get("unit") or meta.get("unit") or ("probability" if probability else "unit unspecified")
             semantics = semantics or ("probability" if probability else "regression")
             key = json.dumps([task, unit, semantics, None if probability else output])
+            display_task = scoped_task if scoped_task and not meta.get("task") and task == scope else task
             group = tasks.setdefault(
                 key,
                 {
-                    "label": humanize_output(task.removesuffix("_probs").removesuffix("_pred")),
+                    "label": humanize_output(display_task.removesuffix("_probs").removesuffix("_pred")),
                     "unit": unit,
                     "semantics": semantics,
                     "probability": probability,

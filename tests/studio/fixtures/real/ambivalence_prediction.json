@@ -1,0 +1,111 @@
+{
+  "predictions": {
+    "ambivalence": {
+      "label": "Presence",
+      "class_index": 1,
+      "probabilities": {
+        "Absence": 0.46730297803878784,
+        "Presence": 0.5326970219612122
+      }
+    },
+    "prediction_scope": "video-level prediction",
+    "sample_id": "video-0",
+    "modalities": {
+      "audio": true,
+      "text": true,
+      "face": true,
+      "scene": true
+    }
+  },
+  "xai": {
+    "ablation_policy": "mask",
+    "modalities": [
+      "face",
+      "scene",
+      "audio",
+      "text"
+    ],
+    "samples": [
+      {
+        "sample_id": "video-0",
+        "baseline": [
+          -0.38981419801712036,
+          -0.2588392198085785
+        ],
+        "modalities": {
+          "face": {
+            "status": "evaluated",
+            "reason": null,
+            "delta": [
+              -0.011234760284423828,
+              0.13662827014923096
+            ]
+          },
+          "scene": {
+            "status": "evaluated",
+            "reason": null,
+            "delta": [
+              -0.08044981956481934,
+              -0.0764862596988678
+            ]
+          },
+          "audio": {
+            "status": "evaluated",
+            "reason": null,
+            "delta": [
+              0.22438561916351318,
+              0.08232095837593079
+            ]
+          },
+          "text": {
+            "status": "evaluated",
+            "reason": null,
+            "delta": [
+              -0.47575199604034424,
+              -0.16460439562797546
+            ]
+          }
+        }
+      }
+    ],
+    "output_metadata": {
+      "0": {
+        "task": "Ambivalence",
+        "label": "Absence",
+        "unit": "logits",
+        "semantics": "logit"
+      },
+      "1": {
+        "task": "Ambivalence",
+        "label": "Presence",
+        "unit": "logits",
+        "semantics": "logit"
+      }
+    }
+  },
+  "artifacts": {
+    "fusion_predictions": [
+      {
+        "sample_id": "video-0",
+        "start_sec": 0.0,
+        "end_sec": 153.5534,
+        "video-level prediction": {
+          "label": "Presence",
+          "class_index": 1,
+          "probabilities": {
+            "Absence": 0.46730297803878784,
+            "Presence": 0.5326970219612122
+          }
+        }
+      }
+    ]
+  },
+  "xai_sample_ranges": {
+    "video-0": [
+      [
+        0.0,
+        153.5534
+      ]
+    ]
+  }
+}
