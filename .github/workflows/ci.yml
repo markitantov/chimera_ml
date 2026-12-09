@@ -47,6 +47,10 @@ jobs:
         if: matrix.python-version != '3.12'
         run: poetry run pytest -q
 
+      - name: Install FFmpeg for branch coverage
+        if: matrix.python-version == '3.12'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
       - name: Pytest and branch coverage gate
         if: matrix.python-version == '3.12'
         run: |
