@@ -44,7 +44,23 @@ jobs:
         run: poetry run pre-commit run --all-files
 
       - name: Pytest
+        if: matrix.python-version != '3.12'
         run: poetry run pytest -q
+
+      - name: Pytest and branch coverage gate
+        if: matrix.python-version == '3.12'
+        run: |
+          poetry run pytest --cov --cov-branch --cov-report=term-missing --cov-report=json:coverage.json
+          poetry run python - <<'PY'
+          import json
+          from pathlib import Path
+
+          totals = json.loads(Path("coverage.json").read_text(encoding="utf-8"))["totals"]
+          covered, total = totals["covered_branches"], totals["num_branches"]
+          print(f"Branch coverage: {covered}/{total} (required: at least 90%)")
+          if total <= 0 or covered * 100 < total * 90:
+              raise SystemExit("Branch coverage gate failed")
+          PY
 
       - name: Ruff lint
         run: poetry run ruff check .
