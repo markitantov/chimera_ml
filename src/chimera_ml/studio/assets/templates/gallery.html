@@ -1,0 +1,15 @@
+<details class="studio-gallery" open>
+  <summary data-i18n="gallery.heading">{{ labels["gallery.heading"] }}</summary>
+  <div class="studio-gallery-cards">
+    {% for id, filename, image in cards %}
+    <button type="button" class="studio-gallery-card" data-studio-sample="{{ id }}">
+      {% if image %}
+      <img src="{{ image }}" alt="" loading="lazy" decoding="async">
+      {% else %}
+      <span class="studio-gallery-preview-unavailable" data-i18n="gallery.preview_unavailable">{{ labels["gallery.preview_unavailable"] }}</span>
+      {% endif %}
+      <span class="studio-gallery-filename" title="{{ filename }}">{{ filename }}</span>
+    </button>
+    {% endfor %}
+  </div>
+</details>

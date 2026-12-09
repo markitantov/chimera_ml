@@ -49,11 +49,17 @@ def discover_tasks(
         for entry in sorted(entry_points(group="chimera_ml.inference_configs"), key=lambda item: item.name):
             try:
                 specification = entry.load()
+                if callable(specification):
+                    specification = specification()
+
                 display: dict[str, Any] = {}
                 if isinstance(specification, StudioConfig):
                     resource = specification.inference_config
                     display["tasks"] = specification.tasks
                     display["modalities"] = tuple(item.id for item in specification.modalities)
+                    if specification.samples:
+                        display["samples"] = tuple(specification.samples)
+
                     allowed = {"name"}
                     for task in specification.tasks:
                         allowed.add(f"tasks.{task.id}")

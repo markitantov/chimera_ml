@@ -1,6 +1,8 @@
 # ORAGEN Example Plugin
 
-The inference integration uses `configs/inference.yaml` and `src/oragen/plugin.py`. The package exposes `oragen.plugin:register` and `oragen.plugin:STUDIO_CONFIG` through the Chimera ML plugin entry points.
+The inference integration uses `configs/inference.yaml` and `src/oragen/plugin.py`. The package exposes `oragen.plugin:register` and `oragen.plugin:get_studio_config` through the Chimera ML plugin entry points.
+
+With an editable checkout, start a local Studio with `CHIMERA_STUDIO_LOCAL_DEMOS=1` to list the existing local `samples/`. Use an optional, authorized still image with the same basename and a `.jpg` extension. Installer packages exclude these dataset clips.
 
 This directory contains an example plugin package for `chimera-ml` based on
 the ORAGEN approach from the original project:

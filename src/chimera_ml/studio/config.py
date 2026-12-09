@@ -58,6 +58,24 @@ class ModalitySpec:
 
 
 @dataclass
+class SampleSpec:
+    """Declare one local or packaged demonstration video and optional still image."""
+
+    id: str
+    video: Path | Traversable
+    preview: Path | Traversable | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.id, str) or not self.id.strip() or any(char in self.id for char in "./\\"):
+            raise ValueError("Sample id must be non-empty and cannot contain dots or path separators.")
+
+        if not isinstance(self.video, Traversable) or (
+            self.preview is not None and not isinstance(self.preview, Traversable)
+        ):
+            raise ValueError("Sample video and preview must be local file resources.")
+
+
+@dataclass
 class StudioConfig:
     """Declare one packaged inference configuration and its display strings."""
 
@@ -65,9 +83,14 @@ class StudioConfig:
     tasks: list[TaskSpec]
     modalities: list[ModalitySpec]
     translations: dict[str, dict[str, str]] = field(default_factory=dict)
+    samples: list[SampleSpec] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        for label, items, kind in (("task", self.tasks, TaskSpec), ("modality", self.modalities, ModalitySpec)):
+        for label, items, kind in (
+            ("task", self.tasks, TaskSpec),
+            ("modality", self.modalities, ModalitySpec),
+            ("sample", self.samples, SampleSpec),
+        ):
             if not isinstance(items, list) or any(not isinstance(item, kind) for item in items):
                 raise ValueError(f"Expected a list of {kind.__name__} declarations.")
 

@@ -1,6 +1,8 @@
 # Affective States Recognition Example Plugin
 
-The inference integration uses `configs/inference.yaml` and `src/affective_states_recognition/plugin.py`. The package exposes `affective_states_recognition.plugin:register` and `affective_states_recognition.plugin:STUDIO_CONFIG` through the Chimera ML plugin entry points.
+The inference integration uses `configs/inference.yaml` and `src/affective_states_recognition/plugin.py`. The package exposes `affective_states_recognition.plugin:register` and `affective_states_recognition.plugin:get_studio_config` through the Chimera ML plugin entry points.
+
+With an editable checkout, start a local Studio with `CHIMERA_STUDIO_LOCAL_DEMOS=1` to list the existing local `samples/`. Use an optional, authorized still image with the same basename and a `.jpg` extension. Installer packages exclude these dataset clips.
 
 Example plugin for `chimera-ml` for multi-modal emotion and sentiment
 recognition from audio, video, and text.

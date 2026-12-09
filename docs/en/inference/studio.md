@@ -6,6 +6,12 @@ Step names use the exact DAG node ID and the selected plugin’s optional `steps
 
 Studio is the optional Gradio interface for existing Chimera ML inference pipelines. It runs the selected YAML and displays predictions and XAI artifacts alongside the source video. It does not train models or generate extra unimodal predictions.
 
+## Demo videos
+
+If the selected task provides samples, open **Demo videos** below the player and choose a file. Studio loads it into the source player and prepares its waveform. Select **Run inference** to analyze it. The gallery is hidden for tasks without samples. Upload and webcam remain available.
+
+For an editable checkout of ORAGEN or Affective States Recognition, set `CHIMERA_STUDIO_LOCAL_DEMOS=1` to expose clips already present in the example’s local `samples/` directory on a local Studio server. If you have permission to make and display stills, place a small same-stem `.jpg` beside each video. These clips and previews are excluded from distributed packages.
+
 ## Quick Start
 
 This path is for a new user who wants to run the supplied models in Studio. The core library supports Python **3.12–3.14**; use **Python 3.12** for the ready-to-run examples, whose external model dependencies are tested with it.

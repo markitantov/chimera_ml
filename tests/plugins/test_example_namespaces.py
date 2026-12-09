@@ -107,7 +107,7 @@ def test_packaged_studio_tasks_have_one_canonical_configuration():
             assert not entries
             continue
 
-        assert entries == {name: f"{name}.plugin:STUDIO_CONFIG"}
+        assert entries == {name: f"{name}.plugin:get_studio_config"}
         assert metadata["tool"]["setuptools"]["package-data"][f"{name}.configs"] == ["inference.yaml"]
         assert (project / "configs" / "inference.yaml").is_file()
         assert not (project / "src" / name / "configs" / "inference.yaml").exists()
@@ -132,7 +132,7 @@ def test_example_step_labels_cover_exact_dag_ids_in_both_languages():
             module = module_from_spec(spec)
             spec.loader.exec_module(module)
             assert callable(module.register)
-            steps = module.STUDIO_CONFIG.translations[language]
+            steps = module.get_studio_config().translations[language]
             translated = {key.removeprefix("steps.") for key in steps if key.startswith("steps.")}
             assert translated == {
                 step.get("id", step["name"]) for step in config["steps"] if step["name"] not in builtin_names

@@ -58,10 +58,10 @@ def test_wheel_and_sdist_ship_one_config_and_discover_installed_task(tmp_path):
     environment["PYTHONPATH"] = os.pathsep.join(filter(None, (str(target), environment.get("PYTHONPATH"))))
     code = """
 from importlib.metadata import entry_points
-from ambivalence_recognition.plugin import STUDIO_CONFIG
+from ambivalence_recognition.plugin import get_studio_config
 from chimera_ml.studio.discovery import discover_tasks
 from chimera_ml.core.registry import INFERENCE_STEPS, MODELS
-assert STUDIO_CONFIG.translations["en"]["name"] == "Ambivalence Recognition"
+assert get_studio_config().translations["en"]["name"] == "Ambivalence Recognition"
 entries = {entry.name for entry in entry_points(group="chimera_ml.plugins")}
 assert "ambivalence_recognition" in entries
 choices, diagnostics = discover_tasks(search_root="nonexistent")

@@ -159,6 +159,39 @@ def workspace(tmp_path_factory):
     delayed = {"started": Event(), "release": Event(), "finished": Event()}
     writer = "write_results_after_joining_every_parallel_artifact_producer_and_validating_outputs_step"
     progress_gates = {name: Event() for name in ("checkpoint_primary", "extract_audio_step", writer)}
+    from chimera_ml.studio import SampleSpec
+
+    demo_videos = []
+    for index, color in enumerate(("red", "blue"), 1):
+        sample = temp / f"demo-{index}.mp4"
+        preview = sample.with_suffix(".jpg")
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                f"color={color}:s=192x128:r=24:d=4",
+                "-f",
+                "lavfi",
+                "-i",
+                f"sine=frequency={index * 220}:duration=4",
+                "-c:v",
+                "libx264",
+                "-c:a",
+                "aac",
+                "-shortest",
+                str(sample),
+            ],
+            check=True,
+        )
+        subprocess.run(["ffmpeg", "-v", "error", "-i", str(sample), "-frames:v", "1", str(preview)], check=True)
+        demo_videos.append(SampleSpec("shared" if index == 1 else "other", sample, preview))
+
+    results["gallery_one"] = results["oragen"]
+    results["gallery_two"] = results["oragen"]
     results["progress"] = copy.deepcopy(results["oragen"])
     results["progress_other"] = results["progress"]
     results["delayed"] = copy.deepcopy(results["oragen"])
@@ -216,7 +249,7 @@ def workspace(tmp_path_factory):
         module_spec = spec_from_file_location(f"{name}_studio_fixture", f"examples/{name}/src/{name}/plugin.py")
         module = module_from_spec(module_spec)
         module_spec.loader.exec_module(module)
-        spec = module.STUDIO_CONFIG
+        spec = module.get_studio_config()
         plugin_metadata[key] = {
             "tasks": spec.tasks,
             "translations": spec.translations,
@@ -247,6 +280,13 @@ def workspace(tmp_path_factory):
             },
             "ru": {"steps.checkpoint_primary": "Подготовка моделей партнёра"},
         },
+    }
+
+    plugin_metadata["gallery_one"] = {
+        "samples": (*demo_videos, SampleSpec("missing", temp / "missing.mp4", temp / "missing.jpg")),
+    }
+    plugin_metadata["gallery_two"] = {
+        "samples": (SampleSpec("shared", demo_videos[1].video, demo_videos[1].preview),),
     }
 
     plugin_metadata["station"] = {
@@ -1025,6 +1065,84 @@ def test_step_localization_is_scoped_to_the_running_configuration(browser_page, 
             event.set()
 
     expect(bar).to_be_hidden()
+
+
+def test_gallery_uses_preview_images_and_selects_registered_video(browser_page, workspace):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    media = []
+    page.on("request", lambda request: media.append(request.url) if request.resource_type == "media" else None)
+    gallery = page.locator(".studio-gallery")
+    status = page.locator("#studio-status")
+    run = page.locator("#studio-run")
+    player = page.locator("#studio-video video[src]")
+    calls = len(workspace[2])
+    expect(gallery).to_have_count(0)
+    page.locator("#studio-config input").click()
+    page.get_by_role("option", name="gallery_one", exact=True).click()
+    expect(gallery.locator("img")).to_have_count(2)
+    page.wait_for_function("[...document.querySelectorAll('.studio-gallery img')].every(i => i.naturalWidth > 0)")
+    assert not media
+    expect(player).to_have_count(0)
+    expect(gallery.get_by_text("Preview unavailable")).to_be_visible()
+    gallery.locator("summary").press("Enter")
+    expect(gallery.get_by_role("button", name="demo-1.mp4")).to_be_hidden()
+    gallery.locator("summary").press("Enter")
+    capture(page, "demo-gallery-en")
+    page.locator("[data-studio-theme]").click()
+    page.locator("[data-studio-language]").click()
+    expect(gallery.locator("summary")).to_have_text("Демонстрационные видео")
+    capture(page, "demo-gallery-ru-dark")
+    gallery.get_by_role("button", name="demo-1.mp4").press("Enter")
+    expect(player).to_have_attribute("src", re.compile("demo-1.mp4"))
+    expect(run).to_be_enabled()
+    page.wait_for_function("""() => {
+      const host = document.querySelector('[data-studio-workspace]');
+      return JSON.parse(host.dataset.studioWorkspace).waveform.peaks.length > 0;
+    }""")
+    page.locator("[data-studio-play]").click()
+    page.wait_for_function("document.querySelector('#studio-video video').currentTime > .15")
+    toggle = page.locator("[data-studio-frame-toggle]")
+    toggle.press("Enter")
+    expect(page.locator("[data-studio-expanded-frame]")).to_be_visible()
+    page.keyboard.press("Escape")
+    assert len(workspace[2]) == calls
+    assert all("demo-2.mp4" not in request for request in media)
+    gallery.get_by_role("button", name=re.compile("missing.mp4")).click()
+    expect(page.locator("#studio-gallery-notice")).to_contain_text("демонстрационное видео")
+    expect(player).to_have_attribute("src", re.compile("demo-1.mp4"))
+    expect(run).to_be_enabled()
+    run.click()
+    expect(status).to_have_attribute("data-phase", "complete")
+    expect(page.locator("#studio-overview-nav")).to_be_visible()
+    gallery.get_by_role("button", name="demo-1.mp4").click()
+    expect(page.locator("#studio-overview-nav")).to_be_hidden()
+    page.locator("#studio-config input").click()
+    page.get_by_role("option", name="gallery_two", exact=True).click()
+    expect(gallery.locator("[data-studio-sample]")).to_have_count(1)
+    expect(player).to_have_attribute("src", re.compile("demo-1.mp4"))
+    gallery.get_by_role("button", name="demo-2.mp4").click()
+    expect(player).to_have_attribute("src", re.compile("demo-2.mp4"))
+    expect(run).to_be_enabled()
+    assert len(workspace[2]) == calls + 1
+    page.get_by_role("button", name="Очистить", exact=True).click()
+    expect(player).to_have_count(0)
+    page.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["oragen"]["orientation_input"])
+    expect(player).to_have_attribute("src", re.compile("asymmetric-upload.mp4"))
+    expect(run).to_be_enabled()
+    page.locator("#studio-config input").click()
+    page.get_by_role("option", name="gallery_one", exact=True).click()
+    expect(gallery.locator("[data-studio-sample]")).to_have_count(3)
+    gallery.evaluate("""element => {
+      element.querySelector('[data-studio-sample="shared"]').click();
+      element.querySelector('[data-studio-sample="other"]').click();
+    }""")
+    expect(player).to_have_attribute("src", re.compile("demo-2.mp4"))
+    expect(run).to_be_enabled()
+    page.locator("#studio-config input").click()
+    page.get_by_role("option", name="progress", exact=True).click()
+    expect(gallery).to_have_count(0)
 
 
 def test_overview_reveals_current_results_without_remounting_video(browser_page, workspace):

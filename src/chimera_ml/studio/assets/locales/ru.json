@@ -120,5 +120,8 @@
   "steps.resolve_checkpoints_step": "Загрузка контрольных точек",
   "steps.xai_step": "Предсказание и XAI",
   "steps.write_json_predictions_step": "Сохранение предсказаний",
-  "steps.print_json_predictions_step": "Вывод предсказаний"
+  "steps.print_json_predictions_step": "Вывод предсказаний",
+  "gallery.heading": "Демонстрационные видео",
+  "gallery.preview_unavailable": "Кадр недоступен",
+  "gallery.load_failed": "Не удалось загрузить демонстрационное видео"
 }

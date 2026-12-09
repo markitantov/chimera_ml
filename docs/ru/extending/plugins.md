@@ -75,44 +75,60 @@ example/
 weather = "example.plugin:register"
 
 [project.entry-points."chimera_ml.inference_configs"]
-weather = "example.plugin:STUDIO_CONFIG"
+weather = "example.plugin:get_studio_config"
 
 [tool.setuptools.package-dir]
 "example.configs" = "configs"
 
 [tool.setuptools.package-data]
 "example.configs" = ["inference.yaml"]
+example = ["media/demo.mp4", "media/demo.jpg"]
 ```
 
 ```python
+from __future__ import annotations
+
 from importlib import import_module
 from importlib.resources import files
 
-from chimera_ml.studio import ModalitySpec, StudioConfig, TaskSpec, TaskType
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from chimera_ml.studio import StudioConfig
+
 
 def register() -> None:
     import_module("example.inference_steps")
 
-STUDIO_CONFIG = StudioConfig(
-    inference_config=files("example.configs").joinpath("inference.yaml"),
-    tasks=[TaskSpec("weather", TaskType.CLASSIFICATION, ["clear", "rain"])],
-    modalities=[ModalitySpec("barometer")],
-    translations={
-        "en": {
-            "name": "Weather station",
-            "tasks.weather": "Weather",
-            "steps.measure_weather": "Measuring weather",
+def get_studio_config() -> StudioConfig:
+    from chimera_ml.studio import ModalitySpec, SampleSpec, StudioConfig, TaskSpec, TaskType
+
+    media = files("example").joinpath("media")
+    return StudioConfig(
+        inference_config=files("example.configs").joinpath("inference.yaml"),
+        tasks=[TaskSpec("weather", TaskType.CLASSIFICATION, ["clear", "rain"])],
+        modalities=[ModalitySpec("barometer")],
+        translations={
+            "en": {
+                "name": "Weather station",
+                "tasks.weather": "Weather",
+                "steps.measure_weather": "Measuring weather",
+            },
+            "ru": {
+                "name": "Метеостанция",
+                "tasks.weather": "Погода",
+                "steps.measure_weather": "Измерение погоды",
+                "tasks.weather.classes.clear": "Ясно",
+                "tasks.weather.classes.rain": "Дождь",
+            },
         },
-        "ru": {
-            "name": "Метеостанция",
-            "tasks.weather": "Погода",
-            "steps.measure_weather": "Измерение погоды",
-            "tasks.weather.classes.clear": "Ясно",
-            "tasks.weather.classes.rain": "Дождь",
-        },
-    },
-)
+        samples=[SampleSpec("demo_01", media / "demo.mp4", media / "demo.jpg")],
+    )
 ```
+
+Studio поддерживает типизированную фабрику `get_studio_config() -> StudioConfig`, прямое объявление `STUDIO_CONFIG` и прежнюю двухэлементную пару `INFERENCE_CONFIG`. Импорт модуля и фабрика оставляют создание моделей и чтение видео операциям, которым они нужны.
+
+`SampleSpec(id, video, preview=None)` принимает локальный `Path` или упакованный ресурс `Traversable`. ID уникален в пределах конфигурации и отделён от sample IDs распознавания. Карточка показывает имя файла. Задачи без галереи оставляют `samples=[]`. Включайте в дистрибутивы только материалы с разрешением на распространение. Для превью используйте небольшие JPEG, PNG или WebP с реальным кадром (до 256 КиБ). Галерея читает эти кадры и открывает полное видео только при выборе.
 
 Ключ `steps.<id>` использует точный ID узла верхнего уровня из YAML. Явный `id` имеет приоритет над `name`, поэтому у двух узлов одного типа могут быть разные подписи. Для общего перевода встроенного шага Studio использует имя из реестра. В примере узел называется `measure_weather`.
 

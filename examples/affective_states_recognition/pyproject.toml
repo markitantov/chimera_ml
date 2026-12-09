@@ -37,7 +37,7 @@ affective_states_recognition = "affective_states_recognition.plugin:register"
 package-dir = {"" = "src", "affective_states_recognition.configs" = "configs"}
 
 [project.entry-points."chimera_ml.inference_configs"]
-affective_states_recognition = "affective_states_recognition.plugin:STUDIO_CONFIG"
+affective_states_recognition = "affective_states_recognition.plugin:get_studio_config"
 
 [tool.setuptools.package-data]
 "affective_states_recognition.configs" = ["inference.yaml"]

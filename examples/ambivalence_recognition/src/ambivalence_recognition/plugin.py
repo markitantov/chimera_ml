@@ -1,8 +1,15 @@
 """Register example components and expose lightweight Studio metadata."""
 
+from __future__ import annotations
+
 import importlib
 from importlib.resources import files
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from chimera_ml.studio import StudioConfig
+
 
 _MODULES_TO_REGISTER: tuple[str, ...] = (
     "ambivalence_recognition.models.fusion_model",
@@ -18,11 +25,8 @@ def register() -> None:
         importlib.import_module(module_name)
 
 
-def __getattr__(name: str) -> object:
-    """Resolve Studio metadata on demand, independently of registration."""
-    if name != "STUDIO_CONFIG":
-        raise AttributeError(name)
-
+def get_studio_config() -> StudioConfig:
+    """Build the Studio declaration without importing model modules."""
     from chimera_ml.studio import ModalitySpec, StudioConfig, TaskSpec, TaskType
 
     try:
@@ -30,7 +34,7 @@ def __getattr__(name: str) -> object:
     except ModuleNotFoundError:
         inference_config = Path(__file__).resolve().parents[2] / "configs" / "inference.yaml"
 
-    config = StudioConfig(
+    return StudioConfig(
         inference_config=inference_config,
         tasks=[
             TaskSpec(
@@ -72,6 +76,3 @@ def __getattr__(name: str) -> object:
             },
         },
     )
-
-    globals()["STUDIO_CONFIG"] = config
-    return config

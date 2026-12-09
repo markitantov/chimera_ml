@@ -3,13 +3,17 @@
 import json
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from importlib.resources import as_file
 from pathlib import Path
 from queue import SimpleQueue
+from shutil import which
+from subprocess import SubprocessError
 from typing import Any
 
 from chimera_ml.inference import InferenceProgress
 
 from .discovery import discover_tasks
+from .gallery import render_gallery
 from .inference import run_inference
 from .predictions import render_prediction_overview
 from .timeline import (
@@ -39,6 +43,13 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
     available = {path for _, path in choices}
     config_indexes = {path: index for index, (_, path) in enumerate(choices)}
     english = load_studio_locales()["en"]
+    samples = {
+        path: {sample.id: sample for sample in entry["samples"]}
+        for path, entry in metadata.items()
+        if entry.get("samples")
+    }
+    galleries = {path: render_gallery(registered, english) for path, registered in samples.items()}
+    sample_error = f'<p role="status" data-i18n="gallery.load_failed">{english["gallery.load_failed"]}</p>'
 
     def render_status(
         phase: str,
@@ -100,9 +111,11 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             and config_path in available
             and input_path == session["waveform_path"]
             and not session["running"]
+            and not session.get("sample_request")
         )
 
     def reset(input_path: str | None, config_path: str | None, session: dict[str, Any]) -> tuple[Any, ...]:
+        session.pop("sample_request", None)
         session["revision"] += 1
         revision = session["revision"]
         session["selection"] = (input_path, config_path)
@@ -195,6 +208,59 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             return
 
         yield *outputs, button
+
+    def select_sample(
+        input_path: str | None, config_path: str | None, session: dict[str, Any], event: gr.EventData
+    ) -> tuple[Any, Any]:
+        data = event._data if isinstance(event._data, dict) else {}
+        sample_id, order = data.get("sample_id"), data.get("order")
+        if (input_path, config_path) != session["selection"]:
+            return gr.skip(), gr.skip()
+
+        if not isinstance(sample_id, str) or type(order) is not int:
+            return gr.skip(), sample_error
+
+        if order <= session.get("sample_order", 0):
+            return gr.skip(), gr.skip()
+
+        session["sample_order"] = order
+        sample = samples.get(config_path, {}).get(sample_id)
+        if sample is None:
+            session.pop("sample_request", None)
+            return gr.skip(), sample_error
+
+        session["sample_request"] = order
+        try:
+            with as_file(sample.video) as path:
+                if not path.is_file():
+                    raise FileNotFoundError(path)
+
+                # Materialize packaged resources until Gradio has its own copy.
+                cached = video.move_resource_to_block_cache(path)
+                if cached and which("ffprobe") and not video.get_video_duration_ffprobe(cached):
+                    raise ValueError("Invalid demonstration video.")
+
+                prepared = video.postprocess(cached)
+                selected = prepared.path if prepared else None
+        except (OSError, ValueError, RuntimeError, SubprocessError):
+            selected = None
+
+        if session.get("sample_request") != order:
+            return gr.skip(), gr.skip()
+
+        if selected:
+            # Keep Run gated until the new Video value has passed through reset.
+            return selected, ""
+
+        session.pop("sample_request")
+        return gr.skip(), sample_error
+
+    def reset_gallery(input_path: str | None, config_path: str | None, session: dict[str, Any]) -> tuple[Any, ...]:
+        updates = reset(input_path, config_path, session)
+        if updates[0] == gr.skip():
+            return (*updates, gr.skip(), gr.skip())
+
+        return (*updates, galleries.get(config_path, ""), "")
 
     with gr.Blocks(title="Chimera ML Studio", fill_width=True) as demo:
         session = gr.State(
@@ -291,6 +357,22 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                     with gr.Row(elem_classes="studio-main-area"):
                         with gr.Column(scale=1, elem_classes="studio-video-column"):
                             video = gr.Video(label="Source video", elem_id="studio-video", height=340)
+                            if samples:
+                                gallery = gr.HTML(
+                                    galleries.get(initial_config, ""),
+                                    elem_id="studio-gallery",
+                                    js_on_load="""
+                                        element.addEventListener('click', event => {
+                                            const card = event.target.closest('[data-studio-sample]');
+                                            if (!card) return;
+                                            const studio = element.closest('.gradio-container');
+                                            const order = Number(studio.dataset.studioSampleOrder || 0) + 1;
+                                            studio.dataset.studioSampleOrder = order;
+                                            trigger('click', {sample_id: card.dataset.studioSample, order});
+                                        });
+                                    """,
+                                )
+                                gallery_notice = gr.HTML("", elem_id="studio-gallery-notice")
 
                         with gr.Column(scale=1, elem_classes="studio-overview-column"):
                             overview = gr.HTML(value="", elem_id="studio-overview")
@@ -313,8 +395,28 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
 
         gr.HTML(render_template("navigation.html", {}), elem_id="studio-footer")
         outputs = [overview, timeline, status, run_button]
-        for source in (video, config):
-            source.change(reset, inputs=[video, config, session], outputs=outputs, queue=False, show_progress="hidden")
+        selection_inputs = [video, config, session]
+        video.change(reset, inputs=selection_inputs, outputs=outputs, queue=False, show_progress="hidden")
+
+        if samples:
+            config.change(
+                reset_gallery,
+                inputs=selection_inputs,
+                outputs=[*outputs, gallery, gallery_notice],
+                queue=False,
+                show_progress="hidden",
+            )
+            video.change(lambda: "", outputs=gallery_notice, queue=False, show_progress="hidden")
+            gallery.click(
+                select_sample,
+                inputs=selection_inputs,
+                outputs=[video, gallery_notice],
+                trigger_mode="multiple",
+                concurrency_limit=None,
+                show_progress="hidden",
+            )
+        else:
+            config.change(reset, inputs=selection_inputs, outputs=outputs, queue=False, show_progress="hidden")
 
         run_button.click(execute, inputs=[video, config, device, session], outputs=outputs, show_progress="hidden")
         demo.load(None, js=load_timeline_js())
