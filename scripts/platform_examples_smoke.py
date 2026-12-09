@@ -12,6 +12,7 @@ import torch
 
 from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.inference import InferenceConfig, build_inference_pipeline
+from chimera_ml.studio.discovery import discover_tasks
 
 EXPECTED_TASKS = {
     "Affective States Recognition",
@@ -32,15 +33,18 @@ def check_plugins_and_pipelines() -> None:
         plugins[name].load()()
 
     configs = load_entry_points("chimera_ml.inference_configs")
-    tasks = {configs[name].load()[0] for name in configs}
-    assert tasks == EXPECTED_TASKS, sorted(tasks)
-    assert "va_estimation" not in configs
+    assert configs.keys() == EXPECTED_PLUGINS - {"va_estimation"}, sorted(configs)
     assert INFERENCE_STEPS.keys()
 
-    for name in sorted(configs):
-        _, resource = configs[name].load()
-        config = InferenceConfig.from_yaml(str(resource))
-        build_inference_pipeline(config)
+    with tempfile.TemporaryDirectory() as empty_search_root:
+        choices, diagnostics = discover_tasks(search_root=empty_search_root, metadata={})
+
+    assert not diagnostics, diagnostics
+    tasks = {label for label, _ in choices}
+    assert tasks == EXPECTED_TASKS, sorted(tasks)
+    assert len(choices) == len(EXPECTED_TASKS)
+    for _, path in choices:
+        build_inference_pipeline(InferenceConfig.from_yaml(path))
 
 
 def check_ffmpeg_fallback() -> None:
