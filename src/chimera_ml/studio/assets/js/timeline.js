@@ -120,7 +120,7 @@
   };
   const token = name => getComputedStyle(shell).getPropertyValue('--studio-' + name).trim();
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]));
-  const color = (name, index) => token(({audio: 'audio', video: 'video', image: 'video', face: 'video', text: 'text-modality'})[name] || ['audio', 'video', 'text-modality', 'positive', 'danger', 'series-6', 'series-7'][index % 7]);
+  const color = (name, index) => token(({audio: 'audio', video: 'video', image: 'video', face: 'video', scene: 'series-7', text: 'text-modality'})[name] || ['audio', 'video', 'text-modality', 'positive', 'danger', 'series-6', 'series-7'][index % 7]);
   const query = name => state.host?.querySelector('[data-studio-' + name + ']') || footer.querySelector('[data-studio-' + name + ']');
   const options = (select, entries) => {
     const signature = JSON.stringify([state.language, entries]);

@@ -694,6 +694,15 @@ def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, wo
             translated = language == "RU"
             expect(task.locator("option")).to_have_text(names[name][translated])
             expect(task).to_have_accessible_name("Задача" if translated else "Task")
+            if name == "ambivalence":
+                page.wait_for_function(
+                    """() => {
+                  const traces = document.querySelector('#studio-xai-timeline [data-studio-plot]').data;
+                  return traces?.length === 4 && new Set(traces.map(trace => trace.line.color)).size === traces.length;
+                }""",
+                    timeout=6000,
+                )
+
             geometry = page.evaluate("""() => {
               const toolbar = document.querySelector('.studio-workspace-toolbar');
               const pills = [...toolbar.querySelectorAll('.studio-filter-pill')];
@@ -1186,6 +1195,7 @@ def test_overview_reveals_current_results_without_remounting_video(browser_page,
     page.get_by_role("option", name="delayed", exact=True).click()
     page.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["oragen"]["input"])
     run = page.locator("#studio-run")
+    expect(page.locator("#studio-status")).to_have_attribute("data-phase", "ready")
     expect(run).to_be_enabled()
     assert_centered()
     control = workspace[3]
@@ -1203,6 +1213,7 @@ def test_overview_reveals_current_results_without_remounting_video(browser_page,
     start = video_column.bounding_box()["x"]
     run.click()
     try:
+        expect(page.locator("#studio-status")).to_have_attribute("data-phase", "running", timeout=10000)
         assert control["started"].wait(timeout=5)
         assert_centered()
         page.evaluate("""() => {
