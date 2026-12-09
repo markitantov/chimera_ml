@@ -5,7 +5,6 @@ from __future__ import annotations
 import importlib
 import warnings
 from importlib.resources import files
-from os import getenv
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -54,20 +53,18 @@ def get_studio_config() -> StudioConfig:
     except ModuleNotFoundError:
         inference_config = Path(__file__).resolve().parents[2] / "configs" / "inference.yaml"
 
-    samples = []
-    project = Path(__file__).resolve().parents[2]
-    sample_dir = project / "samples"
-    if (
-        getenv("CHIMERA_STUDIO_LOCAL_DEMOS") == "1"
-        and (project / "configs" / "inference.yaml").is_file()
-        and sample_dir.is_dir()
-    ):
-        for video in sorted(sample_dir.iterdir()):
-            if video.suffix.lower() not in {".mp4", ".mov"} or not video.is_file():
-                continue
+    try:
+        sample_dir = files("oragen.samples")
+    except ModuleNotFoundError:
+        sample_dir = Path(__file__).resolve().parents[2] / "samples"
 
-            preview = video.with_suffix(".jpg")
-            samples.append(SampleSpec(video.stem, video, preview if preview.is_file() else None))
+    sample_files = (
+        "f_25.mp4",
+        "f_51.mp4",
+        "m_21.mp4",
+        "m_54.mp4",
+        "m_73.mp4",
+    )
 
     return StudioConfig(
         inference_config=inference_config,
@@ -117,5 +114,12 @@ def get_studio_config() -> StudioConfig:
                 "steps.oragen_aggregate_windows_step": "Агрегация предсказаний",
             },
         },
-        samples=samples,
+        samples=[
+            SampleSpec(
+                Path(filename).stem,
+                sample_dir.joinpath(filename),
+                sample_dir.joinpath(Path(filename).with_suffix(".jpg").name),
+            )
+            for filename in sample_files
+        ],
     )

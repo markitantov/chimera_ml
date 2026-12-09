@@ -137,3 +137,21 @@ def test_example_step_labels_cover_exact_dag_ids_in_both_languages():
             assert translated == {
                 step.get("id", step["name"]) for step in config["steps"] if step["name"] not in builtin_names
             }
+
+
+def test_packaged_gallery_allowlists_match_five_video_preview_pairs():
+    for name in ("oragen", "affective_states_recognition"):
+        project = EXAMPLES / name
+        packaging = tomllib.loads((project / "pyproject.toml").read_text())["tool"]["setuptools"]
+        spec = spec_from_file_location(f"{name}_gallery_fixture", project / "src" / name / "plugin.py")
+        module = module_from_spec(spec)
+        spec.loader.exec_module(module)
+        samples = module.get_studio_config().samples
+        assert len(samples) == 5
+        assert {file.name for sample in samples for file in (sample.video, sample.preview)} == set(
+            packaging["package-data"][f"{name}.samples"]
+        )
+        for sample in samples:
+            assert sample.video.is_file()
+            with sample.preview.open("rb") as frame:
+                assert frame.read(3) == b"\xff\xd8\xff"

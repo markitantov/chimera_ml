@@ -34,10 +34,17 @@ Paper = "https://doi.org/10.1016/j.inffus.2026.104207"
 affective_states_recognition = "affective_states_recognition.plugin:register"
 
 [tool.setuptools]
-package-dir = {"" = "src", "affective_states_recognition.configs" = "configs"}
+package-dir = {"" = "src", "affective_states_recognition.configs" = "configs", "affective_states_recognition.samples" = "samples"}
 
 [project.entry-points."chimera_ml.inference_configs"]
 affective_states_recognition = "affective_states_recognition.plugin:get_studio_config"
 
 [tool.setuptools.package-data]
 "affective_states_recognition.configs" = ["inference.yaml"]
+"affective_states_recognition.samples" = [
+  "07_neutral_neutral_cmumosei.mp4", "07_neutral_neutral_cmumosei.jpg",
+  "08_happy_positive_cmumosei.mp4", "08_happy_positive_cmumosei.jpg",
+  "10_anger_negative_cmumosei.mp4", "10_anger_negative_cmumosei.jpg",
+  "11_disgust_negative_cmumosei.mp4", "11_disgust_negative_cmumosei.jpg",
+  "06_fear_negative_ramas.mov", "06_fear_negative_ramas.jpg",
+]

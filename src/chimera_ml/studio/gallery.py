@@ -9,7 +9,7 @@ from .timeline import render_template
 
 
 def render_gallery(samples: Mapping[str, SampleSpec], labels: Mapping[str, str]) -> str:
-    """Render filenames and bounded still images without opening any video."""
+    """Render bounded still images without opening any video."""
     cards = []
     for sample in samples.values():
         image = None
@@ -30,6 +30,6 @@ def render_gallery(samples: Mapping[str, SampleSpec], labels: Mapping[str, str])
                 except OSError:
                     pass
 
-        cards.append((sample.id, sample.video.name, image))
+        cards.append((sample.id, image))
 
     return render_template("gallery.html", {"cards": cards, "labels": labels}) if cards else ""

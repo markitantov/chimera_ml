@@ -5,7 +5,6 @@ from __future__ import annotations
 import importlib
 import warnings
 from importlib.resources import files
-from os import getenv
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -50,20 +49,18 @@ def get_studio_config() -> StudioConfig:
     except ModuleNotFoundError:
         inference_config = Path(__file__).resolve().parents[2] / "configs" / "inference.yaml"
 
-    samples = []
-    project = Path(__file__).resolve().parents[2]
-    sample_dir = project / "samples"
-    if (
-        getenv("CHIMERA_STUDIO_LOCAL_DEMOS") == "1"
-        and (project / "configs" / "inference.yaml").is_file()
-        and sample_dir.is_dir()
-    ):
-        for video in sorted(sample_dir.iterdir()):
-            if video.suffix.lower() not in {".mp4", ".mov"} or not video.is_file():
-                continue
+    try:
+        sample_dir = files("affective_states_recognition.samples")
+    except ModuleNotFoundError:
+        sample_dir = Path(__file__).resolve().parents[2] / "samples"
 
-            preview = video.with_suffix(".jpg")
-            samples.append(SampleSpec(video.stem, video, preview if preview.is_file() else None))
+    sample_files = (
+        "07_neutral_neutral_cmumosei.mp4",
+        "08_happy_positive_cmumosei.mp4",
+        "10_anger_negative_cmumosei.mp4",
+        "11_disgust_negative_cmumosei.mp4",
+        "06_fear_negative_ramas.mov",
+    )
 
     return StudioConfig(
         inference_config=inference_config,
@@ -146,5 +143,12 @@ def get_studio_config() -> StudioConfig:
                 "steps.affective_states_recognition_extract_features_step": "Извлечение мультимодальных признаков",
             },
         },
-        samples=samples,
+        samples=[
+            SampleSpec(
+                Path(filename).stem,
+                sample_dir.joinpath(filename),
+                sample_dir.joinpath(Path(filename).with_suffix(".jpg").name),
+            )
+            for filename in sample_files
+        ],
     )

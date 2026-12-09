@@ -10,7 +10,7 @@ Studio is the optional Gradio interface for existing Chimera ML inference pipeli
 
 If the selected task provides samples, open **Demo videos** below the player and choose a file. Studio loads it into the source player and prepares its waveform. Select **Run inference** to analyze it. The gallery is hidden for tasks without samples. Upload and webcam remain available.
 
-For an editable checkout of ORAGEN or Affective States Recognition, set `CHIMERA_STUDIO_LOCAL_DEMOS=1` to expose clips already present in the example’s local `samples/` directory on a local Studio server. If you have permission to make and display stills, place a small same-stem `.jpg` beside each video. These clips and previews are excluded from distributed packages.
+The ORAGEN and Affective States Recognition packages each include five demo clips with frame previews. Install either example to use its gallery. Ambivalence Recognition has no packaged demo clips.
 
 ## Quick Start
 

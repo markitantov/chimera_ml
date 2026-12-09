@@ -162,7 +162,7 @@ def workspace(tmp_path_factory):
     from chimera_ml.studio import SampleSpec
 
     demo_videos = []
-    for index, color in enumerate(("red", "blue"), 1):
+    for index, color in enumerate(("red", "blue", "green", "purple", "orange"), 1):
         sample = temp / f"demo-{index}.mp4"
         preview = sample.with_suffix(".jpg")
         subprocess.run(
@@ -188,7 +188,7 @@ def workspace(tmp_path_factory):
             check=True,
         )
         subprocess.run(["ffmpeg", "-v", "error", "-i", str(sample), "-frames:v", "1", str(preview)], check=True)
-        demo_videos.append(SampleSpec("shared" if index == 1 else "other", sample, preview))
+        demo_videos.append(SampleSpec({1: "shared", 2: "other"}.get(index, f"clip_{index}"), sample, preview))
 
     results["gallery_one"] = results["oragen"]
     results["gallery_two"] = results["oragen"]
@@ -1081,20 +1081,33 @@ def test_gallery_uses_preview_images_and_selects_registered_video(browser_page, 
     expect(gallery).to_have_count(0)
     page.locator("#studio-config input").click()
     page.get_by_role("option", name="gallery_one", exact=True).click()
-    expect(gallery.locator("img")).to_have_count(2)
+    expect(gallery.locator("img")).to_have_count(5)
     page.wait_for_function("[...document.querySelectorAll('.studio-gallery img')].every(i => i.naturalWidth > 0)")
     assert not media
     expect(player).to_have_count(0)
-    expect(gallery.get_by_text("Preview unavailable")).to_be_visible()
+    expect(gallery.get_by_role("button", name="Select demo video")).to_have_count(6)
+    assert all(not text.strip() for text in gallery.locator("button").all_text_contents())
+    expect(gallery.locator('button[data-studio-sample="missing"]').locator("img")).to_have_count(0)
     gallery.locator("summary").press("Enter")
-    expect(gallery.get_by_role("button", name="demo-1.mp4")).to_be_hidden()
+    expect(gallery.locator('[data-studio-sample="shared"]')).to_be_hidden()
     gallery.locator("summary").press("Enter")
     capture(page, "demo-gallery-en")
     page.locator("[data-studio-theme]").click()
     page.locator("[data-studio-language]").click()
     expect(gallery.locator("summary")).to_have_text("Демонстрационные видео")
+    expect(gallery.get_by_role("button", name="Выбрать демонстрационное видео")).to_have_count(6)
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert gallery.locator(".studio-gallery-cards").evaluate("e => e.scrollWidth > e.clientWidth")
+    assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+    page.set_viewport_size({"width": 844, "height": 390})
+    gallery.scroll_into_view_if_needed()
+    video_box = page.locator("#studio-video").bounding_box()
+    gallery_box = page.locator("#studio-gallery").bounding_box()
+    assert gallery_box["x"] == pytest.approx(video_box["x"], abs=1)
+    assert gallery_box["y"] >= video_box["y"] + video_box["height"]
+    page.set_viewport_size({"width": 1440, "height": 1100})
     capture(page, "demo-gallery-ru-dark")
-    gallery.get_by_role("button", name="demo-1.mp4").press("Enter")
+    gallery.locator('[data-studio-sample="shared"]').press("Enter")
     expect(player).to_have_attribute("src", re.compile("demo-1.mp4"))
     expect(run).to_be_enabled()
     page.wait_for_function("""() => {
@@ -1109,20 +1122,20 @@ def test_gallery_uses_preview_images_and_selects_registered_video(browser_page, 
     page.keyboard.press("Escape")
     assert len(workspace[2]) == calls
     assert all("demo-2.mp4" not in request for request in media)
-    gallery.get_by_role("button", name=re.compile("missing.mp4")).click()
+    gallery.locator('[data-studio-sample="missing"]').click()
     expect(page.locator("#studio-gallery-notice")).to_contain_text("демонстрационное видео")
     expect(player).to_have_attribute("src", re.compile("demo-1.mp4"))
     expect(run).to_be_enabled()
     run.click()
     expect(status).to_have_attribute("data-phase", "complete")
     expect(page.locator("#studio-overview-nav")).to_be_visible()
-    gallery.get_by_role("button", name="demo-1.mp4").click()
+    gallery.locator('[data-studio-sample="shared"]').click()
     expect(page.locator("#studio-overview-nav")).to_be_hidden()
     page.locator("#studio-config input").click()
     page.get_by_role("option", name="gallery_two", exact=True).click()
     expect(gallery.locator("[data-studio-sample]")).to_have_count(1)
     expect(player).to_have_attribute("src", re.compile("demo-1.mp4"))
-    gallery.get_by_role("button", name="demo-2.mp4").click()
+    gallery.locator('[data-studio-sample="shared"]').click()
     expect(player).to_have_attribute("src", re.compile("demo-2.mp4"))
     expect(run).to_be_enabled()
     assert len(workspace[2]) == calls + 1
@@ -1133,15 +1146,20 @@ def test_gallery_uses_preview_images_and_selects_registered_video(browser_page, 
     expect(run).to_be_enabled()
     page.locator("#studio-config input").click()
     page.get_by_role("option", name="gallery_one", exact=True).click()
-    expect(gallery.locator("[data-studio-sample]")).to_have_count(3)
+    expect(gallery.locator("[data-studio-sample]")).to_have_count(6)
     gallery.evaluate("""element => {
       element.querySelector('[data-studio-sample="shared"]').click();
       element.querySelector('[data-studio-sample="other"]').click();
     }""")
     expect(player).to_have_attribute("src", re.compile("demo-2.mp4"))
     expect(run).to_be_enabled()
+    for index in (3, 4, 5):
+        gallery.locator(f'[data-studio-sample="clip_{index}"]').click()
+        expect(player).to_have_attribute("src", re.compile(f"demo-{index}.mp4"))
+        expect(run).to_be_enabled()
+
     page.locator("#studio-config input").click()
-    page.get_by_role("option", name="progress", exact=True).click()
+    page.get_by_role("option", name="Ambivalence Recognition", exact=True).click()
     expect(gallery).to_have_count(0)
 
 

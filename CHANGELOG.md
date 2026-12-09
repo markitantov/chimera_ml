@@ -18,6 +18,8 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Added
 
+- ORAGEN and Affective States Recognition distribute five demo clips each with frame-only Studio gallery cards.
+
 - Studio can show plugin-provided demo videos and load a selected clip into the existing player for manual inference.
 
 - Inference pipelines expose optional progress snapshots. Studio shows active DAG steps and counts successfully merged nodes.

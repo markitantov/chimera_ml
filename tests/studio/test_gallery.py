@@ -180,8 +180,9 @@ def test_configuration_publishes_gallery_with_the_committed_selection(gallery_ca
     callbacks, session, _, gr = gallery_callbacks
     result = callbacks["reset_gallery"]("uploaded", "second", session)
     assert session["selection"] == ("uploaded", "second")
-    assert "missing.mp4" in result[-2]
-    assert "first.mp4" not in result[-2]
+    assert 'data-studio-sample="missing"' in result[-2]
+    assert 'data-studio-sample="other"' not in result[-2]
+    assert ".mp4" not in result[-2]
     selection = gr.EventData(None, {"sample_id": "demo", "order": 1})
     source, error = callbacks["select_sample"]("uploaded", "second", session, selection)
     assert not error
