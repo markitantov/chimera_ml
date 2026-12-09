@@ -18,7 +18,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Added
 
-- ORAGEN and Affective States Recognition distribute five demo clips each with frame-only Studio gallery cards.
+- ORAGEN and Affective States Recognition distribute five demo clips each with frame-only Studio gallery cards, discovered in filename order from each example’s `samples/demo/` selection.
 
 - Studio can show plugin-provided demo videos and load a selected clip into the existing player for manual inference.
 

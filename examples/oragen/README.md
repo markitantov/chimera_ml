@@ -2,7 +2,7 @@
 
 The inference integration uses `configs/inference.yaml` and `src/oragen/plugin.py`. The package exposes `oragen.plugin:register` and `oragen.plugin:get_studio_config` through the Chimera ML plugin entry points.
 
-The package includes five existing demonstration clips and matching JPEG frames. Open **Demo videos** in Studio after installation.
+The package includes five existing demonstration clips and matching JPEG frames. Open **Demo videos** in Studio after installation. To update the gallery, place the video and its matching JPEG (same stem) in `samples/demo/`. Keep the selection to five pairs.
 
 The selection uses existing showcase clips introduced in commit `c5eeb12`. The [ORAGEN project page](https://smil-spcras.github.io/ORAGEN/) describes the research. Individual upstream clip sources and license identifiers are not recorded in this repository. The project owner approved packaging these existing clips with this example. The filenames are historical identifiers.
 

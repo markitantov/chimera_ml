@@ -2287,7 +2287,7 @@ def test_discovered_task_labels_and_empty_state(tmp_path, monkeypatch, discovery
                 expect(details).to_contain_text("missing.yaml")
                 page.get_by_label("Details", exact=True).click()
 
-            page.locator('#studio-video input[type="file"]').set_input_files("examples/oragen/samples/m_21.mp4")
+            page.locator('#studio-video input[type="file"]').set_input_files("examples/oragen/samples/demo/m_21.mp4")
             page.wait_for_function("document.querySelector('#studio-video video')?.readyState >= 2")
             expect(status).to_contain_text("Ready" if installed else expected)
             if installed:

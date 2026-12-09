@@ -2,7 +2,7 @@
 
 The inference integration uses `configs/inference.yaml` and `src/affective_states_recognition/plugin.py`. The package exposes `affective_states_recognition.plugin:register` and `affective_states_recognition.plugin:get_studio_config` through the Chimera ML plugin entry points.
 
-The package includes five existing demonstration clips and matching JPEG frames. Open **Demo videos** in Studio after installation.
+The package includes five existing demonstration clips and matching JPEG frames. Open **Demo videos** in Studio after installation. To update the gallery, place the video and its matching JPEG (same stem) in `samples/demo/`. Keep the selection to five pairs.
 
 The selection uses existing showcase clips introduced in commit `d740389`. The original filenames identify four [CMU-MOSEI](https://multicomp.cs.cmu.edu/resources/cmu-mosei-dataset/) clips and one RAMAS clip. See the [MASAI project page](https://smil-spcras.github.io/MASAI/) for research context. The project owner approved packaging these existing clips with this example. The filenames retain their historical text and do not provide verified labels.
 

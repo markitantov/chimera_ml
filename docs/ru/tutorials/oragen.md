@@ -48,7 +48,7 @@ chimera-ml eval --config-path examples/oragen/configs/multimodal_test.yaml --che
     -> xai_step(oragen_fusion_step) -> oragen_aggregate_windows_step -> print_json_predictions_step
 
 ~~~bash
-chimera-ml inference --input examples/oragen/samples/f_25.mp4 \
+chimera-ml inference --input examples/oragen/samples/demo/f_25.mp4 \
   --config-path examples/oragen/configs/inference.yaml \
   --work-dir runs/oragen
 ~~~

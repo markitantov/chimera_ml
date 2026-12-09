@@ -1,5 +1,5 @@
 {
-  "input": "examples/oragen/samples/m_21.mp4",
+  "input": "examples/oragen/samples/demo/m_21.mp4",
   "predictions": {
     "gender": {
       "label": "male",

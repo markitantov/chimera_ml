@@ -57,7 +57,7 @@ Run it with shipped media:
 
 ~~~bash
 chimera-ml inference \
-  --input examples/oragen/samples/f_25.mp4 \
+  --input examples/oragen/samples/demo/f_25.mp4 \
   --config-path examples/oragen/configs/inference.yaml \
   --work-dir runs/oragen
 ~~~

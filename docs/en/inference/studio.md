@@ -12,6 +12,8 @@ If the selected task provides samples, open **Demo videos** below the player and
 
 The ORAGEN and Affective States Recognition packages each include five demo clips with frame previews. Install either example to use its gallery. Ambivalence Recognition has no packaged demo clips.
 
+The example galleries read video/JPEG pairs with matching stems from `samples/demo/` in each example. Keep the selection to five pairs.
+
 ## Quick Start
 
 This path is for a new user who wants to run the supplied models in Studio. The core library supports Python **3.12–3.14**; use **Python 3.12** for the ready-to-run examples, whose external model dependencies are tested with it.

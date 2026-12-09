@@ -139,19 +139,30 @@ def test_example_step_labels_cover_exact_dag_ids_in_both_languages():
             }
 
 
-def test_packaged_gallery_allowlists_match_five_video_preview_pairs():
+def test_gallery_discovers_five_video_preview_pairs_from_checkout(monkeypatch):
+    def missing_installed_resources(package):
+        raise ModuleNotFoundError(package)
+
     for name in ("oragen", "affective_states_recognition"):
         project = EXAMPLES / name
         packaging = tomllib.loads((project / "pyproject.toml").read_text())["tool"]["setuptools"]
+        namespace = f"{name}.samples"
+        assert packaging["package-dir"][namespace] == "samples/demo"
+        assert packaging["package-data"][namespace] == ["*.mp4", "*.mov", "*.jpg"]
         spec = spec_from_file_location(f"{name}_gallery_fixture", project / "src" / name / "plugin.py")
         module = module_from_spec(spec)
         spec.loader.exec_module(module)
+        monkeypatch.setattr(module, "files", missing_installed_resources)
+
         samples = module.get_studio_config().samples
-        assert len(samples) == 5
-        assert {file.name for sample in samples for file in (sample.video, sample.preview)} == set(
-            packaging["package-data"][f"{name}.samples"]
-        )
+        demo = project / "samples/demo"
+        videos = sorted([*demo.glob("*.mp4"), *demo.glob("*.mov")])
+        assert len(samples) == len(videos) == 5
+        assert [sample.video.name for sample in samples] == [video.name for video in videos]
+        assert sorted(sample.preview.name for sample in samples) == sorted(frame.name for frame in demo.glob("*.jpg"))
         for sample in samples:
+            assert sample.id == Path(sample.video.name).stem
+            assert Path(sample.preview.name).stem == sample.id
             assert sample.video.is_file()
             with sample.preview.open("rb") as frame:
                 assert frame.read(3) == b"\xff\xd8\xff"

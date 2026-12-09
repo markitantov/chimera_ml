@@ -34,17 +34,11 @@ Paper = "https://doi.org/10.1016/j.eswa.2025.127473"
 oragen = "oragen.plugin:register"
 
 [tool.setuptools]
-package-dir = {"" = "src", "oragen.configs" = "configs", "oragen.samples" = "samples"}
+package-dir = {"" = "src", "oragen.configs" = "configs", "oragen.samples" = "samples/demo"}
 
 [project.entry-points."chimera_ml.inference_configs"]
 oragen = "oragen.plugin:get_studio_config"
 
 [tool.setuptools.package-data]
 "oragen.configs" = ["inference.yaml"]
-"oragen.samples" = [
-  "f_25.mp4", "f_25.jpg",
-  "f_51.mp4", "f_51.jpg",
-  "m_21.mp4", "m_21.jpg",
-  "m_54.mp4", "m_54.jpg",
-  "m_73.mp4", "m_73.jpg",
-]
+"oragen.samples" = ["*.mp4", "*.mov", "*.jpg"]

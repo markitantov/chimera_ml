@@ -11,7 +11,7 @@ from chimera_ml.studio.waveform import extract_waveform
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="Optional system FFmpeg")
 def test_real_audio_envelope_matches_media_duration_and_is_bounded():
-    waveform = extract_waveform("examples/oragen/samples/m_21.mp4", max_peaks=128)
+    waveform = extract_waveform("examples/oragen/samples/demo/m_21.mp4", max_peaks=128)
     assert 0 < len(waveform["peaks"]) <= 128
     assert any(low != high for _, _, low, high in waveform["peaks"])
     assert all(0 <= start < end <= waveform["duration"] for start, end, _, _ in waveform["peaks"])
@@ -111,7 +111,7 @@ def test_webm_without_duration_builds_waveform_from_packet_timestamps(tmp_path: 
             "-v",
             "error",
             "-i",
-            "examples/oragen/samples/m_21.mp4",
+            "examples/oragen/samples/demo/m_21.mp4",
             "-t",
             "1.5",
             "-vf",

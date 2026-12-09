@@ -52,15 +52,7 @@ def get_studio_config() -> StudioConfig:
     try:
         sample_dir = files("affective_states_recognition.samples")
     except ModuleNotFoundError:
-        sample_dir = Path(__file__).resolve().parents[2] / "samples"
-
-    sample_files = (
-        "07_neutral_neutral_cmumosei.mp4",
-        "08_happy_positive_cmumosei.mp4",
-        "10_anger_negative_cmumosei.mp4",
-        "11_disgust_negative_cmumosei.mp4",
-        "06_fear_negative_ramas.mov",
-    )
+        sample_dir = Path(__file__).resolve().parents[2] / "samples" / "demo"
 
     return StudioConfig(
         inference_config=inference_config,
@@ -145,10 +137,11 @@ def get_studio_config() -> StudioConfig:
         },
         samples=[
             SampleSpec(
-                Path(filename).stem,
-                sample_dir.joinpath(filename),
-                sample_dir.joinpath(Path(filename).with_suffix(".jpg").name),
+                Path(video.name).stem,
+                video,
+                sample_dir.joinpath(Path(video.name).with_suffix(".jpg").name),
             )
-            for filename in sample_files
+            for video in sorted(sample_dir.iterdir(), key=lambda resource: resource.name)
+            if Path(video.name).suffix in {".mp4", ".mov"} and video.is_file()
         ],
     )
