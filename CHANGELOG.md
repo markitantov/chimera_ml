@@ -6,55 +6,18 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
-### Changed
-
-- Inference examples declare registration and Studio metadata in one module. Studio localizes active steps by exact node ID through the selected plugin.
-
-- Studio uses the approved two-screen layout with animated navigation, compact chart controls, and a summary of final predictions and available video metadata.
-- Studio uses compact Timeline/Segments tabs, persistent video navigation, and English/Russian interface controls without rerunning inference.
-- Studio restores native plot legends and readable chart spacing, keeps segment numbering consistent with missing XAI, and synchronizes navigation with completed video seeks.
-- Studio aligns header controls and places overview predictions at the top of the video row.
-- Studio smooths Frame Preview and active inference step transitions, and uses compact localized chart tooltips and two-decimal display values.
-
 ### Added
 
-- ORAGEN and Affective States Recognition distribute five demo clips each with frame-only Studio gallery cards, discovered in filename order from each example’s `samples/demo/` selection.
+- Optional Studio interface for installed inference plugins. Overview and Analysis use animated navigation, localized prediction and XAI views, raw and aggregated windows, waveform playback, zoom, pan and Frame Preview.
+- Optional pipeline progress callbacks report active DAG nodes and successfully merged steps. Studio presents this progress and shows diagnostics for unavailable configurations and failed inference.
+- ORAGEN and Affective States Recognition ship five demo videos each with JPEG previews. Studio loads a demo when selected and runs inference on request.
+- Typed Studio plugin declarations support localized task, class, modality and step labels alongside existing legacy declarations.
 
-- Studio can show plugin-provided demo videos and load a selected clip into the existing player for manual inference.
-
-- Inference pipelines expose optional progress snapshots. Studio shows active DAG steps and counts successfully merged nodes.
-
-- Studio centers the player until inference results are available and opens an enlarged live frame from the footer thumbnail.
-
-### Fixed
-
-- ORAGEN and Affective States Recognition require Chimera ML 0.4.0 for their Studio integration.
-- Studio gives Face and Scene distinct colors in Ambivalence Recognition's XAI chart.
-
-- Studio preserves the last decoded thumbnail while seeking, displays recordings in file orientation, and shows the range focus outline for keyboard navigation.
-
-- Studio exposes a typed plugin configuration, localizes classes per task, and uses the concise Influence label for XAI scores.
-- Studio uses consistent result names across Overview and Analysis and distinguishes independent regression outputs.
-
-- Studio loads packaged English and Russian UI strings, accepts localized plugin metadata, and uses one Analysis task selector for predictions and XAI.
-
-- Studio shows actionable status details in the header and fits both timelines on shorter desktop viewports. Analysis uses consistent window, prediction, and XAI labels.
-- Studio sizes Analysis filters to their options and labels prediction tasks separately from axis units.
-- Studio shows when a previous inference is still running after the video or task changes.
-- Studio keeps screen navigation labels readable on hover.
-- Studio keeps live webcam previews separate from timeline playback and displays the waveform for completed recordings.
-
-## [0.4.0] - 2026-12-07
-
-### Added
-
-- Studio automatically discovers available installed inference tasks from packaged example configurations.
-
-- Optional Studio extra and CLI for interactive multimodal inference, with a unified workspace for overview, timeline, XAI, waveform playback, zooming, panning, aggregated and raw segments, current-segment metadata, result invalidation, waveform reuse, and browser acceptance coverage.
 - English and Russian component-interaction diagrams and concise bilingual documentation for Studio, inference, XAI, examples, and plugin packaging.
 
 ### Changed
 
+- ORAGEN and Affective States Recognition require Chimera ML 0.4.0 for their Studio integration.
 - TOMAR inference now uses Whisper large-v3-turbo by default and canonical face sampling `frame_limit: 500`; the original large-v3 model and unlimited sampling remain configurable.
 - Ambivalence Recognition resolves its published TOMAR checkpoints from immutable Hugging Face revision `587a5795b8381eaa496ea06aaeb5c51bb8844690`.
 - Declared support for Python 3.12–3.14 and aligned supported dependency ranges, including MLflow 2 and 3 compatibility coverage.
@@ -63,7 +26,8 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Fixed
 
-- Studio prepares only data used by prediction and XAI views, avoiding browser memory exhaustion from serialized intermediate artifacts; diagnostics now show errors without raw pipeline dumps.
+- Studio keeps recorded and uploaded video in sync with playback, preserves current selections during navigation, and drops results from superseded inputs.
+- Studio transfers only the data used by the views and distinguishes XAI modalities and independent regression outputs.
 - Corrected multidimensional XAI mask handling and package namespace/plugin registration conflicts when examples are installed together.
 
 ## [0.3.2] - 2026-11-27

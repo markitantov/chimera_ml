@@ -1,10 +1,6 @@
 # Chimera ML Studio
 
-During inference, the header shows an active step. Parallel steps rotate in place. The line under the header shows the share of DAG nodes that have completed and merged. It can reach 100% while Studio prepares the results. It does not estimate remaining time.
-
-Step names use the exact DAG node ID and the selected plugin’s optional `steps.<id>` translation. Shared labels for built-in steps use the registry name. Studio loads the translations before inference, so switching language relabels the active step during the run.
-
-Studio is the optional Gradio interface for existing Chimera ML inference pipelines. It runs the selected YAML and displays predictions and XAI artifacts alongside the source video. It does not train models or generate extra unimodal predictions.
+Studio is the optional Gradio interface for running installed Chimera ML inference pipelines and viewing predictions and XAI alongside the source video.
 
 ## Demo videos
 
@@ -12,7 +8,7 @@ If the selected task provides samples, open **Demo videos** below the player and
 
 The ORAGEN and Affective States Recognition packages each include five demo clips with frame previews. Install either example to use its gallery. Ambivalence Recognition has no packaged demo clips.
 
-The example galleries read video/JPEG pairs with matching stems from `samples/demo/` in each example. Keep the selection to five pairs.
+To replace a bundled clip in an example checkout, replace its video and JPEG in `samples/demo/` with a new pair sharing the same stem, then rebuild and reinstall the example. MP4, MOV and JPG files in that directory are included by package-data glob patterns. The plugin discovers videos in filename order and locates previews via `importlib.resources` after installation. Cards display only still frames and Studio loads only the selected video. The five-clip selection applies to these examples.
 
 ## Quick Start
 
@@ -56,7 +52,7 @@ This path is for a new user who wants to run the supplied models in Studio. The 
 
 ### Custom configurations and development
 
-Explicit `--config-path` options replace automatic discovery and preserve their order. `--search-root` adds recursive local `inference.yaml` discovery to installed tasks. Identical configurations appear once. These options are optional for installed examples:
+Explicit `--config-path` options replace automatic discovery and preserve their order. `--search-root` adds recursive local `inference.yaml` discovery to installed tasks. Studio skips local copies that duplicate an installed configuration. Distinct installed packages can expose identical YAML as separate tasks. These options are optional for installed examples:
 
 ```bash
 chimera-ml studio --config-path /absolute/path/to/custom.yaml
@@ -89,9 +85,9 @@ inference.
 
 The compact header contains configuration, device, Run inference, status, and theme/language controls. EN is the default; RU changes interface labels without translating model outputs or transcription. The header shows why inference is unavailable or failed. Open **Details** for the full error or discovery diagnostics. **Run inference** becomes available after a task is selected and the video file is ready.
 
-View analysis and Back to overview switch between the video/results and analysis areas. The header and navigation footer remain available during scrolling; playback and analysis selections are preserved.
+**View analysis** and **Back to overview** animate the transition between the two screens. The header and video navigation stay available. Playback and analysis selections are preserved.
 
-Before the first successful result, Overview centers the video for upload, webcam capture, and playback. Analysis becomes available when the current selection has results. Click the footer thumbnail to enlarge the current frame while continuing to use the playback controls. Close the preview with Escape, its close button, the thumbnail, or a click outside the image in the workspace.
+In Overview, choose **Upload** for a file or **Webcam** to record. Grant the browser access to the camera and microphone, start recording, then stop to prepare the resulting file and waveform. Choose **Auto**, **CPU**, or **CUDA** before running. Auto uses CUDA when available and CPU otherwise. Before the first successful result, Overview centers the video. Analysis becomes available when the current selection has results. Click the footer thumbnail to enlarge the current frame while continuing to use the playback controls. Close the preview with Escape, its close button, the thumbnail, or a click outside the image in the workspace.
 
 | Area or control | Meaning |
 | --- | --- |
@@ -107,6 +103,8 @@ Before the first successful result, Overview centers the video for upload, webca
 Select a segment to seek its start. An overlapping raw window remains selected while playback is within it. Display numbering does not change sample IDs. The two tabs, language and theme preserve selection, outputs, playback position and zoom; no navigation action reruns inference.
 
 Studio transfers only prediction cards, temporal predictions and XAI, displayed transcription, and a compact audio envelope. Internal pipeline artifacts, feature tensors and raw audio are not serialized or retained in Studio results or session state. XAI deltas retain their signed score units; missing interventions are not shown as zero contributions.
+
+During inference, the header shows an active DAG step and rotates labels when multiple steps run in parallel. The progress bar counts successfully merged nodes and can reach 100% while Studio prepares the display. Switch languages to relabel the active step. If you change the input during a run, Studio discards its stale result and waits for the previous run to finish. Refreshing the page starts a fresh Studio session.
 
 ## Exact temporal aggregation
 
@@ -135,7 +133,7 @@ The existing [`XAIStep`](../user-guide/xai.md) wraps a callback-capable predicti
 
 By default XAI compares `ModelOutput.preds`, which may contain **logits**, **probabilities**, or **regression scores** depending on the model. Logit deltas are not probability changes. ORAGEN's age XAI is a pre-sigmoid score delta, not years, even though its displayed age prediction is in years. Affective States XAI uses emotion/sentiment logits while its prediction charts display probabilities.
 
-Optional `output_metadata` maps flattened output keys (for example `"0"`, `"1"`) to `task`, `label`, `unit`, and `semantics`. This labels existing scores; it does not transform them. Without metadata, Studio displays generic names/unspecified units. Explicit `sample_id` values link XAI samples to their temporal records; array positions are never a reliable temporal join.
+Optional `output_metadata` maps flattened output keys (for example `"0"`, `"1"`) to `task`, `label`, `unit`, and `semantics`. Use `class_id` for indexed classification scores to link them to the task’s semantic class ID. This labels existing scores; it does not transform them. Without metadata, Studio displays generic names/unspecified units. Explicit `sample_id` values link XAI samples to their temporal records; array positions are never a reliable temporal join.
 
 ## Integrating your pipeline
 
@@ -144,18 +142,19 @@ Use the existing [custom prediction step API](custom-steps.md) and [plugin entry
 For an overview, publish JSON-compatible prediction values. To get a useful timeline, include real times in seconds in `predictions["windows"]` or `predictions["segments"]`, for example:
 
 ```python
-ctx.set_artifact("predictions", {
-    "temperature": 18.5,
-    "windows": [
-        {"sample_id": "window-0", "start": 0.0, "end": 2.0, "temperature": 18.0},
-        {"sample_id": "window-1", "start": 1.0, "end": 3.0, "temperature": 19.0},
-    ],
-    "output_metadata": {
-        "temperature": {
-            "task": "Temperature", "label": "Temperature", "unit": "°C", "semantics": "regression"
-        }
+ctx.set_artifact(
+    "predictions",
+    {
+        "temperature": 18.5,
+        "windows": [
+            {"sample_id": "window-0", "start": 0.0, "end": 2.0, "temperature": 18.0},
+            {"sample_id": "window-1", "start": 1.0, "end": 3.0, "temperature": 19.0},
+        ],
+        "output_metadata": {
+            "temperature": {"task": "Temperature", "label": "Temperature", "unit": "°C", "semantics": "regression"}
+        },
     },
-})
+)
 ```
 
 `start_sec`/`end_sec` are also recognized; `time_sec`/`timestamp` represent point predictions. A nested classification output such as `{"emotion": {"probabilities": {"happy": 0.7, "sad": 0.3}}}` is recognized as a probability vector. Metadata keys address flattened output names, such as `emotion.happy`. Times must be finite, nonnegative, and ordered. Do not fabricate temporal positions for global predictions.

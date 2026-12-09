@@ -58,13 +58,15 @@ The builder/pipeline rejects missing dependencies, self-dependencies, duplicate 
 
 ## Observing pipeline execution
 
-Pass an optional keyword-only callback to `InferencePipeline.run`. The immutable `InferenceProgress` snapshot contains `total`, `completed`, and `active_steps`, a tuple of active node IDs in configuration order. The first snapshot has zero completed nodes. Worker threads report start and exit, and the scheduler increments completion only after a successful merge. Callbacks for one run are serialized across scheduler and worker threads. Keep them brief and thread-safe across independent runs. Ordinary observer exceptions are logged without replacing inference or merge errors. Steps and CLI callers can continue using `run(ctx)`.
+Pass an optional keyword-only callback to `InferencePipeline.run`. The immutable `InferenceProgress` snapshot contains `total`, `completed`, and `active_steps`, a tuple of active node IDs in configuration order. The first snapshot has zero completed nodes. Worker threads report start and exit, and the scheduler increments completion only after a successful merge. Callbacks for one run are serialized across scheduler and worker threads. Keep them brief and thread-safe across independent runs. Ordinary observer exceptions are logged without replacing inference or merge errors. A failed step or merge does not increase the completed count. Snapshots report changes in scheduler state, so they carry neither elapsed times nor an estimated time remaining. An observer does not control cancellation. Steps and CLI callers can continue using `run(ctx)`.
 
 ```python
 from chimera_ml.inference import InferenceProgress, build_inference_pipeline
 
+
 def report(progress: InferenceProgress) -> None:
     print(progress.completed, progress.total, progress.active_steps)
+
 
 result = build_inference_pipeline(config).run(context, progress_callback=report)
 ```

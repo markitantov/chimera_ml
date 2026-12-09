@@ -15,14 +15,11 @@ pip install chimera-ml
 ```bash
 pip install "chimera-ml[studio]"
 chimera-ml studio
-chimera-ml studio --help
 ```
 
 См. [установку](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/getting-started/installation.md) и [руководство Studio](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/inference/studio.md).
 
 Готовые задачи inference требуют отдельной установки example plugins (ORAGEN, Affective States Recognition или Ambivalence Recognition). Команда `chimera-ml studio` автоматически обнаруживает их конфигурации; см. быстрый старт Studio в документации.
-
-Ambivalence Recognition предоставляет четырёхмодальный inference, XAI и поддержку Studio. Из локального checkout установите плагин в editable-режиме командой `python -m pip install -e "./examples/ambivalence_recognition[inference]"`. После публикации тега `v0.4.0` используйте `python -m pip install "chimera-ml-ambivalence-recognition[inference] @ git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/ambivalence_recognition"`; опубликованные checkpoints доступны в [репозитории TOMAR на Hugging Face](https://huggingface.co/markitantov/TOMAR). Реализация следует [статье TOMAR](https://openreview.net/pdf?id=mdHET3onT2); пример документирует inference и не предоставляет готового сценария обучения.
 
 ## Документация
 

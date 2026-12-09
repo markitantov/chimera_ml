@@ -81,7 +81,7 @@ face detection, audio/video/text feature extraction, checkpoint-backed fusion,
 and JSON output.
 
 ~~~bash
-chimera-ml inference   --input examples/affective_states_recognition/samples/01_neutral_neutral_cmumosei.mp4   --output prediction.json   --config-path examples/affective_states_recognition/configs/inference.yaml   --work-dir runs/affective
+chimera-ml inference   --input examples/affective_states_recognition/samples/demo/07_neutral_neutral_cmumosei.mp4   --output prediction.json   --config-path examples/affective_states_recognition/configs/inference.yaml   --work-dir runs/affective
 ~~~
 
 The configured pipeline resolves emoaffectnet and lefsa into

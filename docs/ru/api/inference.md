@@ -31,6 +31,8 @@
 
 ::: chimera_ml.inference.pipeline.InferencePipeline
 
+::: chimera_ml.inference.pipeline.InferenceProgress
+
 ## Функции построения и вспомогательные функции
 
 Используйте `build_inference_step` для одного шага, построенного через реестр, и
@@ -88,3 +90,18 @@ JSON записывают или печатают артефакт `predictions`
 Канонические `<modality>_mask` имеют форму `[B]`.
 `ambivalence_recognition_fusion_step` предоставляет `on_prediction(model, batch, output)`
 для встроенного XAI. См. [описание примера](../user-guide/inference.md#ambivalence-recognition).
+
+
+## Объявления Studio {#studio-declarations}
+
+См. [разработку плагинов](../extending/plugins.md#studio-plugin-configuration).
+
+::: chimera_ml.studio.config.StudioConfig
+
+::: chimera_ml.studio.config.TaskSpec
+
+::: chimera_ml.studio.config.TaskType
+
+::: chimera_ml.studio.config.ModalitySpec
+
+::: chimera_ml.studio.config.SampleSpec

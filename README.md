@@ -15,14 +15,11 @@ pip install chimera-ml
 ```bash
 pip install "chimera-ml[studio]"
 chimera-ml studio
-chimera-ml studio --help
 ```
 
 See the [installation guide](https://chimera-ml.readthedocs.io/en/latest/getting-started/installation/) and [Studio guide](https://chimera-ml.readthedocs.io/en/latest/inference/studio/).
 
 Ready inference tasks require separately installed example plugins (ORAGEN, Affective States Recognition, or Ambivalence Recognition). Their packaged configurations are discovered automatically by `chimera-ml studio`; see the Studio Quick Start in the documentation.
-
-Ambivalence Recognition provides four-modality inference, XAI, and Studio support. From a local checkout, install it editable with `python -m pip install -e "./examples/ambivalence_recognition[inference]"`. After the `v0.4.0` tag is published, use `python -m pip install "chimera-ml-ambivalence-recognition[inference] @ git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/ambivalence_recognition"`; its published checkpoints are available in the [TOMAR Hugging Face repository](https://huggingface.co/markitantov/TOMAR). The implementation follows the [TOMAR paper](https://openreview.net/pdf?id=mdHET3onT2); this example documents inference and does not provide a ready-made training workflow.
 
 ## Documentation
 

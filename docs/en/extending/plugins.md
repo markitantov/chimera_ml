@@ -34,6 +34,7 @@ where = ["src"]
 ```python
 from . import model
 
+
 def register() -> None:
     # Importing model executes the registry decorator.
     return None
@@ -47,12 +48,15 @@ from torch import nn
 from chimera_ml.core import Batch, MODELS, ModelOutput
 from chimera_ml.models import BaseModel
 
+
 class PluginModel(BaseModel):
     def __init__(self, input_dim: int, output_dim: int = 1):
         super().__init__()
         self.head = nn.Linear(input_dim, output_dim)
+
     def forward(self, batch: Batch) -> ModelOutput:
         return ModelOutput(preds=self.head(batch.inputs["features"]))
+
 
 @MODELS.register("plugin_model")
 def plugin_model(**params):
@@ -71,91 +75,121 @@ Then use `model: {name: plugin_model, params: {input_dim: 16, output_dim: 2}}`. 
 
 ## Studio plugin configuration
 
-Keep registration and Studio metadata in one lightweight module. Plugins with separate declarations remain supported.
+This example registers one inference step and packages a YAML file. Put these files in a directory called `weather-example`.
 
 ```text
-example/
-  configs/
-    inference.yaml
-  src/
-    example/
-      plugin.py
-  pyproject.toml
+weather-example/
+├── pyproject.toml
+└── src/weather_example/
+    ├── __init__.py  # empty
+    ├── plugin.py
+    └── inference.yaml
 ```
+
+`pyproject.toml`
 
 ```toml
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "weather-example"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["chimera-ml>=0.4.0"]
+
 [project.entry-points."chimera_ml.plugins"]
-weather = "example.plugin:register"
+weather_example = "weather_example.plugin:register"
 
 [project.entry-points."chimera_ml.inference_configs"]
-weather = "example.plugin:get_studio_config"
+weather_example = "weather_example.plugin:get_studio_config"
 
-[tool.setuptools.package-dir]
-"example.configs" = "configs"
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.setuptools.package-data]
-"example.configs" = ["inference.yaml"]
-example = ["media/demo.mp4", "media/demo.jpg"]
+weather_example = ["inference.yaml"]
 ```
+
+`src/weather_example/plugin.py`
 
 ```python
 from __future__ import annotations
 
-from importlib import import_module
 from importlib.resources import files
-
 from typing import TYPE_CHECKING
 
+from chimera_ml.core import INFERENCE_STEPS
+
 if TYPE_CHECKING:
+    from chimera_ml.inference import InferenceContext
     from chimera_ml.studio import StudioConfig
 
 
+class ReadTemperatureStep:
+    def run(self, ctx: InferenceContext) -> InferenceContext:
+        ctx.set_artifact("predictions", {"temperature": 18.5})
+        return ctx
+
+
 def register() -> None:
-    import_module("example.inference_steps")
+    INFERENCE_STEPS.register("weather_read_temperature_step")(ReadTemperatureStep)
+
 
 def get_studio_config() -> StudioConfig:
-    from chimera_ml.studio import ModalitySpec, SampleSpec, StudioConfig, TaskSpec, TaskType
+    from chimera_ml.studio import StudioConfig, TaskSpec, TaskType
 
-    media = files("example").joinpath("media")
     return StudioConfig(
-        inference_config=files("example.configs").joinpath("inference.yaml"),
-        tasks=[TaskSpec("weather", TaskType.CLASSIFICATION, ["clear", "rain"])],
-        modalities=[ModalitySpec("barometer")],
+        inference_config=files("weather_example").joinpath("inference.yaml"),
+        tasks=[TaskSpec("temperature", TaskType.REGRESSION, unit="°C")],
+        modalities=[],
         translations={
             "en": {
                 "name": "Weather station",
-                "tasks.weather": "Weather",
-                "steps.measure_weather": "Measuring weather",
+                "tasks.temperature": "Temperature",
+                "steps.read_temperature": "Reading temperature",
             },
             "ru": {
                 "name": "Метеостанция",
-                "tasks.weather": "Погода",
-                "steps.measure_weather": "Измерение погоды",
-                "tasks.weather.classes.clear": "Ясно",
-                "tasks.weather.classes.rain": "Дождь",
+                "tasks.temperature": "Температура",
+                "steps.read_temperature": "Чтение температуры",
             },
         },
-        samples=[SampleSpec("demo_01", media / "demo.mp4", media / "demo.jpg")],
     )
 ```
 
-Studio accepts a typed `get_studio_config() -> StudioConfig` factory, a direct `STUDIO_CONFIG` declaration, and the legacy two-item `INFERENCE_CONFIG` pair. Imports and the factory should leave model construction and media reads to the operations that need them.
+`src/weather_example/inference.yaml`
 
-`SampleSpec(id, video, preview=None)` accepts local `Path` or packaged `Traversable` resources. IDs are unique within a configuration and separate from inference sample IDs. Cards display the still image with a shared accessible label. Set `samples=[]` for tasks without a gallery. Include only media approved for redistribution in plugin packages. For previews, supply small JPEG, PNG, or WebP stills from the actual clips (up to 256 KiB each). The gallery loads only the provided stills and opens the complete video on selection.
-
-Use `steps.<id>` for the exact top-level ID in the inference YAML. The explicit `id` takes precedence over `name`, so two nodes using the same registry step can have different labels. Studio uses the registry name for the shared translation of a built-in step. The example uses a top-level node named `measure_weather`.
-
-Package the YAML resource, register its inference steps under `chimera_ml.plugins`, and install the plugin in the environment where Studio runs. The configured pipeline produces numerical results. For a mixed configuration, append `TaskSpec("temperature", TaskType.REGRESSION, unit="celsius")` to the task list and emit that quantity from the pipeline.
-
-Task and modality IDs are case-sensitive and unique. Class IDs are unique within each task. IDs must be nonempty and cannot contain dots. Regression has no classes. Declare a unit only when known and keep it consistent with inference. Predictions and XAI share the same source `task` in output metadata. XAI metadata for indexed classification outputs also supplies `class_id`. Keep tensor indices and values intact.
-
-The flat translation keys are `name`, `tasks.<id>`, `tasks.<id>.classes.<id>`, `modalities.<id>`, and `steps.<id>`. Studio tries the current plugin locale, the current shared locale, the English plugin entry, the English shared entry, and a readable fallback. Class translations are task-scoped. Invalid optional translations generate diagnostics. The original `INFERENCE_CONFIG = (display_name, resource_path)` pair and local YAML remain supported.
-Use the original modality IDs in both lists and translation keys. Plugin labels take precedence over shared labels.
-
-```python
-modalities = [ModalitySpec(id="a_features")]
-translations = {
-    "en": {"modalities.a_features": "Audio"},
-    "ru": {"modalities.a_features": "Аудио"},
-}
+```yaml
+pipeline:
+  name: weather_example
+steps:
+  - id: read_temperature
+    name: weather_read_temperature_step
+  - name: print_json_predictions_step
 ```
+
+Install the package from its parent directory into an environment that already has Chimera ML 0.4.0 with the Studio extra. Start Studio from any directory. Select **Weather station**, upload a video and run inference. The example returns a fixed temperature to demonstrate the integration.
+
+```bash
+python -m pip install ./weather-example
+chimera-ml plugins list
+chimera-ml registry list --type inference_steps
+chimera-ml studio
+```
+
+The `chimera_ml.plugins` group loads registration callables. The `chimera_ml.inference_configs` group accepts a factory returning `StudioConfig`, a direct `STUDIO_CONFIG` object, or the legacy `INFERENCE_CONFIG = (display_name, yaml_resource)` pair. These names are conventions for entry-point targets. A plugin can put registration and configuration in separate modules. Keep discovery lightweight and construct models during inference.
+
+| Declaration | Inputs |
+| --- | --- |
+| `StudioConfig` | `inference_config`, `tasks`, `modalities`, optional `translations` and `samples` |
+| `TaskSpec` | `id`, `type` (`TaskType.CLASSIFICATION` or `TaskType.REGRESSION`), optional `classes` and `unit` |
+| `ModalitySpec` | `id` |
+| `SampleSpec` | `id`, `video`, optional `preview` |
+
+Task and modality IDs are case-sensitive and unique in their lists. Class IDs are unique within a task. These IDs are nonempty and cannot contain dots. Regression tasks can declare a unit. Classification tasks can declare class IDs. Match these IDs to the pipeline's prediction and XAI metadata. See the [API reference](../api/inference.md#studio-declarations).
+
+Use `name`, `tasks.<id>`, `tasks.<id>.classes.<id>`, `modalities.<id>`, and `steps.<id>` as flat translation keys. For a step, use the exact top-level DAG node ID, which is its explicit YAML `id` when present and its registry `name` otherwise. Here the translation key is `steps.read_temperature`. The usual order is current plugin locale, current shared locale, English plugin, English shared, then the supplied display fallback. Shared step labels resolve by built-in registry name. The configuration selector uses the localized plugin `name`, falling back to the discovered label. Unknown or invalid translation entries produce diagnostics.
+
+Use a filesystem `Path` for the YAML, such as the path returned by `files()` in an installed wheel. For optional gallery media, use `Path` or resource `Traversable` objects from `importlib.resources`. Sample IDs identify cards within a configuration and are independent of inference `sample_id` values. Include small JPEG, PNG, or WebP previews (up to 256 KiB) and videos you are allowed to distribute. Studio uses common localized accessible labels for the cards. With no samples, the gallery is hidden. See [the demo gallery guide](../inference/studio.md#demo-videos) for the maintained examples.
