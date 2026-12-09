@@ -8,7 +8,7 @@ The normalized sum is passed to the prediction layer.
 
 ## Constructor
 
-~~~python
+~~~text
 TOMARFusionModel(
     input_dims: dict[str, int],
     shared_dim: int,

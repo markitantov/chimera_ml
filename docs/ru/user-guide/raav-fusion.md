@@ -10,7 +10,7 @@ RAAVFusionModel выполняет покадровое слияние с уто
 
 ## Конструктор
 
-~~~python
+~~~text
 RAAVFusionModel(
     input_dims: dict[str, int],
     shared_dim: int,

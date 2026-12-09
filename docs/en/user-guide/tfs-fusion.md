@@ -11,7 +11,7 @@ arithmetically and passed through Linear, BatchNorm, and Tanh before prediction.
 
 ## Constructor
 
-~~~python
+~~~text
 TFSFusionModel(
     input_dims: dict[str, int],
     shared_dim: int,

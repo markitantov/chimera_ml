@@ -6,10 +6,12 @@ Subclass `BaseCallback` and implement only the lifecycle hooks you need: `on_fit
 from chimera_ml.callbacks.base import BaseCallback
 from chimera_ml.core import CALLBACKS
 
+
 class LogLearningRate(BaseCallback):
     def on_epoch_end(self, trainer, epoch, logs):
         lr = trainer.optimizer.param_groups[0]["lr"]
         self._info(trainer, f"epoch={epoch} lr={lr}")
+
 
 @CALLBACKS.register("log_learning_rate_callback")
 def log_learning_rate_callback():

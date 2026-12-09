@@ -38,8 +38,7 @@ Batch(inputs={"text": torch.randn(8, 768)}, targets=torch.randint(0, 3, (8,)))
 Batch(
     inputs={"audio": torch.randn(4, 12, 80), "video": torch.randn(4, 12, 512)},
     targets=torch.randn(4, 2),
-    masks={"audio_mask": torch.tensor([1, 1, 0, 1]),
-           "audio_temporal_mask": torch.ones(4, 12, dtype=torch.bool)},
+    masks={"audio_mask": torch.tensor([1, 1, 0, 1]), "audio_temporal_mask": torch.ones(4, 12, dtype=torch.bool)},
 )
 
 # Unlabeled inference

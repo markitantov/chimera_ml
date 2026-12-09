@@ -5,6 +5,7 @@
 ```python
 from chimera_ml.core import MODELS
 
+
 @MODELS.register("my_model")
 def my_model(*, hidden_dim: int = 128):
     return MyModel(hidden_dim=hidden_dim)

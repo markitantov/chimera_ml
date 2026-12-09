@@ -94,6 +94,7 @@ my_inference_plugin = "my_inference_plugin:register"
 # my_inference_plugin/__init__.py
 from . import steps
 
+
 def register():
     return None
 ```

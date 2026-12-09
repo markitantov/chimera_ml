@@ -5,6 +5,7 @@ The public registries are `MODELS`, `LOSSES`, `METRICS`, `OPTIMIZERS`, `SCHEDULE
 ```python
 from chimera_ml.core import MODELS
 
+
 @MODELS.register("my_model")
 def my_model(*, input_dim: int, output_dim: int = 1):
     return MyModel(input_dim, output_dim)

@@ -50,10 +50,12 @@ val_loaders = module.val_dataloader()  # mapping сохраняется
 
 ```python
 collate = masking_collate(pad_sequences=True, pad_value=-1.0)
-batch = collate([
-    {"inputs": {"audio": torch.ones(3, 4)}, "targets": torch.tensor([1.0])},
-    {"inputs": {"audio": torch.ones(1, 4)}, "targets": torch.tensor([2.0])},
-])
+batch = collate(
+    [
+        {"inputs": {"audio": torch.ones(3, 4)}, "targets": torch.tensor([1.0])},
+        {"inputs": {"audio": torch.ones(1, 4)}, "targets": torch.tensor([2.0])},
+    ]
+)
 # audio [2, 3, 4], audio_mask [2], sequence_mask [2, 3]
 ```
 
@@ -63,10 +65,12 @@ batch = collate([
 
 ```python
 collate = multimodal_sequence_collate()
-batch = collate([
-    {"inputs": {"audio": torch.ones(2, 4), "video": torch.ones(3, 6)}},
-    {"inputs": {"audio": torch.ones(1, 4)}},
-])
+batch = collate(
+    [
+        {"inputs": {"audio": torch.ones(2, 4), "video": torch.ones(3, 6)}},
+        {"inputs": {"audio": torch.ones(1, 4)}},
+    ]
+)
 # audio [2,2,4], audio_mask [1,1], audio_temporal_mask [2,2]
 # video [2,3,6], video_mask [1,0], video_temporal_mask [2,3]
 ```

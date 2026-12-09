@@ -9,7 +9,7 @@ every frame. The result remains a sequence.
 
 ## Constructor
 
-~~~python
+~~~text
 RAAVFusionModel(
     input_dims: dict[str, int],
     shared_dim: int,
