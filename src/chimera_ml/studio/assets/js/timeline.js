@@ -28,12 +28,7 @@
   progressBar.setAttribute('role', 'progressbar');
   progressBar.setAttribute('aria-valuemin', '0');
   stage.append(progressBar);
-  const operations = ['resolve_checkpoints', 'extract_audio_features', 'extract_image_features',
-    'extract_audio', 'face_detection', 'transcribe_segments', 'xai', 'aggregate_predictions'];
-  const stepName = id => {
-    const operation = operations.find(name => id === name + '_step' || id.endsWith('_' + name + '_step'));
-    return operation ? t('progress.' + operation) : id.replace(/_step$/, '').replaceAll('_', ' ').trim().replace(/^./, c => c.toUpperCase());
-  };
+  const configSteps = JSON.parse(shell.querySelector('[data-config-steps]').dataset.configSteps);
   // Gradio's CSS scoper drops @supports blocks.
   const textClip = CSS.supports('background-clip', 'text') || CSS.supports('-webkit-background-clip', 'text');
   let progressKey, rotation, currentStep, progressRevision;
@@ -68,7 +63,7 @@
 
     const total = Number(step?.dataset.total) || 0;
     const completed = Number(step?.dataset.completed) || 0;
-    progressBar.setAttribute('aria-label', t('progress.label'));
+    progressBar.setAttribute('aria-label', t('status.inference_progress'));
     if (total) {
       progressBar.setAttribute('aria-valuemax', String(total));
       progressBar.setAttribute('aria-valuenow', String(completed));
@@ -80,8 +75,12 @@
     if (!step) return;
 
     if (advance) currentStep = active[(active.indexOf(currentStep) + 1) % active.length];
+    const [translations = {}, names = {}] = configSteps[Number(status.dataset.configIndex)] || [];
+    const stepName = id => display('steps', id,
+      id.replace(/_step$/, '').replaceAll('_', ' ').trim().replace(/^./, c => c.toUpperCase()) || id,
+      'steps.' + (Object.hasOwn(names, id) ? names[id] : id), translations);
     const label = (currentStep && stepName(currentStep)) ||
-      t(total === completed && total ? 'progress.results' : 'progress.preparing');
+      t(total === completed && total ? 'status.preparing_results' : 'status.preparing_inference');
     active.forEach(id => seenSteps.add(id));
     const sizes = [...seenSteps].map(stepName);
     const signature = JSON.stringify([key, label, sizes]);

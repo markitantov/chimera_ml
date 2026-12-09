@@ -37,6 +37,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
     empty_waveform = {"peaks": [], "status": "Upload a video to inspect its audio track."}
 
     available = {path for _, path in choices}
+    config_indexes = {path: index for index, (_, path) in enumerate(choices)}
     english = load_studio_locales()["en"]
 
     def render_status(
@@ -46,13 +47,14 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         *,
         progress: InferenceProgress | None = None,
         revision: int = 0,
+        config_index: int = -1,
     ) -> str:
         key = "status." + {
             "waiting": "waiting_for_video",
             "select": "select_an_inference_task",
             "unavailable": "no_inference_tasks_installed",
             "preparing": "preparing_video",
-            "running": "running_inference",
+            "running": "preparing_inference",
             "previous_run": "previous_run_active",
             "complete": "inference_complete",
         }.get(phase, phase)
@@ -72,6 +74,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 "diagnostics": diagnostics,
                 "progress": progress,
                 "revision": revision,
+                "config_index": config_index,
             },
         )
 
@@ -130,7 +133,13 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
 
         session["running"] = True
         try:
-            yield gr.skip(), gr.skip(), render_status("running", revision=revision), gr.update(interactive=False)
+            config_index = config_indexes[config_path]
+            yield (
+                gr.skip(),
+                gr.skip(),
+                render_status("running", revision=revision, config_index=config_index),
+                gr.update(interactive=False),
+            )
             with ThreadPoolExecutor(max_workers=1, thread_name_prefix="studio-inference") as executor:
                 events: SimpleQueue[InferenceProgress | None] = SimpleQueue()
                 display_metadata = metadata.get(config_path, {})
@@ -151,7 +160,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                     yield (
                         gr.skip(),
                         gr.skip(),
-                        render_status("running", progress=progress, revision=revision),
+                        render_status("running", progress=progress, revision=revision, config_index=config_index),
                         gr.skip(),
                     )
 
@@ -214,7 +223,13 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                                 ]
                                 for label, path in choices
                             ]
-                        )
+                        ),
+                        "config_steps": json.dumps(
+                            [
+                                [metadata.get(path, {}).get(key, {}) for key in ("step_translations", "step_names")]
+                                for _, path in choices
+                            ]
+                        ),
                     },
                 ),
                 elem_id="studio-brand",

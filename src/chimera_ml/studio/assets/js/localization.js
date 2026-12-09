@@ -2,11 +2,11 @@
 function createStudioLocalization(shell, state, resources) {
   const t = key => resources[state.language][key] ?? resources.en[key] ?? key;
   const pretty = name => String(name).replaceAll('_', ' ').replace(/^./, c => c.toUpperCase());
-  const display = (category, id, fallback, localeKey) => {
+  const display = (category, id, fallback, localeKey, translations = state.data?.translations) => {
     const key = category + '.' + id;
-    return state.data?.translations?.[state.language]?.[key]
+    return translations?.[state.language]?.[key]
       ?? (localeKey ? resources[state.language][localeKey] : undefined)
-      ?? state.data?.translations?.en?.[key]
+      ?? translations?.en?.[key]
       ?? (localeKey ? resources.en[localeKey] : undefined)
       ?? fallback;
   };

@@ -1,11 +1,11 @@
 import sys
 
 from chimera_ml.cli import app as chimera_main
-from oragen import oragen_plugin
+from oragen import plugin
 
 
 def main() -> None:
-    oragen_plugin.register()
+    plugin.register()
     chimera_main(sys.argv[1:])
 
 

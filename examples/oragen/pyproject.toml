@@ -31,13 +31,13 @@ Homepage = "https://smil-spcras.github.io/ORAGEN/"
 Paper = "https://doi.org/10.1016/j.eswa.2025.127473"
 
 [project.entry-points."chimera_ml.plugins"]
-oragen = "oragen.oragen_plugin:register"
+oragen = "oragen.plugin:register"
 
 [tool.setuptools]
 package-dir = {"" = "src", "oragen.configs" = "configs"}
 
 [project.entry-points."chimera_ml.inference_configs"]
-oragen = "oragen.studio_config:STUDIO_CONFIG"
+oragen = "oragen.plugin:STUDIO_CONFIG"
 
 [tool.setuptools.package-data]
 "oragen.configs" = ["inference.yaml"]

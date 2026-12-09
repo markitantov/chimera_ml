@@ -18,7 +18,7 @@ def oragen_modules(monkeypatch):
     package_path = Path(oragen_package.__file__).resolve()
     if package_path.is_relative_to(EXAMPLE / "src"):
         monkeypatch.syspath_prepend(str(EXAMPLE / "src"))
-    from oragen.oragen_plugin import register
+    from oragen.plugin import register
 
     register()
     from oragen.inference.fusion import FusionStep

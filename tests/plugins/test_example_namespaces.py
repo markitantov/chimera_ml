@@ -2,6 +2,7 @@
 
 import ast
 import tomllib
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
 import yaml
@@ -29,7 +30,8 @@ def test_example_packages_and_imports_are_isolated():
             assert metadata["tool"]["setuptools"]["package-dir"][f"{name}.configs"] == "configs"
 
         entrypoint = metadata["project"]["entry-points"]["chimera_ml.plugins"][name]
-        assert entrypoint == f"{namespace}.{name}_plugin:register"
+        module = f"{name}_plugin" if name == "va_estimation" else "plugin"
+        assert entrypoint == f"{namespace}.{module}:register"
         assert "py-modules" not in metadata["tool"]["setuptools"]
         package = project / "src" / namespace
         local_names = {path.stem for path in package.iterdir()}
@@ -82,7 +84,8 @@ def test_example_inference_keys_are_disjoint_and_configs_resolve():
 def test_example_dynamic_registration_targets_exist_in_named_package():
     for name in EXAMPLE_PACKAGES:
         source_root = EXAMPLES / name / "src"
-        plugin = source_root / name / f"{name}_plugin.py"
+        module = f"{name}_plugin" if name == "va_estimation" else "plugin"
+        plugin = source_root / name / f"{module}.py"
         tree = ast.parse(plugin.read_text())
         modules = next(
             ast.literal_eval(node.value)
@@ -104,7 +107,33 @@ def test_packaged_studio_tasks_have_one_canonical_configuration():
             assert not entries
             continue
 
-        assert entries == {name: f"{name}.studio_config:STUDIO_CONFIG"}
+        assert entries == {name: f"{name}.plugin:STUDIO_CONFIG"}
         assert metadata["tool"]["setuptools"]["package-data"][f"{name}.configs"] == ["inference.yaml"]
         assert (project / "configs" / "inference.yaml").is_file()
         assert not (project / "src" / name / "configs" / "inference.yaml").exists()
+
+
+def test_example_step_labels_cover_exact_dag_ids_in_both_languages():
+    locales = Path(__file__).resolve().parents[2] / "src/chimera_ml/studio/assets/locales"
+    builtin_names = {
+        "resolve_checkpoints_step",
+        "xai_step",
+        "write_json_predictions_step",
+        "print_json_predictions_step",
+    }
+    for language in ("en", "ru"):
+        common = yaml.safe_load((locales / f"{language}.json").read_text())
+        assert {k.removeprefix("steps.") for k in common if k.startswith("steps.")} == builtin_names
+        assert not any(key.startswith("progress.") for key in common)
+        for name in set(EXAMPLE_PACKAGES) - {"va_estimation"}:
+            project = EXAMPLES / name
+            config = yaml.safe_load((project / "configs/inference.yaml").read_text())
+            spec = spec_from_file_location(f"{name}_studio_fixture", project / "src" / name / "plugin.py")
+            module = module_from_spec(spec)
+            spec.loader.exec_module(module)
+            assert callable(module.register)
+            steps = module.STUDIO_CONFIG.translations[language]
+            translated = {key.removeprefix("steps.") for key in steps if key.startswith("steps.")}
+            assert translated == {
+                step.get("id", step["name"]) for step in config["steps"] if step["name"] not in builtin_names
+            }

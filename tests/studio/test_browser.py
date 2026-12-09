@@ -5,9 +5,9 @@ import json
 import math
 import os
 import re
-import runpy
 import subprocess
 import time
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from threading import Event
 
@@ -158,8 +158,9 @@ def workspace(tmp_path_factory):
     calls = []
     delayed = {"started": Event(), "release": Event(), "finished": Event()}
     writer = "write_results_after_joining_every_parallel_artifact_producer_and_validating_outputs_step"
-    progress_gates = {name: Event() for name in ("resolve_checkpoints_step", "extract_audio_step", writer)}
+    progress_gates = {name: Event() for name in ("checkpoint_primary", "extract_audio_step", writer)}
     results["progress"] = copy.deepcopy(results["oragen"])
+    results["progress_other"] = results["progress"]
     results["delayed"] = copy.deepcopy(results["oragen"])
     results["failure"] = results["oragen"]
 
@@ -173,7 +174,7 @@ def workspace(tmp_path_factory):
             delayed["release"].wait(timeout=20)
             delayed["finished"].set()
 
-        if config_path == "progress":
+        if config_path in {"progress", "progress_other"}:
             from chimera_ml.inference import InferenceContext, InferencePipeline
             from chimera_ml.inference.pipeline import InferenceGraphNode
 
@@ -212,7 +213,10 @@ def workspace(tmp_path_factory):
     }
     plugin_metadata = {}
     for key, name in example_names.items():
-        spec = runpy.run_path(f"examples/{name}/src/{name}/studio_config.py")["STUDIO_CONFIG"]
+        module_spec = spec_from_file_location(f"{name}_studio_fixture", f"examples/{name}/src/{name}/plugin.py")
+        module = module_from_spec(module_spec)
+        module_spec.loader.exec_module(module)
+        spec = module.STUDIO_CONFIG
         plugin_metadata[key] = {
             "tasks": spec.tasks,
             "translations": spec.translations,
@@ -223,6 +227,27 @@ def workspace(tmp_path_factory):
         plugin_metadata[key] = copy.deepcopy(plugin_metadata["oragen"])
         for labels in plugin_metadata[key]["translations"].values():
             labels.pop("name", None)
+
+    plugin_metadata["progress"] = {
+        "step_names": {
+            "checkpoint_primary": "resolve_checkpoints_step",
+            "extract_audio_step": "resolve_checkpoints_step",
+        },
+        "step_translations": {
+            "en": {"steps.extract_audio_step": "Extracting audio"},
+            "ru": {"steps.extract_audio_step": "Извлечение аудио"},
+        },
+    }
+    plugin_metadata["progress_other"] = {
+        "step_names": plugin_metadata["progress"]["step_names"],
+        "step_translations": {
+            "en": {
+                "steps.checkpoint_primary": "Preparing partner checkpoints",
+                "steps.extract_audio_step": "Other source",
+            },
+            "ru": {"steps.checkpoint_primary": "Подготовка моделей партнёра"},
+        },
+    }
 
     plugin_metadata["station"] = {
         "translations": {
@@ -910,7 +935,7 @@ def test_pipeline_progress_rotates_and_ignores_stale_revision(browser_page, work
         expect(bar).to_have_attribute("aria-valuenow", "1")
         expect(step).to_have_text("Загрузка контрольных точек")
         expect(page.locator(".studio-step-exit")).to_have_count(0)
-        gates["resolve_checkpoints_step"].set()
+        gates["checkpoint_primary"].set()
         expect(preview).to_be_visible()
         assert page.locator("video").evaluate("v => !v.paused && v.currentTime > .1")
         expect(bar).to_have_attribute("aria-valuenow", "2")
@@ -946,6 +971,60 @@ def test_pipeline_progress_rotates_and_ignores_stale_revision(browser_page, work
     expect(page.locator("#studio-status")).to_have_attribute("data-phase", "waiting")
     expect(bar).to_be_hidden()
     expect(page.locator("#studio-overview-nav")).to_be_hidden()
+
+
+def test_step_localization_is_scoped_to_the_running_configuration(browser_page, workspace):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    run = page.locator("#studio-run")
+    step = page.locator("[data-current-step]")
+    bar = page.locator(".studio-inference-progress")
+    page.locator("#studio-config input").click()
+    page.get_by_role("option", name="progress_other", exact=True).click()
+    page.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["progress_other"]["input"])
+    expect(run).to_be_enabled()
+    gates = workspace[4]
+    for event in gates.values():
+        event.clear()
+
+    run.click()
+    try:
+        expect(step).to_have_text("Preparing partner checkpoints")
+        expect(bar).to_have_attribute("aria-valuenow", "0")
+        expect(page.locator("[data-studio-results-ready]")).to_have_count(0)
+        page.locator("[data-studio-language]").click()
+        expect(step).to_have_text("Подготовка моделей партнёра")
+        expect(bar).to_have_attribute("aria-valuenow", "0")
+        gates["checkpoint_primary"].set()
+        expect(step).to_have_text("Загрузка контрольных точек")
+        capture(page, "step-localization-ru")
+        page.locator("#studio-config input").click()
+        page.get_by_role("option", name="progress", exact=True).click()
+        expect(bar).to_be_hidden()
+        expect(run).to_be_disabled()
+    finally:
+        for event in gates.values():
+            event.set()
+
+    expect(run).to_be_enabled()
+    expect(step).to_have_count(0)
+    for event in gates.values():
+        event.clear()
+
+    run.click()
+    try:
+        expect(step).to_have_text("Загрузка контрольных точек")
+        gates["checkpoint_primary"].set()
+        expect(step).to_have_text("Извлечение аудио")
+        page.locator("[data-studio-language]").click()
+        expect(step).to_have_text("Extracting audio")
+        capture(page, "step-localization-en")
+    finally:
+        for event in gates.values():
+            event.set()
+
+    expect(bar).to_be_hidden()
 
 
 def test_overview_reveals_current_results_without_remounting_video(browser_page, workspace):
@@ -1016,7 +1095,7 @@ def test_overview_reveals_current_results_without_remounting_video(browser_page,
     run.click()
     try:
         expect(action).to_be_visible()
-        expect(page.locator("#studio-status")).to_contain_text("Running inference")
+        expect(page.locator("#studio-status")).to_contain_text("Preparing inference")
     finally:
         control["release"].set()
 
@@ -1980,7 +2059,7 @@ def test_inflight_completion_cannot_restore_stale_results(browser_page, workspac
 
     page.locator("#studio-run").click()
     page.locator("#studio-status").filter(
-        has_text="Выполняется распознавание" if change == "config" else "Running inference"
+        has_text="Подготовка распознавания" if change == "config" else "Preparing inference"
     ).wait_for()
     assert control["started"].wait(timeout=5)
     assert page.locator("#studio-run").is_disabled()

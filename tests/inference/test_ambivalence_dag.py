@@ -30,7 +30,7 @@ def test_inference_yaml_declares_native_dag_dependencies():
 
 def test_native_parallel_pipeline_builds_with_explicit_resource_order(monkeypatch):
     monkeypatch.syspath_prepend(str(EXAMPLE / "src"))
-    from ambivalence_recognition.ambivalence_recognition_plugin import register
+    from ambivalence_recognition.plugin import register
 
     register()
     config = InferenceConfig.from_yaml(str(EXAMPLE / "configs/inference.yaml"))

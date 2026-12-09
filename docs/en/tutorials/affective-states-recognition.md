@@ -161,7 +161,7 @@ decoding, network access, and writable cache space remain prerequisites.
 
 For a first ready-model run, install this package editable with `python -m pip install -e ./examples/affective_states_recognition` from the clone and follow the [Studio Quick Start](../inference/studio.md#quick-start). No training corpus or training run is required for its supplied `inference.yaml`.
 
-The isolated package is `affective_states_recognition` and its entry point is `affective_states_recognition = affective_states_recognition.affective_states_recognition_plugin:register`. Example inference keys use the `affective_states_recognition_` prefix. Update older YAML names, dependencies (`after`), and nested XAI step names. The model keys are unchanged. Both plugins can be installed together; see the [Studio guide](../inference/studio.md).
+The isolated package is `affective_states_recognition` and its entry point is `affective_states_recognition = affective_states_recognition.plugin:register`. Example inference keys use the `affective_states_recognition_` prefix. Update older YAML names, dependencies (`after`), and nested XAI step names. The model keys are unchanged. Both plugins can be installed together; see the [Studio guide](../inference/studio.md).
 
 The distribution name remains `chimera-ml-affective_states_recognition`. Reinstall the example after updating its sources. The package rename preserves checkpoint parameter names and existing pretrained weights; no inference YAML changes are required for this rename. The training wrapper is available as `python -m affective_states_recognition.train`.
 

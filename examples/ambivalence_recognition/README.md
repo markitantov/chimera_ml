@@ -1,5 +1,7 @@
 # Ambivalence Recognition
 
+The inference integration uses `configs/inference.yaml` and `src/ambivalence_recognition/plugin.py`. The package exposes `ambivalence_recognition.plugin:register` and `ambivalence_recognition.plugin:STUDIO_CONFIG` through the Chimera ML plugin entry points.
+
 Four-modality, video-level TOMAR inference using Chimera ML's inference DAG,
 checkpoint resolver, XAI callback and Studio discovery. The Python namespace,
 entry-point names and custom registry keys use `ambivalence_recognition`.

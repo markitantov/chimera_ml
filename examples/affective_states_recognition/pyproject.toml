@@ -31,13 +31,13 @@ dependencies = [
 Paper = "https://doi.org/10.1016/j.inffus.2026.104207"
 
 [project.entry-points."chimera_ml.plugins"]
-affective_states_recognition = "affective_states_recognition.affective_states_recognition_plugin:register"
+affective_states_recognition = "affective_states_recognition.plugin:register"
 
 [tool.setuptools]
 package-dir = {"" = "src", "affective_states_recognition.configs" = "configs"}
 
 [project.entry-points."chimera_ml.inference_configs"]
-affective_states_recognition = "affective_states_recognition.studio_config:STUDIO_CONFIG"
+affective_states_recognition = "affective_states_recognition.plugin:STUDIO_CONFIG"
 
 [tool.setuptools.package-data]
 "affective_states_recognition.configs" = ["inference.yaml"]

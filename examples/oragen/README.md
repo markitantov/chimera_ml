@@ -1,5 +1,7 @@
 # ORAGEN Example Plugin
 
+The inference integration uses `configs/inference.yaml` and `src/oragen/plugin.py`. The package exposes `oragen.plugin:register` and `oragen.plugin:STUDIO_CONFIG` through the Chimera ML plugin entry points.
+
 This directory contains an example plugin package for `chimera-ml` based on
 the ORAGEN approach from the original project:
 
@@ -21,7 +23,7 @@ This `chimera-ml` example provides:
 
 Code lives in `src/oragen/`, training configs in `configs/`, the inference config in
 `configs/inference.yaml`, and the helper export script in `scripts/`. The Python package is
-`oragen`; its plugin entry point is `oragen = oragen.oragen_plugin:register`. The
+`oragen`; its plugin entry point is `oragen = oragen.plugin:register`. The
 distribution name remains `chimera-ml-oragen`.
 
 Registered components:

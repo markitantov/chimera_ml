@@ -7,6 +7,7 @@ from typing import Any
 
 from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.inference import InferenceConfig
+from chimera_ml.inference.builders import _resolve_node_id
 from chimera_ml.plugins import register_all
 
 from .config import StudioConfig
@@ -59,7 +60,13 @@ def discover_tasks(
                         allowed.update(f"tasks.{task.id}.classes.{item}" for item in task.classes)
 
                     allowed.update(f"modalities.{item.id}" for item in specification.modalities)
+                    config = InferenceConfig.from_yaml(str(resource))
+                    step_keys = {
+                        f"steps.{_resolve_node_id(step, index=index)}" for index, step in enumerate(config.steps)
+                    }
+                    allowed.update(step_keys)
                     translations = {}
+                    step_translations = {}
                     invalid = not isinstance(specification.translations, dict)
                     if not invalid:
                         for language, words in specification.translations.items():
@@ -73,7 +80,12 @@ def discover_tasks(
                                 if key in allowed and isinstance(value, str) and value.strip()
                             }
                             invalid |= len(valid) != len(words)
-                            translations[language] = valid
+                            translations[language] = {
+                                key: value for key, value in valid.items() if key not in step_keys
+                            }
+                            localized_steps = {key: value for key, value in valid.items() if key in step_keys}
+                            if localized_steps:
+                                step_translations[language] = localized_steps
 
                     if invalid:
                         diagnostics.append(
@@ -81,6 +93,8 @@ def discover_tasks(
                         )
 
                     display["translations"] = translations
+                    if step_translations:
+                        display["step_translations"] = step_translations
                     label = translations.get("en", {}).get("name")
                 elif isinstance(specification, (tuple, list)) and len(specification) == 2:
                     label, resource = specification
@@ -94,8 +108,11 @@ def discover_tasks(
 
                 if metadata is not None:
                     content = InferenceConfig.from_yaml(str(resource)).to_yaml_text()
-                    installed.setdefault(content, (label, display))
-                    installed_paths.setdefault(str(Path(str(resource)).resolve()), (label, display))
+                    resolved = str(Path(str(resource)).resolve())
+                    if resolved not in installed_paths:
+                        # Only an unambiguous content match can label a local copy.
+                        installed[content] = (None, {}) if content in installed else (label, display)
+                        installed_paths[resolved] = (label, display)
             except Exception as exc:
                 diagnostics.append(f"{entry.name}: {exc}")
 
@@ -106,6 +123,7 @@ def discover_tasks(
 
     choices: list[tuple[str, str]] = []
     seen: set[str] = set()
+    seen_paths: set[str] = set()
     for label, path in candidates:
         try:
             config = InferenceConfig.from_yaml(path)
@@ -113,12 +131,16 @@ def discover_tasks(
                 raise ValueError("No inference steps configured.")
 
             graph: dict[str, list[str]] = {}
+            step_names: dict[str, str] = {}
             previous_id: str | None = None
-            for step in config.steps:
+            for index, step in enumerate(config.steps):
                 validate_step(step)
-                node_id = step.get("id", step["name"])
-                if not isinstance(node_id, str) or not node_id.strip() or node_id in graph:
+                node_id = _resolve_node_id(step, index=index)
+                if node_id in graph:
                     raise ValueError(f"Invalid or duplicate step id: {node_id!r}")
+
+                if node_id != step["name"]:
+                    step_names[node_id] = step["name"]
 
                 after = step.get("after")
                 after = [after] if isinstance(after, str) else [] if after is None else after
@@ -134,15 +156,16 @@ def discover_tasks(
 
             tuple(TopologicalSorter(graph).static_order())
             content = config.to_yaml_text()
-            if content in seen:
+            resolved = str(Path(path).resolve())
+            if resolved in seen_paths or (content in seen and resolved not in installed_paths):
                 continue
 
+            seen_paths.add(resolved)
             seen.add(content)
-            resolved = str(Path(path).resolve())
             installed_label, display = installed_paths.get(resolved, installed.get(content, (None, {})))
             choices.append((label or installed_label or config.pipeline_name.replace("_", " "), resolved))
-            if metadata is not None and display:
-                metadata[resolved] = display
+            if metadata is not None and (display or step_names):
+                metadata[resolved] = {**display, **({"step_names": step_names} if step_names else {})}
         except Exception as exc:
             diagnostics.append(f"{path}: {exc}")
 

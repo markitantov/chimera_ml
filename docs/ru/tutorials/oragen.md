@@ -6,7 +6,7 @@ ORAGEN демонстрирует определение пола и оценк�
 
 ## Установка и проверка
 
-Точка входа плагина — `oragen = oragen.oragen_plugin:register`. Установите плагин из корня репозитория и проверьте регистрацию командами ниже.
+Точка входа плагина — `oragen = oragen.plugin:register`. Установите плагин из корня репозитория и проверьте регистрацию командами ниже.
 
 ~~~bash
 python -m pip install chimera-ml
@@ -135,7 +135,7 @@ Studio. `YOLO yolo26n.pt` разрешается отдельно. CPU испо�
 
 Для первого запуска готовой модели установите пакет в editable-режиме из клона командой `python -m pip install -e ./examples/oragen` и следуйте [Быстрому старту Studio](../inference/studio.md). Поставляемый `inference.yaml` не требует тренировочного корпуса или запуска обучения.
 
-Изолированный пакет — `oragen`, entry point — `oragen = oragen.oragen_plugin:register`. Inference keys примера имеют префикс `oragen_`. Обновите старые YAML names, зависимости (`after`) и вложенные XAI steps. Model keys не изменены. Оба плагина можно установить совместно; см. [руководство Studio](../inference/studio.md).
+Изолированный пакет — `oragen`, entry point — `oragen = oragen.plugin:register`. Inference keys примера имеют префикс `oragen_`. Обновите старые YAML names, зависимости (`after`) и вложенные XAI steps. Model keys не изменены. Оба плагина можно установить совместно; см. [руководство Studio](../inference/studio.md).
 
 Имя distribution остаётся `chimera-ml-oragen`. После обновления исходников переустановите пример. Переименование пакета сохраняет имена параметров и совместимость существующих pretrained checkpoints; изменять inference YAML для этого переименования не нужно. Обёртка обучения доступна через `python -m oragen.train`.
 

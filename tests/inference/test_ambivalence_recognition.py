@@ -15,7 +15,7 @@ TOMAR_REVISION = "587a5795b8381eaa496ea06aaeb5c51bb8844690"
 @pytest.fixture
 def modules(monkeypatch):
     monkeypatch.syspath_prepend(str(EXAMPLE / "src"))
-    plugin = importlib.import_module("ambivalence_recognition.ambivalence_recognition_plugin")
+    plugin = importlib.import_module("ambivalence_recognition.plugin")
     plugin.register()
     return importlib.import_module("ambivalence_recognition.inference.extract_features")
 

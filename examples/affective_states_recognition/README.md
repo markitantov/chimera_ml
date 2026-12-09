@@ -1,5 +1,7 @@
 # Affective States Recognition Example Plugin
 
+The inference integration uses `configs/inference.yaml` and `src/affective_states_recognition/plugin.py`. The package exposes `affective_states_recognition.plugin:register` and `affective_states_recognition.plugin:STUDIO_CONFIG` through the Chimera ML plugin entry points.
+
 Example plugin for `chimera-ml` for multi-modal emotion and sentiment
 recognition from audio, video, and text.
 
@@ -139,7 +141,7 @@ including the nested fusion step inside `xai_step`. Built-in steps such as
 `xai_step` and model registry keys are unchanged. Reinstall an older editable
 installation after updating the source tree.
 
-The plugin entry point is `affective_states_recognition = affective_states_recognition.affective_states_recognition_plugin:register`. The distribution name remains `chimera-ml-affective_states_recognition`. The shorter Python package
+The plugin entry point is `affective_states_recognition = affective_states_recognition.plugin:register`. The distribution name remains `chimera-ml-affective_states_recognition`. The shorter Python package
 name does not change checkpoint parameter names or require new pretrained weights.
 The training wrapper can be invoked with `python -m affective_states_recognition.train`.
 When building a wheel from an existing checkout, remove the example’s generated

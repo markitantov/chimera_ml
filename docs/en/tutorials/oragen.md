@@ -16,7 +16,7 @@ chimera-ml registry list --type inference_steps
 chimera-ml registry list --type models
 ~~~
 
-The plugin entry point is oragen = oragen.oragen_plugin:register. Relevant files are configs/audio_{train,test}.yaml, configs/multimodal_{train,test}.yaml, configs/inference.yaml, scripts/export_inference_checkpoint.py, and the audio/, fusion/, common/, and inference/ packages under `src/oragen/`.
+The plugin entry point is oragen = oragen.plugin:register. Relevant files are configs/audio_{train,test}.yaml, configs/multimodal_{train,test}.yaml, configs/inference.yaml, scripts/export_inference_checkpoint.py, and the audio/, fusion/, common/, and inference/ packages under `src/oragen/`.
 
 Inference uses torchcodec or the plugin ffmpeg fallback, Silero VAD, Ultralytics YOLO, and remote/local Hugging Face weights. The first run needs network access unless all weights are cached.
 
@@ -138,7 +138,7 @@ windows the predictions artifact is {"gender": null, "age": null,
 
 For a first ready-model run, install this package editable with `python -m pip install -e ./examples/oragen` from the clone and follow the [Studio Quick Start](../inference/studio.md#quick-start). No training corpus or training run is required for its supplied `inference.yaml`.
 
-The isolated package is `oragen` and its entry point is `oragen = oragen.oragen_plugin:register`. Example inference keys use the `oragen_` prefix. Update older YAML names, dependencies (`after`), and nested XAI step names. The model keys are unchanged. Both plugins can be installed together; see the [Studio guide](../inference/studio.md).
+The isolated package is `oragen` and its entry point is `oragen = oragen.plugin:register`. Example inference keys use the `oragen_` prefix. Update older YAML names, dependencies (`after`), and nested XAI step names. The model keys are unchanged. Both plugins can be installed together; see the [Studio guide](../inference/studio.md).
 
 The distribution name remains `chimera-ml-oragen`. Reinstall the example after updating its sources. The package rename preserves checkpoint parameter names and existing pretrained weights; no inference YAML changes are required for this rename. The training wrapper is available as `python -m oragen.train`.
 

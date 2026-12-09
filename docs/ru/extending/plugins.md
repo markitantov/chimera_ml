@@ -58,29 +58,55 @@ chimera-ml registry list --type models
 
 ## Конфигурация плагина для Studio
 
-Подключите лёгкий модуль через существующую группу entry points.
+Регистрацию и метаданные Studio удобно хранить в одном лёгком модуле. Плагины с раздельными объявлениями по-прежнему поддерживаются.
+
+```text
+example/
+  configs/
+    inference.yaml
+  src/
+    example/
+      plugin.py
+  pyproject.toml
+```
 
 ```toml
+[project.entry-points."chimera_ml.plugins"]
+weather = "example.plugin:register"
+
 [project.entry-points."chimera_ml.inference_configs"]
-weather = "my_plugin.studio_config:STUDIO_CONFIG"
+weather = "example.plugin:STUDIO_CONFIG"
+
+[tool.setuptools.package-dir]
+"example.configs" = "configs"
 
 [tool.setuptools.package-data]
-"my_plugin.configs" = ["inference.yaml"]
+"example.configs" = ["inference.yaml"]
 ```
 
 ```python
+from importlib import import_module
 from importlib.resources import files
+
 from chimera_ml.studio import ModalitySpec, StudioConfig, TaskSpec, TaskType
 
+def register() -> None:
+    import_module("example.inference_steps")
+
 STUDIO_CONFIG = StudioConfig(
-    inference_config=files("my_plugin.configs").joinpath("inference.yaml"),
+    inference_config=files("example.configs").joinpath("inference.yaml"),
     tasks=[TaskSpec("weather", TaskType.CLASSIFICATION, ["clear", "rain"])],
     modalities=[ModalitySpec("barometer")],
     translations={
-        "en": {"name": "Weather station", "tasks.weather": "Weather"},
+        "en": {
+            "name": "Weather station",
+            "tasks.weather": "Weather",
+            "steps.measure_weather": "Measuring weather",
+        },
         "ru": {
             "name": "Метеостанция",
             "tasks.weather": "Погода",
+            "steps.measure_weather": "Измерение погоды",
             "tasks.weather.classes.clear": "Ясно",
             "tasks.weather.classes.rain": "Дождь",
         },
@@ -88,11 +114,13 @@ STUDIO_CONFIG = StudioConfig(
 )
 ```
 
+Ключ `steps.<id>` использует точный ID узла верхнего уровня из YAML. Явный `id` имеет приоритет над `name`, поэтому у двух узлов одного типа могут быть разные подписи. Для общего перевода встроенного шага Studio использует имя из реестра. В примере узел называется `measure_weather`.
+
 Включите YAML в пакет, зарегистрируйте шаги в `chimera_ml.plugins` и установите плагин в окружение Studio. Численные результаты выдаёт inference pipeline. Для смешанной конфигурации добавьте в массив `TaskSpec("temperature", TaskType.REGRESSION, unit="celsius")` и возвращайте эту величину из pipeline.
 
 Идентификаторы задач и модальностей уникальны с учётом регистра, классы уникальны в пределах задачи. Идентификаторы должны быть непустыми и не содержать точек. В регрессии классов нет. Известная единица должна совпадать с единицей в результатах. Предсказания и XAI используют одинаковый исходный `task`. Для индексированных классификационных выходов XAI задайте `class_id` в метаданных исходного выхода. Индексы и численные данные сохраняются.
 
-Поддерживаются плоские ключи `name`, `tasks.<id>`, `tasks.<id>.classes.<id>` и `modalities.<id>`. Studio ищет перевод текущего языка, применимый общий перевод, английскую подпись плагина и исходное название. Переводы классов ограничены задачей. Ошибки в необязательных переводах видны в диагностике. Исходная пара `INFERENCE_CONFIG = (display_name, resource_path)` и локальный YAML по-прежнему поддерживаются.
+Поддерживаются плоские ключи `name`, `tasks.<id>`, `tasks.<id>.classes.<id>`, `modalities.<id>` и `steps.<id>`. Studio последовательно ищет перевод плагина и общий перевод на текущем языке, затем повторяет поиск на английском и использует читаемое исходное имя. Переводы классов ограничены задачей. Ошибки в необязательных переводах видны в диагностике. Исходная пара `INFERENCE_CONFIG = (display_name, resource_path)` и локальный YAML по-прежнему поддерживаются.
 Используйте исходные идентификаторы модальностей. Переводы плагина имеют приоритет над общими.
 
 ```python

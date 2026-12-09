@@ -54,10 +54,11 @@ def test_wheel_and_sdist_ship_one_config_and_discover_installed_task(tmp_path):
         assert len([name for name in names if name.endswith("configs/inference.yaml")]) == 1
         assert not any("_vendor" in name or name.endswith((".pt", ".pth", ".safetensors", ".mp4")) for name in names)
 
-    environment = dict(build_environment, PYTHONPATH=str(target))
+    environment = dict(build_environment)
+    environment["PYTHONPATH"] = os.pathsep.join(filter(None, (str(target), environment.get("PYTHONPATH"))))
     code = """
 from importlib.metadata import entry_points
-from ambivalence_recognition.studio_config import STUDIO_CONFIG
+from ambivalence_recognition.plugin import STUDIO_CONFIG
 from chimera_ml.studio.discovery import discover_tasks
 from chimera_ml.core.registry import INFERENCE_STEPS, MODELS
 assert STUDIO_CONFIG.translations["en"]["name"] == "Ambivalence Recognition"
@@ -71,9 +72,8 @@ for name in ("oragen", "affective_states_recognition"):
     if name in entries:
         assert INFERENCE_STEPS.get(f"{name}_fusion_step")
 """
-    subprocess.run(
-        [sys.executable, "-c", code], cwd=tmp_path, env=environment, check=True, capture_output=True, text=True
-    )
+    result = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, env=environment, capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_canonical_config_selects_conservative_face_frame_limit():

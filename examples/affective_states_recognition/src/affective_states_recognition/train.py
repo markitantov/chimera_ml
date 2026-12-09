@@ -1,11 +1,11 @@
 import sys
 
-from affective_states_recognition import affective_states_recognition_plugin
+from affective_states_recognition import plugin
 from chimera_ml.cli import app as chimera_main
 
 
 def main() -> None:
-    affective_states_recognition_plugin.register()
+    plugin.register()
     chimera_main(sys.argv[1:])
 
 

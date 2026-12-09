@@ -71,29 +71,55 @@ Then use `model: {name: plugin_model, params: {input_dim: 16, output_dim: 2}}`. 
 
 ## Studio plugin configuration
 
-Register a lightweight module under the existing entry point group.
+Keep registration and Studio metadata in one lightweight module. Plugins with separate declarations remain supported.
+
+```text
+example/
+  configs/
+    inference.yaml
+  src/
+    example/
+      plugin.py
+  pyproject.toml
+```
 
 ```toml
+[project.entry-points."chimera_ml.plugins"]
+weather = "example.plugin:register"
+
 [project.entry-points."chimera_ml.inference_configs"]
-weather = "my_plugin.studio_config:STUDIO_CONFIG"
+weather = "example.plugin:STUDIO_CONFIG"
+
+[tool.setuptools.package-dir]
+"example.configs" = "configs"
 
 [tool.setuptools.package-data]
-"my_plugin.configs" = ["inference.yaml"]
+"example.configs" = ["inference.yaml"]
 ```
 
 ```python
+from importlib import import_module
 from importlib.resources import files
+
 from chimera_ml.studio import ModalitySpec, StudioConfig, TaskSpec, TaskType
 
+def register() -> None:
+    import_module("example.inference_steps")
+
 STUDIO_CONFIG = StudioConfig(
-    inference_config=files("my_plugin.configs").joinpath("inference.yaml"),
+    inference_config=files("example.configs").joinpath("inference.yaml"),
     tasks=[TaskSpec("weather", TaskType.CLASSIFICATION, ["clear", "rain"])],
     modalities=[ModalitySpec("barometer")],
     translations={
-        "en": {"name": "Weather station", "tasks.weather": "Weather"},
+        "en": {
+            "name": "Weather station",
+            "tasks.weather": "Weather",
+            "steps.measure_weather": "Measuring weather",
+        },
         "ru": {
             "name": "Метеостанция",
             "tasks.weather": "Погода",
+            "steps.measure_weather": "Измерение погоды",
             "tasks.weather.classes.clear": "Ясно",
             "tasks.weather.classes.rain": "Дождь",
         },
@@ -101,11 +127,13 @@ STUDIO_CONFIG = StudioConfig(
 )
 ```
 
+Use `steps.<id>` for the exact top-level ID in the inference YAML. The explicit `id` takes precedence over `name`, so two nodes using the same registry step can have different labels. Studio uses the registry name for the shared translation of a built-in step. The example uses a top-level node named `measure_weather`.
+
 Package the YAML resource, register its inference steps under `chimera_ml.plugins`, and install the plugin in the environment where Studio runs. The configured pipeline produces numerical results. For a mixed configuration, append `TaskSpec("temperature", TaskType.REGRESSION, unit="celsius")` to the task list and emit that quantity from the pipeline.
 
 Task and modality IDs are case-sensitive and unique. Class IDs are unique within each task. IDs must be nonempty and cannot contain dots. Regression has no classes. Declare a unit only when known and keep it consistent with inference. Predictions and XAI share the same source `task` in output metadata. XAI metadata for indexed classification outputs also supplies `class_id`. Keep tensor indices and values intact.
 
-The flat translation keys are `name`, `tasks.<id>`, `tasks.<id>.classes.<id>`, and `modalities.<id>`. Studio tries the current plugin locale, a generic Studio translation where applicable, the English plugin entry, and the original label. Class translations are task-scoped. Invalid optional translations generate diagnostics. The original `INFERENCE_CONFIG = (display_name, resource_path)` pair and local YAML remain supported.
+The flat translation keys are `name`, `tasks.<id>`, `tasks.<id>.classes.<id>`, `modalities.<id>`, and `steps.<id>`. Studio tries the current plugin locale, the current shared locale, the English plugin entry, the English shared entry, and a readable fallback. Class translations are task-scoped. Invalid optional translations generate diagnostics. The original `INFERENCE_CONFIG = (display_name, resource_path)` pair and local YAML remain supported.
 Use the original modality IDs in both lists and translation keys. Plugin labels take precedence over shared labels.
 
 ```python

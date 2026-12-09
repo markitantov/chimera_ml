@@ -129,3 +129,31 @@ def test_empty_ui_stays_disabled_after_upload(tmp_path, isolated):
             assert "No inference tasks installed" in output[-2]
     finally:
         demo.close()
+
+
+def test_step_labels_use_exact_dag_ids_and_isolate_identical_plugin_configs(tmp_path, monkeypatch, isolated):
+    content = """steps:
+  - {name: prediction, id: calibrate}
+  - {name: prediction, id: forecast}
+  - {name: xai_step, params: {step: {name: prediction}}}
+"""
+    entries = []
+    for name in ("first", "second"):
+        path = tmp_path / f"{name}.yaml"
+        path.write_text(content)
+        spec = StudioConfig(
+            path,
+            tasks=[],
+            modalities=[],
+            translations={"en": {"name": name, "steps.calibrate": name, "steps.prediction": "Unused nested name"}},
+        )
+        entries.append(SimpleNamespace(name=name, load=lambda spec=spec: spec))
+
+    monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: entries)
+    metadata = {}
+    choices, errors = discovery.discover_tasks(search_root=tmp_path, metadata=metadata)
+    assert len(choices) == 2
+    assert len(errors) == 2
+    for name, path in choices:
+        assert metadata[path]["step_translations"] == {"en": {"steps.calibrate": name}}
+        assert metadata[path]["step_names"] == {"calibrate": "prediction", "forecast": "prediction"}
