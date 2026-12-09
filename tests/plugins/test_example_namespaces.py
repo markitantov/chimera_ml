@@ -107,6 +107,7 @@ def test_packaged_studio_tasks_have_one_canonical_configuration():
             assert not entries
             continue
 
+        assert "chimera-ml>=0.4.0" in metadata["project"]["dependencies"]
         assert entries == {name: f"{name}.plugin:get_studio_config"}
         assert metadata["tool"]["setuptools"]["package-data"][f"{name}.configs"] == ["inference.yaml"]
         assert (project / "configs" / "inference.yaml").is_file()

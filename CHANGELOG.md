@@ -28,6 +28,8 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Fixed
 
+- ORAGEN and Affective States Recognition require Chimera ML 0.4.0 for their Studio integration.
+
 - Studio preserves the last decoded thumbnail while seeking, displays recordings in file orientation, and shows the range focus outline for keyboard navigation.
 
 - Studio exposes a typed plugin configuration, localizes classes per task, and uses the concise Influence label for XAI scores.

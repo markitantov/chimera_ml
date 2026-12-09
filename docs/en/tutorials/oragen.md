@@ -1,5 +1,7 @@
 # ORAGEN
 
+This example requires Chimera ML 0.4.0 or later.
+
 ## Task and architecture
 
 ORAGEN demonstrates audio-visual gender recognition and age estimation with occlusion-robust multimodal fusion. Audio and multimodal training/evaluation are separate workflows. The shipped video inference uses the plugin model agender_multimodal_model_v3, not a core built-in fusion model.

@@ -1,5 +1,7 @@
 # ORAGEN Example Plugin
 
+This example requires Chimera ML 0.4.0 or later.
+
 The inference integration uses `configs/inference.yaml` and `src/oragen/plugin.py`. The package exposes `oragen.plugin:register` and `oragen.plugin:get_studio_config` through the Chimera ML plugin entry points.
 
 The package includes five existing demonstration clips and matching JPEG frames. Open **Demo videos** in Studio after installation. To update the gallery, place the video and its matching JPEG (same stem) in `samples/demo/`. Keep the selection to five pairs.

@@ -1,5 +1,7 @@
 # Affective states recognition
 
+This example requires Chimera ML 0.4.0 or later.
+
 ## Task and project
 
 This plugin predicts seven emotions and three sentiments from audio, video, and

@@ -9,7 +9,7 @@ description = "Affective states recognition example plugin for chimera_ml"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-  "chimera-ml>=0.2.1",
+  "chimera-ml>=0.4.0",
   "torch==2.10.0",
   "torchaudio==2.10.0",
   "torchvision==0.25.0",
