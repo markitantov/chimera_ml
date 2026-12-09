@@ -6,8 +6,8 @@ Actions OIDC trusted publishing; no long-lived PyPI token is required.
 ## One-time setup
 
 1. Create the `chimera-ml` project on PyPI.
-2. Configure its trusted publisher for this repository, the `Publish` workflow,
-   and the `pypi` environment in `.github/workflows/publish.yml`.
+2. Configure its trusted publisher for this repository using workflow filename `publish.yml`
+   and environment `pypi`.
 3. Optionally configure TestPyPI in the same way for a rehearsal.
 
 ## Pre-release checks
@@ -38,19 +38,25 @@ user-visible changes. Do not publish a commit that has not passed CI.
 
 ## Release flow
 
-1. Bump the version in `pyproject.toml`.
-2. Commit and push the release commit, then publish a GitHub Release for it.
-   Pushing or creating a tag alone does not start publication.
-3. The published GitHub Release triggers `Publish`, which builds the wheel and
-   source distribution and verifies a successful `CI` run for the same commit
-   SHA before OIDC publication.
-4. Verify the published package in a clean virtual environment:
+1. Confirm the intended version in `pyproject.toml`, check the lock file and
+   build metadata, and finalize the corresponding changelog section with the
+   agreed publication date.
+2. Push the approved release commit and verify a successful `CI` run on the
+   exact SHA that will receive the release tag. Recheck CI if integration
+   creates a different commit.
+3. Create and push the version tag for the verified SHA. Publish the GitHub
+   Release for that tag once the release notes are approved.
+4. The published GitHub Release triggers `Publish`. The workflow builds the
+   wheel and source distribution, checks CI for the tagged SHA, and publishes
+   to PyPI through OIDC. A tag push alone leaves publication pending.
+5. Check the workflow result and verify the exact published version in a clean
+   virtual environment:
 
 ```bash
 python -m venv /tmp/chimera_ml_release_check
 source /tmp/chimera_ml_release_check/bin/activate
 python -m pip install -U pip
-python -m pip install chimera-ml
+python -m pip install "chimera-ml==<version>"
 chimera-ml --help
 python -m pip check
 deactivate
