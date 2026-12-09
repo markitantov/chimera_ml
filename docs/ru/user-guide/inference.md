@@ -42,7 +42,7 @@ YAML обучения с разделами `data`, `loss`, `optimizer` и `trai
 Editable-пакет `examples/ambivalence_recognition` реализует четырёхмодальный
 video-level inference TOMAR. Namespace и префикс registry —
 `ambivalence_recognition`. Установка из репозитория:
-`pip install -e 'examples/ambivalence_recognition[inference]'`.
+`pip install -e 'examples/ambivalence_recognition'`.
 Studio обнаруживает **Ambivalence Recognition** через стандартный entry point
 конфигураций, в том числе вне каталога репозитория. Канонический YAML использует
 встроенные `resolve_checkpoints_step`, `xai_step` и вывод JSON. По умолчанию

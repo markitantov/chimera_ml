@@ -5,17 +5,17 @@ Ambivalence Recognition — четырёхмодальный inference-прим�
 и XAI через inference DAG Chimera ML на уровне всего видео. Это пример для
 inference; готового сценария обучения TOMAR пакет не предоставляет.
 
-Установите Studio и inference extra примера:
+Установите Studio и пакет примера.
 
 ```bash
 python -m pip install "chimera-ml[studio]"
-python -m pip install -e "./examples/ambivalence_recognition[inference]"
+python -m pip install -e "./examples/ambivalence_recognition"
 ```
 
 После публикации тега `v0.4.0` плагин можно установить из GitHub:
 
 ```bash
-python -m pip install "chimera-ml-ambivalence-recognition[inference] @ git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/ambivalence_recognition"
+python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/ambivalence_recognition"
 ```
 
 Каноническая конфигурация использует [опубликованные checkpoints TOMAR на

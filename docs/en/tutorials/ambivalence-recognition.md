@@ -5,17 +5,17 @@ video-level audio, face, scene and transcript feature extraction, multimodal
 fusion and XAI through Chimera ML's inference DAG. It is an inference example;
 this package does not provide a ready-made TOMAR training workflow.
 
-Install the core Studio extra and the example inference extra:
+Install the core Studio extra and the example package.
 
 ```bash
 python -m pip install "chimera-ml[studio]"
-python -m pip install -e "./examples/ambivalence_recognition[inference]"
+python -m pip install -e "./examples/ambivalence_recognition"
 ```
 
 After the `v0.4.0` tag is published, the plugin can be installed from GitHub:
 
 ```bash
-python -m pip install "chimera-ml-ambivalence-recognition[inference] @ git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/ambivalence_recognition"
+python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/ambivalence_recognition"
 ```
 
 The canonical configuration uses the published [TOMAR checkpoints on Hugging

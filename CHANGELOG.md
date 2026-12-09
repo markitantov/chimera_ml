@@ -19,7 +19,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Changed
 
-- ORAGEN, Affective States Recognition, and Ambivalence Recognition require Chimera ML 0.4.0 or later.
+- ORAGEN, Affective States Recognition, and Ambivalence Recognition require Chimera ML 0.4.0 or later and install their inference dependencies by default.
 - ORAGEN, Affective States Recognition, and VA Estimation now use separate Python namespaces. Distribution names and training, model, and other component registry keys stay the same. Custom inference YAML for ORAGEN and Affective States Recognition must use the task-specific step keys and follow the updated packaged configurations for feature extraction and fusion.
 - ORAGEN runs audio and image feature extraction as separate pipeline steps that can execute in parallel. ORAGEN and Affective States Recognition use the shared `xai_step` for fusion and modality explanations.
 - TOMAR inference defaults to Whisper large-v3-turbo and a face sampling limit of 500 frames. Whisper large-v3 and unlimited face sampling remain configurable. The example resolves published checkpoints from immutable Hugging Face revision `587a5795b8381eaa496ea06aaeb5c51bb8844690`.

@@ -15,14 +15,14 @@ From the Chimera ML checkout, using Python 3.12:
 
 ```bash
 python -m pip install -e '.[studio]'
-python -m pip install -e 'examples/ambivalence_recognition[inference]'
+python -m pip install -e 'examples/ambivalence_recognition'
 ```
 
 Install FFmpeg separately and put it on PATH (or set `FFMPEG_BINARY`). The
-`inference` extra includes the reference `mamba-ssm-macos==1.0.2` implementation;
+example package installs the reference `mamba-ssm-macos==1.0.2` implementation;
 its pure PyTorch Mamba also runs on CPU/Linux. Do not silently substitute another
 Mamba backend when comparing checkpoints. Registration and Studio discovery do
-not import the optional feature-extraction dependencies.
+load the feature extractors until inference runs.
 
 The reference used torch 2.4.1, torchvision 0.19.1, transformers 4.46.3 and
 ultralytics 8.4.56. The example allows newer compatible versions so it can be

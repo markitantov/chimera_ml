@@ -8,10 +8,8 @@ version = "0.1.0"
 description = "TOMAR ambivalence recognition example plugin for Chimera ML"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["chimera-ml>=0.4.0"]
-
-[project.optional-dependencies]
-inference = [
+dependencies = [
+  "chimera-ml>=0.4.0",
   "opencv-python>=4.6,<5",
   "Pillow>=9.1,<13",
   "torchvision>=0.19,<1",

@@ -5,10 +5,13 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tomllib
 import zipfile
+from email.parser import BytesParser
 from pathlib import Path
 
 import pytest
+from packaging.requirements import Requirement
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples/ambivalence_recognition"
 
@@ -39,9 +42,17 @@ def test_wheel_and_sdist_ship_one_config_and_discover_installed_task(tmp_path):
         capture_output=True,
         text=True,
     )
+    project_metadata = tomllib.loads((project / "pyproject.toml").read_text())["project"]
+    expected_dependencies = {Requirement(requirement) for requirement in project_metadata["dependencies"]}
     target = tmp_path / "installed"
     with zipfile.ZipFile(next(artifacts.glob("*.whl"))) as wheel:
         names = wheel.namelist()
+        (metadata_path,) = (name for name in names if name.endswith(".dist-info/METADATA"))
+        metadata = BytesParser().parsebytes(wheel.read(metadata_path))
+        assert not metadata.get_all("Provides-Extra")
+        assert {
+            Requirement(requirement) for requirement in metadata.get_all("Requires-Dist", [])
+        } == expected_dependencies
         assert [name for name in names if name.endswith("inference.yaml")] == [
             "ambivalence_recognition/configs/inference.yaml"
         ]

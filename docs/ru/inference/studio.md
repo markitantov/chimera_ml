@@ -34,10 +34,10 @@ Studio — дополнительный интерфейс Gradio для зап�
    python -m pip install "chimera-ml[studio]"
    python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/oragen"
    python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/affective_states_recognition"
-   python -m pip install "chimera-ml-ambivalence-recognition[inference] @ git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/ambivalence_recognition"
+   python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/ambivalence_recognition"
    ```
 
-   Установка по Git URL требует Git и доступного релизного тега `v0.4.0`. Альтернатива из локального клона: `python -m pip install -e ./examples/oragen`, `python -m pip install -e ./examples/affective_states_recognition` и/или `python -m pip install -e "./examples/ambivalence_recognition[inference]"`. Editable-установка сохраняет синхронизацию плагина с checkout. Основной пакет содержит Studio; каждый пример поставляет свой Python-плагин и inference YAML без весов моделей.
+   Установка по Git URL требует Git и доступного релизного тега `v0.4.0`. Альтернатива из локального клона: `python -m pip install -e ./examples/oragen`, `python -m pip install -e ./examples/affective_states_recognition` и/или `python -m pip install -e "./examples/ambivalence_recognition"`. Editable-установка сохраняет синхронизацию плагина с checkout. Основной пакет содержит Studio; каждый пример поставляет свой Python-плагин и inference YAML без весов моделей.
 
 3. Установите системные **FFmpeg** и **ffprobe**, добавив оба исполняемых файла в `PATH`. Для Debian/Ubuntu: `sudo apt install ffmpeg`. Проверьте команды `ffmpeg -version` и `ffprobe -version`.
 
@@ -65,7 +65,7 @@ chimera-ml studio --search-root /absolute/path/to/pipelines
 | --- | --- | --- | --- |
 | Affective States Recognition | `python -m pip install -e ./examples/affective_states_recognition`; `examples/affective_states_recognition/configs/inference.yaml` | Скачивает `emoaffectnet.pt` и `lefsa.pt` с Hugging Face в `~/.cache/chimera_ml/checkpoints/`; Whisper и Ultralytics YOLO также могут скачать свои pretrained-файлы. Нужен читаемый видеофайл; речь и видимые лица дают наиболее полезные сегменты. | Метки/вероятности эмоций и тональности по сегментам, транскрипция и доступность модальностей; signed delta XAI для логитов audio, video и text. |
 | ORAGEN | `python -m pip install -e ./examples/oragen`; `examples/oragen/configs/inference.yaml` | Скачивает `audio_model.pt`, `image_model.pt` и `multimodal_model.pt` с Hugging Face в `~/.cache/chimera_ml/checkpoints/`; Ultralytics YOLO может скачать `yolo26n.pt`. Нужен читаемый аудиовизуальный файл с речью и обнаруживаемыми лицами. | Вероятности пола, оценка возраста, окна и число лиц; signed delta XAI для gender logits audio/image и pre-sigmoid age score. |
-| Ambivalence Recognition | `python -m pip install -e './examples/ambivalence_recognition[inference]'`; `examples/ambivalence_recognition/configs/inference.yaml` | Скачивает опубликованные checkpoints TOMAR из [Hugging Face](https://huggingface.co/markitantov/TOMAR) в `~/.cache/chimera_ml/checkpoints/`. Нужен читаемый видеофайл; pipeline использует audio, face, scene и transcript признаки. | Video-level вероятности Absence/Presence, транскрипция и доступность модальностей; signed delta XAI для четырёх модальностей. |
+| Ambivalence Recognition | `python -m pip install -e './examples/ambivalence_recognition'`; `examples/ambivalence_recognition/configs/inference.yaml` | Скачивает опубликованные checkpoints TOMAR из [Hugging Face](https://huggingface.co/markitantov/TOMAR) в `~/.cache/chimera_ml/checkpoints/`. Нужен читаемый видеофайл; pipeline использует audio, face, scene и transcript признаки. | Video-level вероятности Absence/Presence, транскрипция и доступность модальностей; signed delta XAI для четырёх модальностей. |
 | VA Estimation | `python -m pip install -e ./examples/va_estimation` | Поставляемого `inference.yaml` и готового Studio-сценария нет. Для обучения/оценки нужны данные задачи и совместимые checkpoints. | В Studio недоступен. |
 
 Studio создаёт новый временный `work_dir` для каждого inference. Канонические
