@@ -328,3 +328,94 @@ def test_fig_to_pdf_bytes_returns_pdf_signature():
     assert isinstance(data, bytes)
     assert data.startswith(b"%PDF")
     cm_plot_module._import_pyplot().close(fig)
+
+
+def test_confusion_matrix_ignores_unlabelled_and_empty_cached_splits(monkeypatch):
+    trainer = _TrainerStub()
+    trainer._val_loaders = {"val_missing": object(), "val_unlabelled": object(), "val_empty": object()}
+    trainer.cached_outputs = {
+        "val_unlabelled": CachedSplitOutputs(preds=torch.ones(2, 2), targets=None),
+        "val_empty": CachedSplitOutputs(preds=torch.empty(0, 2), targets=torch.empty(0, dtype=torch.long)),
+    }
+    monkeypatch.setattr(
+        cm_plot_module, "_plot_confusion_matrix", lambda **kwargs: pytest.fail("No labelled predictions to plot")
+    )
+    PlotConfusionMatrixCallback(splits=["val_missing", "val_unlabelled", "val_empty"]).on_epoch_end(
+        trainer, epoch=1, logs={}
+    )
+    assert trainer.mlflow_logger.calls == []
+
+
+def test_confusion_matrix_upload_failure_closes_figure_and_reports_split(monkeypatch):
+    trainer = _TrainerStub()
+    figure = object()
+    closed = []
+
+    def upload(*args, **kwargs):
+        raise OSError("artifact upload interrupted")
+
+    monkeypatch.setattr(trainer.mlflow_logger, "log_artifact_bytes", upload)
+    monkeypatch.setattr(cm_plot_module, "_import_pyplot", lambda: SimpleNamespace(close=closed.append))
+    monkeypatch.setattr(cm_plot_module, "_plot_confusion_matrix", lambda **kwargs: figure)
+    monkeypatch.setattr(cm_plot_module, "_fig_to_pdf_bytes", lambda _: b"%PDF")
+
+    PlotConfusionMatrixCallback().on_epoch_end(trainer, epoch=1, logs={})
+    assert closed == [figure]
+    assert trainer.logger.warnings == [
+        "[PlotConfusionMatrixCallback] Failed for split 'val': artifact upload interrupted"
+    ]
+
+
+def test_confusion_matrix_supports_integer_one_hot_targets_and_flat_class_ids(monkeypatch):
+    trainer = _TrainerStub()
+    trainer._val_loaders = {"val": object(), "val_ids": object()}
+    trainer.cached_outputs["val"] = CachedSplitOutputs(
+        preds=torch.tensor([[0.1, 0.9], [0.8, 0.2]]),
+        targets=torch.tensor([[0, 1], [1, 0]]),
+    )
+    trainer.cached_outputs["val_ids"] = CachedSplitOutputs(
+        preds=torch.tensor([1, 0]),
+        targets=torch.tensor([0, 1]),
+    )
+    matrices = []
+
+    def plot(cm, **kwargs):
+        matrices.append(cm)
+        return object()
+
+    monkeypatch.setattr(cm_plot_module, "_import_pyplot", lambda: SimpleNamespace(close=lambda _: None))
+    monkeypatch.setattr(cm_plot_module, "_plot_confusion_matrix", plot)
+    monkeypatch.setattr(cm_plot_module, "_fig_to_pdf_bytes", lambda _: b"%PDF")
+
+    PlotConfusionMatrixCallback(splits=["val", "val_ids"]).on_epoch_end(trainer, epoch=1, logs={})
+    assert len(matrices) == 2
+    assert np.array_equal(matrices[0], np.eye(2))
+    assert np.array_equal(matrices[1], np.array([[0, 1], [1, 0]]))
+
+
+def test_confusion_matrix_plot_failure_reports_error_and_leaves_no_artifact(monkeypatch):
+    trainer = _TrainerStub()
+
+    def fail_plot(**kwargs):
+        raise ValueError("invalid labels")
+
+    monkeypatch.setattr(
+        cm_plot_module,
+        "_import_pyplot",
+        lambda: SimpleNamespace(close=lambda fig: pytest.fail("No figure was created")),
+    )
+    monkeypatch.setattr(cm_plot_module, "_plot_confusion_matrix", fail_plot)
+    PlotConfusionMatrixCallback().on_epoch_end(trainer, epoch=1, logs={})
+    assert trainer.mlflow_logger.calls == []
+    assert trainer.logger.warnings == ["[PlotConfusionMatrixCallback] Failed for split 'val': invalid labels"]
+
+
+def test_confusion_matrix_normalizes_empty_class_without_colorbar():
+    from matplotlib import pyplot
+
+    figure = _plot_confusion_matrix(np.array([[0, 0], [1, 3]]), colorbar=False)
+    try:
+        assert len(figure.axes) == 1
+        assert np.array_equal(figure.axes[0].images[0].get_array(), [[0, 0], [25, 75]])
+    finally:
+        pyplot.close(figure)

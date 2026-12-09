@@ -355,3 +355,39 @@ def test_resolve_checkpoints_step_reports_download_errors_and_cleans_partial_fil
     assert "Failed to download checkpoint 'fusion' from https://example.com/fusion.pt: network down" in (
         capsys.readouterr().out
     )
+
+
+def test_checkpoint_resolution_rejects_non_mapping_artifact(tmp_path):
+    step = ResolveCheckpointsStep({"model": str(tmp_path)})
+    with pytest.raises(TypeError, match="must be a dict"):
+        step.run(_make_ctx(tmp_path, artifacts={"checkpoints": []}))
+
+
+@pytest.mark.parametrize("content_length", [None, "not-a-number"])
+def test_chunked_checkpoint_download_ignores_empty_chunks_without_length(tmp_path, monkeypatch, content_length):
+    headers = {"content-length": content_length} if content_length is not None else {}
+    response = _FakeResponse(chunks=[b"abc", b"", b"def"], headers=headers)
+    monkeypatch.setattr(checkpoint_steps.requests, "get", lambda *args, **kwargs: response)
+    step = ResolveCheckpointsStep({"model": "https://example.test/weights.pt"})
+
+    result = step.run(_make_ctx(tmp_path))
+    path = tmp_path / "checkpoints"
+    (target,) = path.iterdir()
+    assert result.get_artifact("checkpoints")["model"] == str(target.resolve())
+    assert target.read_bytes() == b"abcdef"
+
+
+def test_interrupted_checkpoint_stream_cleans_up_partial_file(tmp_path, monkeypatch):
+    class InterruptedResponse(_FakeResponse):
+        def iter_content(self, chunk_size):
+            yield b"partial"
+            raise OSError("filesystem failed")
+
+    response = InterruptedResponse(chunks=[])
+    monkeypatch.setattr(checkpoint_steps.requests, "get", lambda *args, **kwargs: response)
+    step = ResolveCheckpointsStep({"model": "https://example.test/weights.pt"})
+
+    with pytest.raises(OSError, match="filesystem failed"):
+        step.run(_make_ctx(tmp_path))
+
+    assert not list((tmp_path / "checkpoints").iterdir())

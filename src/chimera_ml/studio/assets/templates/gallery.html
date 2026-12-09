@@ -3,7 +3,8 @@
   <div class="studio-gallery-cards">
     {% for id, image in cards %}
     <button type="button" class="studio-gallery-card" data-studio-sample="{{ id }}"
-      aria-label="{{ labels['gallery.select_video'] }}" data-i18n-aria-label="gallery.select_video">
+      aria-label="{{ labels['gallery.select_video'] | replace('{number}', loop.index | string) }}"
+      data-i18n-aria-label="gallery.select_video" data-i18n-number="{{ loop.index }}">
       {% if image %}
       <img src="{{ image }}" alt="" loading="lazy" decoding="async">
       {% else %}

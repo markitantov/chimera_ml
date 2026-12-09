@@ -126,3 +126,18 @@ def test_summary_values_use_final_class_and_finite_numbers() -> None:
         in markup
     )
     assert "private text" in markup
+
+
+def test_timeline_uses_explicit_artifact_points_and_skips_malformed_records():
+    artifacts = {
+        "temporal_predictions": {
+            "fusion": [
+                None,
+                {"start": "invalid", "end": 2, "score": 99},
+                {"timestamp": 2.5, "sample_id": "point", "score": 0.5},
+            ]
+        }
+    }
+    result = extract_timeline(artifacts, None)
+    (point,) = result["fusion"]["score"]
+    assert (point["start"], point["end"], point["sample_id"], point["value"]) == (2.5, 2.5, "point", 0.5)

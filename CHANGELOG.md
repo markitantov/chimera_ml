@@ -10,7 +10,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 - Optional Studio interface for installed inference plugins. Overview and Analysis use animated navigation, localized prediction and XAI views, raw and aggregated windows, waveform playback, zoom, pan and Frame Preview.
 - Optional pipeline progress callbacks report active DAG nodes and successfully merged steps. Studio presents this progress and shows diagnostics for unavailable configurations and failed inference.
-- ORAGEN and Affective States Recognition ship five demo videos each with JPEG previews. Studio loads a demo when selected and runs inference on request.
+- ORAGEN and Affective States Recognition ship five demo videos each with JPEG previews. Cards have distinct localized accessible names. Studio loads a demo when selected and runs inference on request.
 - Typed Studio plugin declarations support localized task, class, modality and step labels alongside existing legacy declarations.
 
 - English and Russian component-interaction diagrams and concise bilingual documentation for Studio, inference, XAI, examples, and plugin packaging.

@@ -157,3 +157,36 @@ def test_step_labels_use_exact_dag_ids_and_isolate_identical_plugin_configs(tmp_
     for name, path in choices:
         assert metadata[path]["step_translations"] == {"en": {"steps.calibrate": name}}
         assert metadata[path]["step_names"] == {"calibrate": "prediction", "forecast": "prediction"}
+
+
+def test_invalid_installed_declarations_are_isolated_from_valid_tasks(tmp_path, monkeypatch, isolated):
+    config = tmp_path / "example.yaml"
+    config.write_text("steps: [{name: prediction}]")
+    specs = {
+        "empty-name": (" ", config),
+        "wrong-type": object(),
+        "valid": StudioConfig(config, [], [], {"en": {"name": "Valid"}, "ru": None}),
+    }
+    entries = [SimpleNamespace(name=name, load=lambda spec=spec: spec) for name, spec in specs.items()]
+    monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: entries)
+
+    metadata = {}
+    choices, diagnostics = discovery.discover_tasks(search_root=tmp_path, metadata=metadata)
+    assert choices == [("Valid", str(config))]
+    assert diagnostics == [
+        "empty-name: Task display name must be non-empty.",
+        "valid: invalid optional Studio translations; using available labels.",
+        "wrong-type: Expected StudioConfig or an (inference name, YAML path) pair.",
+    ]
+    assert metadata[str(config)]["translations"] == {"en": {"name": "Valid"}}
+
+
+def test_repeated_discovery_of_same_resource_does_not_duplicate_choices(tmp_path, monkeypatch, isolated):
+    path = tmp_path / "inference.yaml"
+    path.write_text("steps: [{name: prediction}]")
+    entries = [
+        SimpleNamespace(name="first", load=lambda: ("First", path)),
+        SimpleNamespace(name="second", load=lambda: ("Second", path)),
+    ]
+    monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: entries)
+    assert discovery.discover_tasks(search_root=tmp_path, metadata={}) == ([("First", str(path))], [])

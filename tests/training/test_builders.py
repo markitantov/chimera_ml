@@ -336,3 +336,47 @@ def test_build_model_constructs_feature_only_fusion_models(name, params):
     assert prediction.out_features == params["output_dim"]
     assert callable(MODELS.get(name))
     assert hasattr(fusion_models, name)
+
+
+def test_registry_builder_requires_configuration_or_explicit_default():
+    registry = Registry("test")
+    with pytest.raises(ValueError, match="cfg is None"):
+        build_from_registry(registry, None)
+
+    assert build_from_registry(registry, {"name": " "}, allow_none=True) is None
+    with pytest.raises(ValueError, match="Missing 'name'"):
+        build_from_registry(registry, {"name": " "})
+
+
+def test_registry_builder_honors_param_precedence_and_exact_names():
+    registry = Registry("test")
+
+    @registry.register("exact")
+    def configured(value, context):
+        return value, context.stage
+
+    context = BuildContext(stage="validation")
+    result = build_from_registry(
+        registry,
+        {"name": "exact", "params": {"value": "explicit"}},
+        normalize_name=False,
+        inject={"value": "implicit", "context": context},
+        inject_overrides=False,
+    )
+    assert result == ("explicit", "validation")
+    with pytest.raises(TypeError, match="to be a dict"):
+        build_from_registry(registry, {"name": "exact", "params": [1]})
+
+
+def test_build_context_empty_path_uses_default_and_cannot_be_set():
+    context = BuildContext(values={"model": {"width": 4}})
+    assert context.get("", "unset") == "unset"
+    with pytest.raises(ValueError, match="cannot be empty"):
+        context.set(" . ", "replacement")
+
+    assert context.get("model.width") == 4
+
+
+def test_datamodule_cannot_inject_collate_without_registry_name():
+    with pytest.raises(ValueError, match="datamodule name is required"):
+        build_datamodule({}, collate_fn=lambda batch: batch)

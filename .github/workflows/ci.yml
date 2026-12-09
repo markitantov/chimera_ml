@@ -96,7 +96,8 @@ jobs:
           python -m venv /tmp/chimera-core
           /tmp/chimera-core/bin/pip install .
           /tmp/chimera-core/bin/pip check
-          /tmp/chimera-core/bin/python -c "import importlib.util; import chimera_ml; raise SystemExit(1 if importlib.util.find_spec('gradio') else 0)"
+          /tmp/chimera-core/bin/python -c "import importlib.util; import chimera_ml; assert all(importlib.util.find_spec(module) is None for module in ('gradio', 'plotly'))"
+          /tmp/chimera-core/bin/chimera-ml --help
       - name: Dependency check
         run: python -m pip check
       - name: Show resolved runtime versions
@@ -225,8 +226,11 @@ jobs:
           python -m pip check
           chimera-ml plugins list
           chimera-ml registry list --type inference_steps
-          python scripts/platform_examples_smoke.py
           python -m pytest tests/inference/test_oragen_dag.py tests/inference/test_ambivalence_dag.py tests/studio/test_inference.py -q
+      - name: Verify packaged configurations and demos outside checkout
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: python "$GITHUB_WORKSPACE/scripts/platform_examples_smoke.py"
       - name: Install Chromium smoke tooling
         if: runner.os != 'Linux'
         run: |

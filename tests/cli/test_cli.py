@@ -1223,3 +1223,36 @@ def test_studio_cli_preserves_discovery_defaults_and_explicit_options(
     result = CliRunner().invoke(cli.app, ["studio", *arguments])
     assert result.exit_code == 0, result.output
     assert calls == [(expected_paths, expected_options)]
+
+
+def test_cli_registry_list_without_filter_reports_names_and_counts(monkeypatch, capsys):
+    monkeypatch.setattr(
+        cli,
+        "_available_registries",
+        lambda: {"models": _RegistryStub(["tiny_model"]), "inference_steps": _RegistryStub(["tiny_step"])},
+    )
+    cli.registry_list(kind=None)
+    out = capsys.readouterr().out
+    assert "inference_steps (1):\n- tiny_step" in out
+    assert "models (1):\n- tiny_model" in out
+
+
+def test_cli_inference_reports_missing_media_before_building_pipeline(tmp_path, monkeypatch, capsys):
+    cfg = tmp_path / "inference.yaml"
+    cfg.write_text("steps: [{name: print_json_predictions_step}]")
+    monkeypatch.setattr(cli, "build_inference_pipeline", lambda *_: pytest.fail("No input file to run"))
+    source = tmp_path / "missing.mp4"
+    with pytest.raises(typer.Exit) as exc:
+        cli.inference(input_path=str(source), config_path=str(cfg), output_path=None, device="cpu", work_dir=None)
+
+    assert exc.value.exit_code == 1
+    assert f"File not found: {source}" in capsys.readouterr().out
+
+
+def test_cli_doctor_reports_cuda_device_count_when_available(monkeypatch, capsys):
+    monkeypatch.setattr(cli.torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(cli.torch.cuda, "device_count", lambda: 2)
+    cli.doctor(plugin_group="chimera_ml.plugins")
+    output = capsys.readouterr().out
+    assert "cuda_available: True" in output
+    assert "cuda_device_count: 2" in output

@@ -205,3 +205,22 @@ def test_legacy_metadata_masks_are_optional_and_registry_keys_are_independent():
     assert COLLATES.get("masking_collate") is not COLLATES.get("multimodal_sequence_collate")
     assert isinstance(build_collate({"name": "masking_collate", "params": {}}), MaskingCollate)
     assert isinstance(build_collate({"name": "multimodal_sequence_collate", "params": {}}), MultimodalSequenceCollate)
+
+
+def test_absent_modality_and_missing_vector_and_target_have_explicit_defaults():
+    collate = MultimodalSequenceCollate(pad_value=-1, pad_sequences=False)
+    batch = collate(
+        [
+            {
+                "inputs": {"text": [1.0, 2.0], "absent": None},
+                "targets": torch.tensor([2]),
+                "masks": {"text_temporal_mask": [False]},
+            },
+            {"inputs": {"text": None, "absent": None}},
+        ]
+    )
+    assert set(batch.inputs) == {"text"}
+    assert batch.inputs["text"].tolist() == [[1, 2], [0, 0]]
+    assert batch.masks["text_mask"].tolist() == [1, 0]
+    assert batch.masks["text_temporal_mask"].tolist() == [[False], [False]]
+    assert batch.targets.tolist() == [[2], [-1]]

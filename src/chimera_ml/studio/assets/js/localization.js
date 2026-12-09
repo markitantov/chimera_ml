@@ -58,7 +58,10 @@ function createStudioLocalization(shell, state, resources) {
       }
 
       for (const [attribute, key] of [['aria-label', element.dataset.i18nAriaLabel], ['title', element.dataset.i18nTitle]]) {
-        if (key && element.getAttribute(attribute) !== t(key)) element.setAttribute(attribute, t(key));
+        if (!key) continue;
+
+        const translated = t(key).replace('{number}', element.dataset.i18nNumber ?? '{number}');
+        if (element.getAttribute(attribute) !== translated) element.setAttribute(attribute, translated);
       }
 
       if (element.dataset.i18n && element.textContent !== t(element.dataset.i18n)) element.textContent = t(element.dataset.i18n);

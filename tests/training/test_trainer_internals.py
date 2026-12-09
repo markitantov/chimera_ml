@@ -358,3 +358,44 @@ def test_trainer_run_epoch_accepts_raw_values_regression_metrics_without_crashin
 
     assert "mae" in metrics
     assert not isinstance(metrics["mae"], float)
+
+
+def test_fit_rejects_missing_training_loaders():
+    with pytest.raises(ValueError, match="No train loaders provided"):
+        _trainer().fit({})
+
+
+def test_fit_stops_after_callback_and_steps_scheduler_per_batch():
+    from torch.utils.data import DataLoader
+
+    from chimera_ml.callbacks.base import BaseCallback
+
+    class StopAfterFirstEpoch(BaseCallback):
+        def on_epoch_end(self, trainer, epoch, logs):
+            assert epoch == 1
+            assert logs["train/num_samples"] == 2
+            trainer.stop_training = True
+
+    trainer = _trainer()
+    trainer.config.epochs = 3
+    torch.nn.init.zeros_(trainer.model.linear.weight)
+    torch.nn.init.zeros_(trainer.model.linear.bias)
+    trainer.config.grad_clip_norm = 0.1
+    trainer.config.scheduler_step_per_epoch = False
+    trainer.scheduler = torch.optim.lr_scheduler.StepLR(trainer.optimizer, step_size=1, gamma=0.5)
+    trainer.callbacks = [StopAfterFirstEpoch()]
+    loader = DataLoader([_batch()], batch_size=None, collate_fn=lambda item: item)
+    trainer.fit(loader)
+
+    assert trainer.global_step == 1
+    assert trainer.optimizer.param_groups[0]["lr"] == pytest.approx(0.0005)
+    assert sum(parameter.grad.square().sum() for parameter in trainer.model.parameters()).sqrt() <= 0.10001
+
+
+def test_evaluate_rejects_features_with_wrong_sample_count():
+    from torch.utils.data import DataLoader
+
+    trainer = _trainer()
+    loader = DataLoader([_batch()], batch_size=None, collate_fn=lambda item: item)
+    with pytest.raises(ValueError, match="features batch size 1 != preds batch size 2"):
+        trainer.evaluate(loader, with_features=True, feature_extractor=lambda *_: torch.ones(1, 2))

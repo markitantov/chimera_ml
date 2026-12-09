@@ -121,7 +121,7 @@
   "steps.xai_step": "Running prediction and XAI",
   "steps.write_json_predictions_step": "Saving predictions",
   "steps.print_json_predictions_step": "Printing predictions",
-  "gallery.select_video": "Select demo video",
+  "gallery.select_video": "Select demo video {number}",
   "gallery.heading": "Demo videos",
   "gallery.load_failed": "Unable to load this demo video"
 }

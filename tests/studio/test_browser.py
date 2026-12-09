@@ -285,8 +285,10 @@ def workspace(tmp_path_factory):
     plugin_metadata["gallery_one"] = {
         "samples": (*demo_videos, SampleSpec("missing", temp / "missing.mp4", temp / "missing.jpg")),
     }
+    corrupt_preview = temp / "corrupt-preview.jpg"
+    corrupt_preview.write_bytes(b"not a JPEG")
     plugin_metadata["gallery_two"] = {
-        "samples": (SampleSpec("shared", demo_videos[1].video, demo_videos[1].preview),),
+        "samples": (SampleSpec("shared", demo_videos[1].video, corrupt_preview),),
     }
 
     plugin_metadata["station"] = {
@@ -1094,7 +1096,9 @@ def test_gallery_uses_preview_images_and_selects_registered_video(browser_page, 
     page.wait_for_function("[...document.querySelectorAll('.studio-gallery img')].every(i => i.naturalWidth > 0)")
     assert not media
     expect(player).to_have_count(0)
-    expect(gallery.get_by_role("button", name="Select demo video")).to_have_count(6)
+    for number in range(1, 7):
+        expect(gallery.get_by_role("button", name=f"Select demo video {number}", exact=True)).to_have_count(1)
+
     assert all(not text.strip() for text in gallery.locator("button").all_text_contents())
     expect(gallery.locator('button[data-studio-sample="missing"]').locator("img")).to_have_count(0)
     gallery.locator("summary").press("Enter")
@@ -1104,7 +1108,11 @@ def test_gallery_uses_preview_images_and_selects_registered_video(browser_page, 
     page.locator("[data-studio-theme]").click()
     page.locator("[data-studio-language]").click()
     expect(gallery.locator("summary")).to_have_text("Демонстрационные видео")
-    expect(gallery.get_by_role("button", name="Выбрать демонстрационное видео")).to_have_count(6)
+    for number in range(1, 7):
+        expect(
+            gallery.get_by_role("button", name=f"Выбрать демонстрационное видео {number}", exact=True)
+        ).to_have_count(1)
+
     page.set_viewport_size({"width": 390, "height": 844})
     assert gallery.locator(".studio-gallery-cards").evaluate("e => e.scrollWidth > e.clientWidth")
     assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
@@ -1116,7 +1124,7 @@ def test_gallery_uses_preview_images_and_selects_registered_video(browser_page, 
     assert gallery_box["y"] >= video_box["y"] + video_box["height"]
     page.set_viewport_size({"width": 1440, "height": 1100})
     capture(page, "demo-gallery-ru-dark")
-    gallery.locator('[data-studio-sample="shared"]').press("Enter")
+    gallery.get_by_role("button", name="Выбрать демонстрационное видео 1", exact=True).press("Enter")
     expect(player).to_have_attribute("src", re.compile("demo-1.mp4"))
     expect(run).to_be_enabled()
     page.wait_for_function("""() => {
@@ -1143,8 +1151,14 @@ def test_gallery_uses_preview_images_and_selects_registered_video(browser_page, 
     page.locator("#studio-config input").click()
     page.get_by_role("option", name="gallery_two", exact=True).click()
     expect(gallery.locator("[data-studio-sample]")).to_have_count(1)
+    page.wait_for_function(
+        """() => {
+          const image = document.querySelector('.studio-gallery img');
+          return image?.complete && image.naturalWidth === 0;
+        }"""
+    )
     expect(player).to_have_attribute("src", re.compile("demo-1.mp4"))
-    gallery.locator('[data-studio-sample="shared"]').click()
+    gallery.get_by_role("button", name="Выбрать демонстрационное видео 1", exact=True).press("Enter")
     expect(player).to_have_attribute("src", re.compile("demo-2.mp4"))
     expect(run).to_be_enabled()
     assert len(workspace[2]) == calls + 1

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.metadata
 import tempfile
+from importlib.resources import files
 from pathlib import Path
 
 import numpy as np
@@ -36,8 +37,9 @@ def check_plugins_and_pipelines() -> None:
     assert configs.keys() == EXPECTED_PLUGINS - {"va_estimation"}, sorted(configs)
     assert INFERENCE_STEPS.keys()
 
+    metadata = {}
     with tempfile.TemporaryDirectory() as empty_search_root:
-        choices, diagnostics = discover_tasks(search_root=empty_search_root, metadata={})
+        choices, diagnostics = discover_tasks(search_root=empty_search_root, metadata=metadata)
 
     assert not diagnostics, diagnostics
     tasks = {label for label, _ in choices}
@@ -45,6 +47,30 @@ def check_plugins_and_pipelines() -> None:
     assert len(choices) == len(EXPECTED_TASKS)
     for _, path in choices:
         build_inference_pipeline(InferenceConfig.from_yaml(path))
+
+    paths_by_label = dict(choices)
+    examples = Path(__file__).resolve().parents[1] / "examples"
+    for package, label, count in (
+        ("affective_states_recognition", "Affective States Recognition", 5),
+        ("oragen", "ORAGEN — Age & Gender", 5),
+        ("ambivalence_recognition", "Ambivalence Recognition", 0),
+    ):
+        config = Path(paths_by_label[label])
+        assert config.read_bytes() == (examples / package / "configs" / "inference.yaml").read_bytes()
+        samples = metadata[str(config)].get("samples", ())
+        assert len(samples) == count
+        if not count:
+            continue
+
+        source = examples / package / "samples" / "demo"
+        bundled = files(f"{package}.samples")
+        expected = {resource.name for resource in source.iterdir() if resource.is_file()}
+        assert {resource.name for resource in bundled.iterdir() if resource.is_file()} == expected
+        assert {media.name for sample in samples for media in (sample.video, sample.preview)} == expected
+        for sample in samples:
+            assert sample.preview.name == f"{Path(sample.video.name).stem}.jpg"
+            for media in (sample.video, sample.preview):
+                assert media.read_bytes() == (source / media.name).read_bytes()
 
 
 def check_ffmpeg_fallback() -> None:

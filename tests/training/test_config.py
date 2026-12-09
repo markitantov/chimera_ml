@@ -224,3 +224,32 @@ def test_experiment_config_copy_is_deep_and_list_leaf_override_is_supported():
 
 def test_training_import_experiment_config_is_backward_compatible():
     assert TrainingExperimentConfig is ExperimentConfig
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"scheduler": {}}, "Section 'scheduler' must contain non-empty 'name' when provided."),
+        ({"experiment_info": None}, "Section 'experiment_info' must be a mapping."),
+    ],
+)
+def test_experiment_config_validates_scheduler_and_experiment_shapes(overrides, message):
+    raw = {
+        "data": {"name": "data"},
+        "model": {"name": "model"},
+        "train": {},
+        "loss": {"name": "loss"},
+        "optimizer": {"name": "optimizer"},
+        "scheduler": {"name": "scheduler"},
+        "experiment_info": {"params": {"experiment_name": "demo"}},
+    }
+    assert ExperimentConfig(raw).validate() == []
+    assert ExperimentConfig(raw | overrides).validate() == [message]
+
+
+def test_named_list_overrides_replace_existing_and_append_new_entries():
+    config = ExperimentConfig({"callbacks": [{"name": "first"}, {"name": "second", "params": {"a": 1}}]})
+    config.apply_overrides({"callbacks.second": {"name": "second", "params": {"a": 2}}, "callbacks.third": {"a": 3}})
+    assert config.section("callbacks", name="first") == {"name": "first"}
+    assert config.section("callbacks", name="second")["params"] == {"a": 2}
+    assert config.section("callbacks", name="third")["params"] == {"a": 3}

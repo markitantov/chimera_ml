@@ -333,3 +333,37 @@ def test_full_video_scope_requires_explicit_task_metadata():
     assert unlinked["predictions"][0]["task"] == "video-level prediction"
     assert all("prediction" not in item for item in unlinked["xai"])
     assert linked["predictions"][0]["raw"] == unlinked["predictions"][0]["raw"]
+
+
+def test_workspace_rejects_mismatched_unit_in_overview_declaration():
+    from chimera_ml.studio import TaskSpec, TaskType
+
+    tasks = [TaskSpec("temperature", TaskType.REGRESSION, unit="°C")]
+    result = {"predictions": {"temperature": {"value": 20.0, "unit": "kelvin"}}}
+    with pytest.raises(ValueError, match="Inference unit conflicts with declaration for 'temperature'"):
+        prepare_workspace(result, {}, tasks=tasks)
+
+
+def test_overview_rejects_conflicting_prediction_metadata_unit():
+    from chimera_ml.studio.predictions import render_prediction_overview
+
+    predictions = {
+        "temperature": {"value": 20.0, "unit": "kelvin"},
+        "output_metadata": {"temperature": {"unit": "°C"}},
+    }
+    with pytest.raises(ValueError, match="Conflicting units for prediction output 'temperature'"):
+        render_prediction_overview(predictions)
+
+
+def test_workspace_deduplicates_identical_xai_samples():
+    sample = {
+        "sample_id": "one",
+        "baseline": [1.0],
+        "modalities": {"audio": {"status": "evaluated", "delta": [0.25]}},
+    }
+    result = {"xai_sample_ranges": {"one": [(0, 1)]}, "xai": {"samples": [sample, deepcopy(sample)]}}
+    audio = prepare_workspace(result, {})["xai"][0]["modalities"]["audio"]
+    assert len(audio["raw"]) == 1
+    assert audio["raw"][0]["sample_id"] == "one"
+    assert audio["aggregated"][0]["valid_count"] == 1
+    assert audio["aggregated"][0]["values"] == {"0": 0.25}

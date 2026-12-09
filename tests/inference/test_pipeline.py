@@ -739,3 +739,17 @@ def test_build_inference_pipeline_warns_when_parallel_mode_has_no_after(tmp_path
                 }
             )
         )
+
+
+@pytest.mark.parametrize(
+    ("step", "error", "message"),
+    [
+        ({"name": ""}, ValueError, "non-empty"),
+        ({"name": "print_json_predictions_step", "after": 42}, TypeError, "string or a list"),
+        ({"name": "print_json_predictions_step", "after": [" "]}, ValueError, "empty values"),
+    ],
+)
+def test_builder_rejects_invalid_dag_node_before_running(step, error, message):
+    config = InferenceConfig({"pipeline": {"parallel": True}, "steps": [step]})
+    with pytest.raises(error, match=message):
+        build_inference_pipeline(config)

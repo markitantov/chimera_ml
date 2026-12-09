@@ -187,3 +187,39 @@ def test_configuration_publishes_gallery_with_the_committed_selection(gallery_ca
     source, error = callbacks["select_sample"]("uploaded", "second", session, selection)
     assert not error
     assert Path(source).read_bytes() == b"second"
+
+
+def test_corrupt_demo_keeps_current_selection_when_validation_fails(gallery_callbacks, monkeypatch):
+    from shutil import which
+
+    callbacks, session, _, gr = gallery_callbacks
+    if not which("ffprobe"):
+        pytest.skip("FFprobe is required to validate a corrupt video.")
+
+    monkeypatch.setattr(app, "which", which)
+    callbacks["reset"]("original.mp4", "first", session)
+    event = gr.EventData(None, {"sample_id": "demo", "order": 1})
+    source, notice = callbacks["select_sample"]("original.mp4", "first", session, event)
+    assert source == gr.skip()
+    assert "gallery.load_failed" in notice
+    assert session["selection"] == ("original.mp4", "first")
+    assert "sample_request" not in session
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [("preview.jpg", b""), ("preview.jpg", b"a" * (256 * 1024 + 1)), ("preview.svg", b"<svg/>")],
+    ids=["empty", "over-limit", "unsupported-format"],
+)
+def test_gallery_renders_selectable_button_without_unusable_preview(tmp_path, name, content):
+    from chimera_ml.studio.gallery import render_gallery
+    from chimera_ml.studio.timeline import load_studio_locales
+
+    preview = tmp_path / name
+    preview.write_bytes(content)
+    sample = SampleSpec("example", tmp_path / "unused.mp4", preview)
+    gallery = render_gallery({"example": sample}, load_studio_locales()["en"])
+    assert 'data-studio-sample="example"' in gallery
+    assert 'aria-label="Select demo video 1"' in gallery
+    assert "<img" not in gallery
+    assert "unused.mp4" not in gallery

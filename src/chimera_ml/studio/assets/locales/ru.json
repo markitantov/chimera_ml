@@ -121,7 +121,7 @@
   "steps.xai_step": "Предсказание и XAI",
   "steps.write_json_predictions_step": "Сохранение предсказаний",
   "steps.print_json_predictions_step": "Вывод предсказаний",
-  "gallery.select_video": "Выбрать демонстрационное видео",
+  "gallery.select_video": "Выбрать демонстрационное видео {number}",
   "gallery.heading": "Демонстрационные видео",
   "gallery.load_failed": "Не удалось загрузить демонстрационное видео"
 }
