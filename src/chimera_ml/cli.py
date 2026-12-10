@@ -282,7 +282,7 @@ def inference(
     input_path: str = typer.Option(..., "--input", "-i", help="Path to input video/audio file."),
     output_path: str | None = typer.Option(None, "--output", "-o", help="Where to save inference JSON."),
     config_path: str = typer.Option(..., "--config-path", "-c", help="Path to inference YAML config."),
-    device: str | None = typer.Option(None, "--device", help="Runtime device: cpu|cuda|auto."),
+    device: str | None = typer.Option(None, "--device", help="Runtime device: cpu|cuda|mps|auto."),
     work_dir: str | None = typer.Option(None, "--work-dir", help="Working directory for intermediate artifacts."),
 ):
     """Run an inference pipeline built from registry steps and YAML config."""
@@ -325,10 +325,14 @@ def inference(
         typer.echo(f"[inference] File not found: {input_file}")
         raise typer.Exit(code=1)
 
+    try:
+        runtime_device = resolve_inference_device(device or cfg.runtime_device())
+    except ValueError as exc:
+        typer.echo(f"[inference] {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
     resolved_work_dir = Path(work_dir) if work_dir else Path(tempfile.mkdtemp(prefix="chimera-inference-"))
     resolved_work_dir.mkdir(parents=True, exist_ok=True)
-
-    runtime_device = resolve_inference_device(device or cfg.runtime_device())
     ctx = InferenceContext(
         input_path=input_file,
         work_dir=resolved_work_dir,
@@ -447,6 +451,8 @@ def doctor(
     typer.echo(f"cuda_available: {torch.cuda.is_available()}")
     if torch.cuda.is_available():
         typer.echo(f"cuda_device_count: {torch.cuda.device_count()}")
+
+    typer.echo(f"mps_available: {torch.backends.mps.is_available()}")
 
     try:
         import mlflow  # type: ignore

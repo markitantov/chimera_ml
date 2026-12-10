@@ -310,7 +310,12 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 elem_id="studio-config",
             )
             device = gr.Dropdown(
-                choices=[("Auto", "auto"), ("CPU", "cpu"), ("CUDA", "cuda")],
+                choices=[
+                    ("Auto", "auto"),
+                    ("CPU", "cpu"),
+                    ("CUDA", "cuda"),
+                    ("MPS", "mps"),
+                ],
                 value="auto",
                 label="Device",
                 scale=0,

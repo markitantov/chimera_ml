@@ -66,7 +66,7 @@ The supported options are:
 - `--input/-i`: required input file path. The CLI checks that it exists.
 - `--config-path/-c`: required inference YAML path.
 - `--output/-o`: optional JSON path. In sequential mode it creates or overrides `write_json_predictions_step`; in parallel mode that step must already be declared with dependencies.
-- `--device`: optional `auto`, `cpu`, or `cuda`; the default comes from `runtime.device`, whose default is `auto`.
+- `--device`: optional `auto`, `cpu`, `cuda`, or `mps`. The default comes from `runtime.device`, whose default is `auto`. Auto tries CUDA, MPS, then CPU.
 - `--work-dir`: optional working directory for caches and intermediates. Without it, the CLI creates a temporary `chimera-inference-*` directory.
 
 The JSON writer produces:

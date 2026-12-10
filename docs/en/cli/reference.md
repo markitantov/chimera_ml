@@ -71,7 +71,7 @@ chimera-ml inference
   --input INPUT_PATH
   [--output OUTPUT_PATH]
   --config-path CONFIG_PATH
-  [--device auto|cpu|cuda]
+  [--device auto|cpu|cuda|mps]
   [--work-dir WORK_DIR]
 ~~~
 

@@ -309,14 +309,10 @@ class TranscribeAudioStep:
 
         from transformers import pipeline
 
-        pipeline_device = -1
-        if str(device).startswith("cuda") and torch.cuda.is_available():
-            pipeline_device = int(str(device).split(":", 1)[1]) if ":" in str(device) else 0
-
         self._pipeline = pipeline(
             "automatic-speech-recognition",
             model=self.model_name,
-            device=pipeline_device,
+            device=torch.device(device),
         )
         return self._pipeline
 
@@ -385,14 +381,10 @@ class TranscribeSegmentsStep:
 
         from transformers import pipeline
 
-        pipeline_device = -1
-        if str(device).startswith("cuda") and torch.cuda.is_available():
-            pipeline_device = int(str(device).split(":", 1)[1]) if ":" in str(device) else 0
-
         self._pipeline = pipeline(
             "automatic-speech-recognition",
             model=self.model_name,
-            device=pipeline_device,
+            device=torch.device(device),
         )
         return self._pipeline
 

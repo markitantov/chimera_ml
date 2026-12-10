@@ -22,12 +22,15 @@ def test_discover_inference_configs_returns_sorted_files(tmp_path: Path) -> None
     ]
 
 
-def test_run_inference_uses_isolated_work_directories(tmp_path: Path) -> None:
+@pytest.mark.parametrize("device", ["cpu", "mps"])
+def test_run_inference_uses_isolated_work_directories(tmp_path: Path, monkeypatch, device) -> None:
+    monkeypatch.setattr(torch.backends.mps, "is_available", lambda: True)
     step_name = f"studio_test_step_{uuid4().hex}"
     work_dirs = []
 
     class ProduceResultStep:
         def run(self, ctx):
+            assert ctx.device == device
             ctx.set_artifact("predictions", {"score": 42})
             ctx.set_artifact("work_dir_seen", str(ctx.work_dir))
             work_dirs.append(ctx.work_dir)
@@ -43,8 +46,8 @@ def test_run_inference_uses_isolated_work_directories(tmp_path: Path) -> None:
     input_path.write_bytes(b"video")
     work_root = tmp_path / "runs"
     work_root.mkdir()
-    first = run_inference(input_path, config_path, device="cpu", work_dir_root=work_root)
-    second = run_inference(input_path, config_path, device="cpu", work_dir_root=work_root)
+    first = run_inference(input_path, config_path, device=device, work_dir_root=work_root)
+    second = run_inference(input_path, config_path, device=device, work_dir_root=work_root)
     assert first == second
     assert "42" in first["overview"]
     assert set(first) == {"overview", "workspace"}

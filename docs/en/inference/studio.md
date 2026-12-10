@@ -87,7 +87,7 @@ The compact header contains configuration, device, Run inference, status, and th
 
 **View analysis** and **Back to overview** animate the transition between the two screens. The header and video navigation stay available. Playback and analysis selections are preserved.
 
-In Overview, choose **Upload** for a file or **Webcam** to record. Grant the browser access to the camera and microphone, start recording, then stop to prepare the resulting file and waveform. Choose **Auto**, **CPU**, or **CUDA** before running. Auto uses CUDA when available and CPU otherwise. Before the first successful result, Overview centers the video. Analysis becomes available when the current selection has results. Click the footer thumbnail to enlarge the current frame while continuing to use the playback controls. Close the preview with Escape, its close button, the thumbnail, or a click outside the image in the workspace.
+In Overview, choose **Upload** for a file or **Webcam** to record. Grant the browser access to the camera and microphone, start recording, then stop to prepare the resulting file and waveform. Choose **Auto**, **CPU**, **CUDA**, or **MPS** before running. Auto uses the first available backend in CUDA, MPS, CPU order. Before the first successful result, Overview centers the video. Analysis becomes available when the current selection has results. Click the footer thumbnail to enlarge the current frame while continuing to use the playback controls. Close the preview with Escape, its close button, the thumbnail, or a click outside the image in the workspace.
 
 | Area or control | Meaning |
 | --- | --- |

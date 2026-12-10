@@ -46,7 +46,7 @@ chimera-ml eval -c test.yaml --checkpoint-path checkpoints/last.pt
 ## inference
 
 ~~~text
-chimera-ml inference --input INPUT_PATH [--output OUTPUT_PATH] --config-path CONFIG_PATH [--device auto|cpu|cuda] [--work-dir WORK_DIR]
+chimera-ml inference --input INPUT_PATH [--output OUTPUT_PATH] --config-path CONFIG_PATH [--device auto|cpu|cuda|mps] [--work-dir WORK_DIR]
 ~~~
 
 Короткие параметры: `-i`, `-o`, `-c`. `input` и `config-path` обязательны. `output` может

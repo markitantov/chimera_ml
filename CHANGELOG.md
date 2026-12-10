@@ -6,6 +6,10 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
+### Added
+
+- Inference can select Apple MPS in the CLI and Studio. Auto tries CUDA, MPS, then CPU.
+
 ## [0.4.0] - 2026-12-10
 
 ### Added

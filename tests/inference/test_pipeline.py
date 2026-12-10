@@ -10,15 +10,27 @@ from chimera_ml.inference.pipeline import InferenceGraphNode, InferencePipeline
 from chimera_ml.inference.utils import resolve_inference_device
 
 
-def test_resolve_inference_device_validates_explicit_values_and_auto(monkeypatch):
+def test_resolve_inference_device_validates_explicit_values(monkeypatch):
     assert resolve_inference_device(" CPU ") == "cpu"
     assert resolve_inference_device("cuda") == "cuda"
 
-    monkeypatch.setattr("chimera_ml.inference.utils.torch.cuda.is_available", lambda: False)
-    assert resolve_inference_device("auto") == "cpu"
+    monkeypatch.setattr("chimera_ml.inference.utils.torch.backends.mps.is_available", lambda: False)
+    with pytest.raises(ValueError, match="MPS is not available"):
+        resolve_inference_device("mps")
 
+    monkeypatch.setattr("chimera_ml.inference.utils.torch.backends.mps.is_available", lambda: True)
+    assert resolve_inference_device(" MPS ") == "mps"
     with pytest.raises(ValueError, match="one of"):
         resolve_inference_device("tpu")
+
+
+@pytest.mark.parametrize(
+    ("cuda", "mps", "expected"), [(False, False, "cpu"), (False, True, "mps"), (True, True, "cuda")]
+)
+def test_inference_auto_device_prefers_cuda_then_mps(monkeypatch, cuda, mps, expected):
+    monkeypatch.setattr("chimera_ml.inference.utils.torch.cuda.is_available", lambda: cuda)
+    monkeypatch.setattr("chimera_ml.inference.utils.torch.backends.mps.is_available", lambda: mps)
+    assert resolve_inference_device("auto") == expected
 
 
 def test_inference_config_accessors_handle_defaults_and_validation():
