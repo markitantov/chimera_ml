@@ -6,14 +6,6 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
-### Added
-
-- Inference can select Apple MPS in the CLI and Studio. Auto tries CUDA, MPS, then CPU.
-
-### Changed
-
-- Studio stops scheduling inference steps when its browser session disconnects. Active steps finish before another run can start.
-
 ## [0.4.0] - 2026-12-10
 
 ### Added
@@ -24,6 +16,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 - ORAGEN and Affective States Recognition ship five demo videos each with JPEG previews and localized accessible card labels. Studio loads a video on selection and starts inference on request.
 - Typed Studio plugin declarations support localized task, class, modality, and step labels alongside legacy declarations.
 - English and Russian documentation and component-interaction diagrams cover Studio, inference, XAI, examples, and plugin packaging.
+- Inference can select Apple MPS in the CLI and Studio. Auto tries CUDA, MPS, then CPU.
 
 ### Changed
 
@@ -33,6 +26,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 - TOMAR inference defaults to Whisper large-v3-turbo and a face sampling limit of 500 frames. Whisper large-v3 and unlimited face sampling remain configurable. The example resolves published checkpoints from immutable Hugging Face revision `587a5795b8381eaa496ea06aaeb5c51bb8844690`.
 - Checkpoint resolution reuses a persistent cache and protects concurrent downloads. Studio cleans temporary inference work directories. ORAGEN and Affective States Recognition can fall back to FFmpeg for audio extraction.
 - Declared support for Python 3.12–3.14 and aligned dependency ranges. CI covers MLflow 2 and 3 compatibility, cross-platform installation, and installed examples.
+- Studio stops scheduling inference steps when its browser session disconnects. Active steps finish before another run can start.
 
 ### Fixed
 
