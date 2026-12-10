@@ -366,11 +366,13 @@ def render_workspace(
         for prediction in data["predictions"]:
             task_key = f"tasks.{prediction['task']}"
             used.add(task_key)
+            used.add(f"units.{prediction['unit']}")
             used.update(f"{task_key}.classes.{item}" for item in prediction.get("classes", {}).values())
 
         for explanation in data["xai"]:
             task_key = f"tasks.{explanation['task']}"
             used.add(task_key)
+            used.add(f"units.{explanation['unit']}")
             if explanation.get("class_id"):
                 used.add(f"{task_key}.classes.{explanation['class_id']}")
 

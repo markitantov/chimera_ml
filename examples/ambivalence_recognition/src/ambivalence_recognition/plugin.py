@@ -52,6 +52,10 @@ def get_studio_config() -> StudioConfig:
         translations={
             "en": {
                 "name": "Ambivalence Recognition",
+                "modalities.face": "Face",
+                "modalities.scene": "Scene",
+                "modalities.audio": "Audio",
+                "modalities.text": "Text",
                 "tasks.ambivalence": "Ambivalence",
                 "tasks.ambivalence.classes.absence": "Absence",
                 "tasks.ambivalence.classes.presence": "Presence",
@@ -64,6 +68,10 @@ def get_studio_config() -> StudioConfig:
             },
             "ru": {
                 "name": "Распознавание амбивалентности",
+                "modalities.face": "Лицо",
+                "modalities.scene": "Сцена",
+                "modalities.audio": "Аудио",
+                "modalities.text": "Текст",
                 "tasks.ambivalence": "Амбивалентность",
                 "tasks.ambivalence.classes.absence": "Отсутствие",
                 "tasks.ambivalence.classes.presence": "Наличие",
@@ -71,7 +79,7 @@ def get_studio_config() -> StudioConfig:
                 "steps.ambivalence_recognition_transcribe_audio_step": "Распознавание речи",
                 "steps.ambivalence_recognition_extract_face_features_step": "Извлечение признаков лица",
                 "steps.ambivalence_recognition_extract_scene_features_step": "Извлечение признаков сцены",
-                "steps.ambivalence_recognition_extract_audio_features_step": "Извлечение аудиопризнаков",
+                "steps.ambivalence_recognition_extract_audio_features_step": "Извлечение акустических признаков",
                 "steps.ambivalence_recognition_extract_text_features_step": "Извлечение текстовых признаков",
             },
         },

@@ -83,7 +83,10 @@ def discover_tasks(
                             valid = {
                                 key: value
                                 for key, value in words.items()
-                                if key in allowed and isinstance(value, str) and value.strip()
+                                if isinstance(key, str)
+                                and (key in allowed or (key.startswith("units.") and key[6:].strip()))
+                                and isinstance(value, str)
+                                and value.strip()
                             }
                             invalid |= len(valid) != len(words)
                             translations[language] = {
