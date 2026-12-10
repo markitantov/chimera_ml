@@ -1284,7 +1284,7 @@ def test_gallery_uses_preview_images_and_selects_registered_video(browser_page, 
         expect(run).to_be_enabled()
 
     page.locator("#studio-config input").click()
-    page.get_by_role("option", name="Ambivalence Recognition", exact=True).click()
+    page.get_by_role("option", name="Распознавание амбивалентности", exact=True).click()
     expect(gallery).to_have_count(0)
 
 

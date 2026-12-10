@@ -60,7 +60,8 @@ def test_optional_metadata_survives_local_deduplication_and_explicit_paths(tmp_p
     local = tmp_path / "inference.yaml"
     local.write_text(installed.read_text())
     tasks = [TaskSpec("score", TaskType.REGRESSION)]
-    spec = StudioConfig(installed, tasks, [], {"en": {"name": "First"}, "ru": {"tasks.score": "Оценка", "broken": 42}})
+    translations = {"tasks.score": "Оценка", "units.sensor score (a.u.)": "Показание датчика (усл. ед.)"}
+    spec = StudioConfig(installed, tasks, [], {"en": {"name": "First"}, "ru": {**translations, "broken": 42}})
     entry = SimpleNamespace(name="first", load=lambda: spec)
     monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: [entry])
     for paths, expected in ((None, installed), ([str(local)], local)):
@@ -71,7 +72,7 @@ def test_optional_metadata_survives_local_deduplication_and_explicit_paths(tmp_p
         assert metadata[str(expected)] == {
             "tasks": tasks,
             "modalities": (),
-            "translations": {"en": {"name": "First"}, "ru": {"tasks.score": "Оценка"}},
+            "translations": {"en": {"name": "First"}, "ru": translations},
         }
 
 
