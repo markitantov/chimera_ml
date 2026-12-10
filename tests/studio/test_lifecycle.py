@@ -244,3 +244,19 @@ def test_disconnected_iterator_releases_slot_only_when_worker_exits(callbacks, m
     worker.join(timeout=5)
     assert not worker.is_alive()
     assert 'data-phase="complete"' in list(execute("second-video", "first", "cpu", second))[-1][2]
+
+
+def test_unavailable_mps_uses_localizable_studio_message(callbacks, monkeypatch):
+    from chimera_ml.inference.utils import MPSUnavailableError
+
+    reset, execute, session, _ = callbacks
+    reset("video", "first", session)
+
+    def inference(*args, **kwargs):
+        raise MPSUnavailableError("MPS is not available on this device.")
+
+    monkeypatch.setattr(app, "run_inference", inference)
+    status = list(execute("video", "first", "mps", session))[-1][2]
+    assert 'data-i18n="status.mps_unavailable"' in status
+    assert "MPS is not available on this device." in status
+    assert app.load_studio_locales()["ru"]["status.mps_unavailable"] == "MPS недоступен на этом устройстве."

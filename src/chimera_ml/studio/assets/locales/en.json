@@ -8,6 +8,7 @@
   "status.preparing_inference": "Preparing inference",
   "status.preparing_results": "Preparing results",
   "status.inference_complete": "Inference complete",
+  "status.mps_unavailable": "MPS is not available on this device.",
   "status.error": "Error",
   "status.previous_run_active": "Previous run active…",
   "status.preparing_video": "Preparing video…",

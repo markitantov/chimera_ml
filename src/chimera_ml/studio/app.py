@@ -12,6 +12,7 @@ from threading import Lock
 from typing import Any
 
 from chimera_ml.inference import InferenceProgress
+from chimera_ml.inference.utils import MPSUnavailableError
 
 from .discovery import discover_tasks
 from .gallery import render_gallery
@@ -57,6 +58,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         error: str = "",
         reason: str = "",
         *,
+        reason_key: str = "",
         progress: InferenceProgress | None = None,
         revision: int = 0,
         config_index: int = -1,
@@ -82,6 +84,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 "key": key,
                 "label": english[key],
                 "reason": line,
+                "reason_key": reason_key,
                 "error": error,
                 "diagnostics": diagnostics,
                 "progress": progress,
@@ -231,6 +234,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                     "error",
                     f"{type(exc).__name__}: {exc}",
                     str(exc).split("\n", 1)[0] or type(exc).__name__,
+                    reason_key="status.mps_unavailable" if isinstance(exc, MPSUnavailableError) else "",
                 ),
             )
         finally:

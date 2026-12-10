@@ -8,6 +8,7 @@
   "status.preparing_inference": "Подготовка распознавания",
   "status.preparing_results": "Подготовка результатов",
   "status.inference_complete": "Распознавание завершено",
+  "status.mps_unavailable": "MPS недоступен на этом устройстве.",
   "status.error": "Ошибка",
   "status.previous_run_active": "Предыдущий запуск идет…",
   "status.preparing_video": "Подготовка видео…",
