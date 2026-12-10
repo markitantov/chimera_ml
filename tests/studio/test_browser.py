@@ -786,7 +786,7 @@ def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, wo
             x_title = "Time, s" if language == "EN" else "Время, \u0441"
             expect(page.locator("#studio-xai-timeline .xtitle")).to_have_text(x_title)
             if name == "oragen":
-                unit = "pre-sigmoid age score"
+                unit = "pre-sigmoid age score" if language == "EN" else "оценка возраста до сигмоиды"
                 assert unit in page.locator("#studio-xai-timeline h3").get_attribute("title")
                 assert "·" not in page.locator("[data-studio-xai-output]").inner_text()
 
@@ -807,7 +807,7 @@ def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, wo
     assert [control.bounding_box() for control in page.locator(".studio-filter-pill").all()] == initial_boxes
     if name != "ambivalence":
         task.select_option(index=0)
-        expect(xai_output.locator("option").first).to_have_text("Женский" if name == "oragen" else "Нейтральность")
+        expect(xai_output.locator("option").first).to_have_text("Женский" if name == "oragen" else "Нейтральная эмоция")
     page.locator('[data-studio-tab="segments"]').click()
     assert "·" not in page.locator("[data-studio-segments]").inner_text()
 
@@ -2264,7 +2264,7 @@ def test_webcam_permission_denial_leaves_upload_available(browser_page, workspac
     assert page.locator("[data-studio-play]").is_disabled()
     assert not component.locator("video").evaluate("video => video.srcObject")
     page.locator("[data-studio-language]").click()
-    assert "Доступ к камере или микрофону запрещён" in error.inner_text()
+    error.filter(has_text="Доступ к камере или микрофону запрещен").wait_for(timeout=5000)
     component.get_by_role("button", name="Upload file", exact=True).click()
     component.locator('input[type="file"]').set_input_files(workspace[1]["oragen"]["input"])
     page.wait_for_function("document.querySelector('#studio-video video[src]')?.readyState >= 2", timeout=8000)
@@ -2477,6 +2477,7 @@ def test_reload_during_inference_releases_run_for_new_session(browser_page, work
         upload.set_input_files(workspace[1][config]["input"])
         expect(run).to_be_enabled()
         run.click()
+        expect(status).to_have_attribute("data-phase", "running")
         assert control["started"].wait(timeout=5)
         for _ in range(reloads):
             page.reload(wait_until="domcontentloaded", timeout=8000)
@@ -2536,6 +2537,7 @@ def test_open_tabs_do_not_start_concurrent_inference(browser_page, workspace):
             expect(page.locator("#studio-run")).to_be_enabled()
 
         first.locator("#studio-run").click()
+        expect(first.locator("#studio-status")).to_have_attribute("data-phase", "running")
         assert control["started"].wait(timeout=5)
         other.locator("#studio-run").click()
         expect(other.locator("#studio-status")).to_have_attribute("data-phase", "previous_run")
