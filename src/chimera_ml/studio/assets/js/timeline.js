@@ -120,7 +120,11 @@
   };
   const token = name => getComputedStyle(shell).getPropertyValue('--studio-' + name).trim();
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]));
-  const color = (name, index) => token(({audio: 'audio', video: 'video', image: 'video', face: 'video', scene: 'series-7', text: 'text-modality'})[name] || ['audio', 'video', 'text-modality', 'positive', 'danger', 'series-6', 'series-7'][index % 7]);
+  const palette = ['audio', 'video', 'text-modality', 'positive', 'danger', 'series-6', 'series-7', 'series-8', 'series-9', 'series-10'];
+  const color = (name, index) => {
+    const position = name === undefined ? index : state.modalities.indexOf(name);
+    return (position < palette.length ? token(palette[position]) : '') || 'hsl(' + (position * 137.508 % 360) + ', 55%, 52%)';
+  };
   const query = name => state.host?.querySelector('[data-studio-' + name + ']') || footer.querySelector('[data-studio-' + name + ']');
   const options = (select, entries) => {
     const signature = JSON.stringify([state.language, entries]);
@@ -140,8 +144,15 @@
     return value ? state.data?.xai[Number(value)] : undefined;
   };
   const contains = record => record.start === record.end ? Math.abs(state.time - record.start) < 1e-7 : state.time >= record.start && (state.time < record.end || state.time === record.end && record.end === state.data.final_boundary);
-  const recordID = (record, index) => state.mode === 'aggregated' ? 'range:' + record.start + ':' + record.end : record.sample_id == null ? 'anonymous:' + index : 'id:' + record.sample_id;
-  const records = () => prediction()?.[state.mode] || Object.values(explanation()?.modalities || {})[0]?.[state.mode] || [];
+  const recordID = (record, index, mode = state.mode) => mode === 'aggregated' ? 'range:' + record.start + ':' + record.end : record.sample_id == null ? 'anonymous:' + index : 'id:' + record.sample_id;
+  const records = (mode = state.mode) => {
+    const predictions = prediction()?.[mode];
+    if (predictions?.length) return predictions;
+
+    const samples = Object.values(explanation()?.modalities || {}).flatMap(item => item[mode]);
+    return [...new Map(samples.map((record, index) => [recordID(record, index, mode), record])).values()]
+      .sort((left, right) => left.start - right.start || left.end - right.end);
+  };
   const summary = record => {
     const pred = prediction();
     const finite = Object.entries(record.values).filter(([, value]) => Number.isFinite(value));
@@ -366,6 +377,15 @@
     renderStudioAnalysisControls({
       state, options, query, task, taskLabel, groupLabel, xaiLabel, unitLabel, records, recordID, summary, number, t, escape, seek, update
     });
+    const mode = query('mode');
+    mode.closest('label').hidden = records('raw').length < 2;
+    const segments = state.host.querySelector('[data-studio-tab="segments"]');
+    segments.hidden = !records().length;
+    if (segments.hidden && state.tab === 'segments') {
+      state.host.querySelector('[data-studio-tab="timeline"]').click();
+      return;
+    }
+
     localize();
     renderProgress();
     updateSummary();
@@ -453,6 +473,7 @@
     state.host = host;
     state.signature = host.dataset.studioWorkspace;
     state.data = data;
+    state.modalities = [...new Set(data.xai.flatMap(item => Object.keys(item.modalities)))];
     state.tasks = state.data.predictions.map((_, index) => ({id: String(index), prediction: index, explanations: []}));
     const unmatched = new Map();
     state.data.xai.forEach((item, index) => {

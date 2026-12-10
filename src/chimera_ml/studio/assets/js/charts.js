@@ -25,7 +25,7 @@ function createStudioChartRenderer({
   const draw = chart => {
     const revision = chart.drawRevision = (chart.drawRevision || 0) + 1;
     const pred = prediction(), xai = explanation();
-    const streams = chart.kind === 'prediction' ? Object.keys(pred?.labels || {}).map(output => ({name: predictionLabel(pred, output), output, records: pred[state.mode]})) : Object.entries(xai?.modalities || {}).map(([name, item]) => ({name: modality(name), modality: name, output: xai.output, records: item[state.mode]}));
+    const streams = chart.kind === 'prediction' ? Object.keys(pred?.[state.mode]?.length ? pred.labels : {}).map(output => ({name: predictionLabel(pred, output), output, records: pred[state.mode]})) : Object.entries(xai?.modalities || {}).map(([name, item]) => ({name: modality(name), modality: name, output: xai.output, records: item[state.mode]}));
     const probability = chart.kind === 'prediction' && pred?.probability;
     const unit = unitLabel((chart.kind === 'prediction' ? pred?.unit : xai?.unit) || 'model units');
     const axisTitle = chart.kind === 'prediction'
@@ -54,7 +54,7 @@ function createStudioChartRenderer({
     });
     chart.plot.closest('.studio-chart-section').querySelector('h3').title = chart.kind === 'xai' ? hoverUnit : axisTitle;
     const empty = chart.plot.parentElement.querySelector('.studio-chart-empty');
-    empty.hidden = Boolean(chart.kind === 'prediction' ? pred : xai);
+    empty.hidden = Boolean(streams.length);
     empty.textContent = t(chart.kind === 'prediction' ? 'chart.no_prediction' : 'chart.no_xai');
     const wrap = chart.plot.parentElement;
     chart.width = wrap.clientWidth;

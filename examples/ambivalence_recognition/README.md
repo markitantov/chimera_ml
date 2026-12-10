@@ -98,7 +98,7 @@ path to that YAML.
 
 The result contains the final `Absence`/`Presence` probabilities (class indices
 0/1), modality availability and transcript. Studio shows the original input and
-one explicitly labelled **video-level prediction** spanning the video, with
+one `ambivalence` segment spanning the full video, with
 `sample_id=video-0` shared by prediction and XAI. No frame-level or unimodal
 predictions are published. Missing files and dependencies raise normal pipeline
 errors visible in CLI/Studio diagnostics.

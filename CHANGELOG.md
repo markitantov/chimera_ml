@@ -29,6 +29,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 ### Fixed
 
 - Studio keeps recorded and uploaded video in sync with playback, preserves selections during navigation, and drops results from superseded inputs.
+- Ambivalence Recognition uses one semantic task for final predictions, timeline probabilities, and XAI. Studio shows segment controls for applicable data.
 - Studio sends only the data used by its views and distinguishes XAI modalities and independent regression outputs.
 - Corrected multidimensional XAI mask handling and package namespace and plugin registration conflicts when examples are installed together.
 

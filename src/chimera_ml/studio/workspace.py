@@ -40,7 +40,8 @@ def prepare_workspace(
             timeline = {"fusion": result.get("timeline", {}).get("fusion", {})}
 
     specs = {task.id: task for task in tasks}
-    for card in prediction_cards(predictions):
+    cards = prediction_cards(predictions)
+    for card in cards:
         spec = specs.get(card["key"])
         if spec is None or card["kind"] not in ("regression", "classification"):
             continue
@@ -133,6 +134,38 @@ def prepare_workspace(
 
         task["raw"] = list(records.values())
         groups.append(task)
+
+    for card in cards:
+        task = card["key"]
+        spec = specs.get(task)
+        classification = card["kind"] == "classification"
+        declared_value = card["kind"] == "value" and spec and spec.type == TaskType.REGRESSION
+        if not classification and card["kind"] != "regression" and not declared_value:
+            continue
+
+        output = card.get("output_id")
+        if any(
+            group["task"] == task and (classification or output in group["labels"] or (output == task and group["raw"]))
+            for group in groups
+        ):
+            continue
+
+        group = {
+            "task": task,
+            "label": card["name"],
+            "unit": card.get("unit")
+            or (spec.unit if spec else None)
+            or ("probability" if classification else "unit unspecified"),
+            "probability": classification,
+            "labels": {name: humanize_output(name) for name in card["class_ids"]}
+            if classification
+            else {output: card["output_label"]},
+            "raw": [],
+        }
+        if classification:
+            group["classes"] = card["class_ids"]
+
+        groups.append(group)
 
     for group in groups:
         spec = specs.get(group["task"])

@@ -46,6 +46,13 @@ def workspace(tmp_path_factory):
     results["station"] = json.loads((fixture_root.parent / "station_prediction.json").read_text())
     results["station"]["input"] = results["oragen"]["input"]
     results["station_other"] = results["station"]
+    results["station_global"] = copy.deepcopy(results["station"])
+    global_station = results["station_global"]
+    del global_station["predictions"]["windows"]
+    global_station["xai_sample_ranges"] = {"station-1": [(0, 4)]}
+    global_station["xai"]["samples"][0]["modalities"].update(
+        {f"channel_{index}": {"status": "evaluated", "delta": {"weather.Ready": index / 20}} for index in range(10)}
+    )
     results["missing_xai"] = copy.deepcopy(results["oragen"])
     results["missing_xai"]["xai"]["samples"] = results["missing_xai"]["xai"]["samples"][1:]
     results["edge_cases"] = copy.deepcopy(results["oragen"])
@@ -303,6 +310,7 @@ def workspace(tmp_path_factory):
             }
         },
     }
+    plugin_metadata["station_global"] = plugin_metadata["station"]
     plugin_metadata["station_other"] = {
         "translations": {"ru": {"name": "Другая станция", "tasks.weather": "Прогноз погоды"}},
     }
@@ -480,7 +488,11 @@ def test_real_media_modes_navigation_and_semantics(browser_page, workspace, name
         ]
         page.wait_for_function("document.querySelector('#studio-timeline [data-studio-plot]').data.length === 3")
 
-    page.locator("[data-studio-mode]").select_option("raw")
+    if name == "oragen":
+        page.locator("[data-studio-mode]").select_option("raw")
+    else:
+        assert not page.locator("[data-studio-mode]").is_visible()
+
     page.locator('[data-studio-tab="segments"]').click()
     page.wait_for_function(
         "!document.querySelector('[data-studio-current-predictions]').textContent.includes('No prediction observation')"
@@ -500,7 +512,9 @@ def test_real_media_modes_navigation_and_semantics(browser_page, workspace, name
     page.wait_for_function(
         "!document.querySelector('[data-studio-current-xai]').textContent.includes('No XAI observation')"
     )
-    page.locator("[data-studio-mode]").select_option("aggregated")
+    if name == "oragen":
+        page.locator("[data-studio-mode]").select_option("aggregated")
+
     page.locator('[data-studio-tab="timeline"]').click()
     for chart_id in ("studio-timeline", "studio-xai-timeline"):
         plot = page.locator(f"#{chart_id} [data-studio-plot]")
@@ -707,7 +721,7 @@ def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, wo
 
             geometry = page.evaluate("""() => {
               const toolbar = document.querySelector('.studio-workspace-toolbar');
-              const pills = [...toolbar.querySelectorAll('.studio-filter-pill')];
+              const pills = [...toolbar.querySelectorAll('.studio-filter-pill:not([hidden])')];
               const items = [toolbar.querySelector('.studio-back'), toolbar.querySelector('.studio-tabs'), ...pills];
               const rects = items.map(el => el.getBoundingClientRect());
               const divider = toolbar.querySelector('.studio-filter-group + .studio-filter-group');
@@ -760,11 +774,14 @@ def test_analysis_fits_complete_plot_content_at_desktop_heights(browser_page, wo
 
     initial_boxes = [control.bounding_box() for control in page.locator(".studio-filter-pill").all()]
     mode = page.locator("[data-studio-mode]")
-    mode.select_option("raw")
+    if name == "oragen":
+        mode.select_option("raw")
+    else:
+        expect(mode).to_be_hidden()
+
     if name == "ambivalence":
         xai_output.select_option(label="Наличие")
         assert task.input_value() == "0"
-
     assert [control.bounding_box() for control in page.locator(".studio-filter-pill").all()] == initial_boxes
     if name != "ambivalence":
         task.select_option(index=0)
@@ -808,7 +825,7 @@ def test_external_plugin_labels_and_single_task_are_isolated(browser_page, works
         "document.querySelector('[data-studio-plot=xai]').data[0].y.some(value => Math.abs(value - .7) < 1e-8)"
     )
     assert prediction.evaluate("p => p.data.map(trace => trace.y)") == original
-    page.locator("[data-studio-mode]").select_option("raw")
+    expect(page.locator("[data-studio-mode]")).to_be_hidden()
     page.locator("[data-studio-follow]").uncheck()
     page.evaluate("Plotly.relayout(document.querySelector('[data-studio-plot=prediction]'), {'xaxis.range':[1,3]})")
     page.locator("video").evaluate("v => {v.currentTime = 2}")
@@ -818,7 +835,7 @@ def test_external_plugin_labels_and_single_task_are_isolated(browser_page, works
     expect(task.locator("option").first).to_have_text("Погода")
     expect(page.locator("#studio-config input")).to_have_attribute("aria-valuetext", "Метеостанция")
     assert output.input_value() == selected
-    assert page.locator("[data-studio-mode]").input_value() == "raw"
+    assert page.locator("[data-studio-mode]").input_value() == "aggregated"
     assert page.locator("video").evaluate("v => v.currentTime") == pytest.approx(2, abs=0.1)
     assert prediction.evaluate("p => p._fullLayout.xaxis.range") == [1, 3]
     assert set(prediction.evaluate("p => p.data.map(trace => trace.name)")) == {"Ясно", "Audio", "Age"}
@@ -839,6 +856,39 @@ def test_external_plugin_labels_and_single_task_are_isolated(browser_page, works
     assert set(prediction.evaluate("p => p.data.map(trace => trace.name)")) == {"Ready", "Audio", "Age"}
     expect(page.locator("#studio-overview .studio-result-label")).to_contain_text("Ready")
     expect(page.locator("#studio-overview .studio-result-value")).to_contain_text("sensor marks")
+
+
+def test_global_plugin_predictions_do_not_create_temporal_segments(browser_page, workspace):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    replay_result(page, workspace, "station_global")
+    task = page.locator("[data-studio-output]")
+    mode = page.locator("[data-studio-mode]")
+    segments = page.locator('[data-studio-tab="segments"]')
+    prediction = page.locator('[data-studio-plot="prediction"]')
+    expect(task.locator("option")).to_have_text(["Weather", "Sensor", "Auxiliary reading (XAI only)"])
+    expect(mode).to_be_hidden()
+    assert prediction.evaluate("p => p.data.length") == 0
+    page.wait_for_function(
+        """() => {
+            const traces = document.querySelector('[data-studio-plot=xai]').data;
+            return traces?.length === 11 && new Set(traces.map(trace => trace.line.color)).size === traces.length;
+        }"""
+    )
+    expect(segments).to_be_visible()
+    segments.click()
+    expect(page.locator("[data-segment-id]")).to_have_count(1)
+    task.select_option(label="Sensor")
+    expect(segments).to_be_hidden()
+    expect(page.locator('[data-studio-tab="timeline"]')).to_have_attribute("aria-selected", "true")
+    expect(page.locator("[data-studio-xai-output]")).to_be_disabled()
+    page.locator("[data-studio-language]").click()
+    expect(task.locator("option").first).to_have_text("Погода")
+    page.locator("[data-studio-theme]").click()
+    task.select_option(label="Погода")
+    expect(segments).to_have_text("Сегменты")
+    expect(mode).to_be_hidden()
 
 
 @pytest.mark.parametrize("width,height", [(1920, 1080), (1366, 768)])

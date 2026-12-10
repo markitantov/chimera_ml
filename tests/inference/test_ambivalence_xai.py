@@ -188,3 +188,47 @@ def test_explain_batch_rejects_training_models_and_bad_baselines():
         explain_batch(model, Batch(inputs={}, targets=None))
     with pytest.raises(ValueError, match="batch-aligned"):
         explain_batch(model, batch, baseline_output=ModelOutput(preds=torch.tensor(1.0)))
+
+
+def test_fusion_step_exposes_one_full_video_task(fusion_module, checkpoint, monkeypatch, tmp_path):
+    from ambivalence_recognition.inference.fusion import FusionStep
+    from ambivalence_recognition.plugin import get_studio_config
+
+    from chimera_ml.inference import InferenceConfig, InferenceContext, build_inference_step
+    from chimera_ml.studio.workspace import prepare_workspace
+
+    declaration = get_studio_config()
+    config = InferenceConfig.from_yaml(str(declaration.inference_config))
+    xai_step = build_inference_step(next(step for step in config.raw["steps"] if step["name"] == "xai_step"))
+    monkeypatch.setattr(FusionStep, "_load_model", lambda self, ctx: fusion_module.FusionModel(checkpoint).eval())
+    context = InferenceContext(input_path=tmp_path / "video.mp4", work_dir=tmp_path, device="cpu", config={})
+    context.set_artifact("ambivalence_recognition_duration", 5.92)
+    for position, modality in enumerate(MODALITIES):
+        context.set_artifact(
+            f"ambivalence_recognition_{modality}",
+            (torch.full((1, 3, 3), 0.1 * (position + 1)), torch.tensor([[0.2, -0.3]])),
+        )
+
+    result = xai_step.run(context)
+    workspace = prepare_workspace(
+        {"predictions": result.predictions, "artifacts": result.artifacts, "xai": result.artifacts["xai"]},
+        {},
+        tasks=declaration.tasks,
+        modalities=MODALITIES,
+    )
+    (task,) = workspace["predictions"]
+    (record,) = task["raw"]
+    assert task["task"] == "ambivalence"
+    assert task["classes"] == {"ambivalence.Absence": "absence", "ambivalence.Presence": "presence"}
+    assert (record["sample_id"], record["start"], record["end"]) == ("video-0", 0.0, 5.92)
+    probabilities = result.predictions["ambivalence"]["probabilities"]
+    assert sum(probabilities.values()) == pytest.approx(1.0)
+    assert record["values"] == {f"ambivalence.{name}": score for name, score in probabilities.items()}
+    assert set(result.predictions["output_metadata"]) == set(record["values"])
+    assert {output["class_id"] for output in workspace["xai"]} == {"absence", "presence"}
+    for output in workspace["xai"]:
+        assert (output["task"], output["prediction"], output["unit"]) == ("ambivalence", 0, "logits")
+        assert set(output["modalities"]) == set(MODALITIES)
+        for modality in output["modalities"].values():
+            (sample,) = modality["raw"]
+            assert (sample["sample_id"], sample["start"], sample["end"]) == ("video-0", 0.0, 5.92)

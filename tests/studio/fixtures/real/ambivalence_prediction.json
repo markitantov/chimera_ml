@@ -10,8 +10,6 @@
     },
     "prediction_scope": "video-level prediction",
     "output_metadata": {
-      "video-level prediction.Absence": {"task": "ambivalence", "class_id": "absence"},
-      "video-level prediction.Presence": {"task": "ambivalence", "class_id": "presence"},
       "ambivalence.Absence": {"task": "ambivalence", "class_id": "absence"},
       "ambivalence.Presence": {"task": "ambivalence", "class_id": "presence"}
     },
@@ -97,7 +95,7 @@
         "sample_id": "video-0",
         "start_sec": 0.0,
         "end_sec": 153.5534,
-        "video-level prediction": {
+        "ambivalence": {
           "label": "Presence",
           "class_index": 1,
           "probabilities": {

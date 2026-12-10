@@ -323,16 +323,13 @@ def test_conflicting_partial_records_of_same_id_are_not_combined_into_a_vector()
         prepare_workspace(result, {})
 
 
-def test_full_video_scope_requires_explicit_task_metadata():
+def test_full_video_fixture_links_predictions_and_xai():
     result = json.loads((Path(__file__).parent / "fixtures/real/ambivalence_prediction.json").read_text())
-    linked = prepare_workspace(result, {})
-    assert linked["predictions"][0]["task"] == "ambivalence"
-    assert all(item["prediction"] == 0 for item in linked["xai"])
-    del result["predictions"]["output_metadata"]
-    unlinked = prepare_workspace(result, {})
-    assert unlinked["predictions"][0]["task"] == "video-level prediction"
-    assert all("prediction" not in item for item in unlinked["xai"])
-    assert linked["predictions"][0]["raw"] == unlinked["predictions"][0]["raw"]
+    workspace = prepare_workspace(result, {})
+    (group,) = workspace["predictions"]
+    assert group["task"] == "ambivalence"
+    assert set(group["labels"]) == {"ambivalence.Absence", "ambivalence.Presence"}
+    assert all(item["prediction"] == 0 for item in workspace["xai"])
 
 
 def test_workspace_rejects_mismatched_unit_in_overview_declaration():
@@ -367,3 +364,22 @@ def test_workspace_deduplicates_identical_xai_samples():
     assert audio["raw"][0]["sample_id"] == "one"
     assert audio["aggregated"][0]["valid_count"] == 1
     assert audio["aggregated"][0]["values"] == {"0": 0.25}
+
+
+def test_global_results_keep_semantic_tasks_without_creating_intervals():
+    from chimera_ml.studio import TaskSpec, TaskType
+
+    tasks = [
+        TaskSpec("weather", TaskType.CLASSIFICATION, classes=["rain", "sun", "snow"]),
+        TaskSpec("sensor", TaskType.REGRESSION, unit="marks"),
+    ]
+    predictions = {
+        "weather": {"probabilities": {"rain": 0.1, "sun": 0.7, "snow": 0.2}},
+        "sensor": 2.5,
+    }
+    workspace = prepare_workspace({"predictions": predictions, "timeline_duration": 12}, {}, tasks=tasks)
+    assert [group["task"] for group in workspace["predictions"]] == ["weather", "sensor"]
+    assert workspace["predictions"][1]["unit"] == "marks"
+    assert all(group["raw"] == group["aggregated"] == [] for group in workspace["predictions"])
+    assert workspace["final_boundary"] == 0
+    assert workspace["duration"] == 12

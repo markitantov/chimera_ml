@@ -153,6 +153,7 @@ def prediction_cards(predictions: Any) -> list[dict[str, Any]]:
                     {
                         "name": humanize_output(task or "output"),
                         "key": task,
+                        "output_id": prefix,
                         "output_label": meta.get("label") or humanize_output(prefix),
                         "kind": "regression",
                         "value": value["value"],
@@ -198,6 +199,7 @@ def prediction_cards(predictions: Any) -> list[dict[str, Any]]:
                     "name": humanize_output(task or "result"),
                     "key": task,
                     "kind": "regression" if meta else "text" if isinstance(value, str) else "value",
+                    "output_id": prefix,
                     "output_label": meta.get("label") or humanize_output(prefix),
                     "unit": meta.get("unit", ""),
                     "value": value,

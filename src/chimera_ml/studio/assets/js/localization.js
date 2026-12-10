@@ -12,7 +12,7 @@ function createStudioLocalization(shell, state, resources) {
   };
   const unitLabel = unit => display('units', unit, unit, unit === 'model units · unspecified'
     ? 'unit.unspecified_model_units' : 'unit.' + unit.replaceAll(' ', '_'));
-  const taskLabel = item => display('tasks', item.task, item.label, item.task === 'video-level prediction' ? 'result.video_level_prediction' : null);
+  const taskLabel = item => display('tasks', item.task, item.label);
   const xaiLabel = item => {
     const group = state.data.predictions[item.prediction];
     if (item.class_id) return display('tasks', item.task + '.classes.' + item.class_id, item.label);

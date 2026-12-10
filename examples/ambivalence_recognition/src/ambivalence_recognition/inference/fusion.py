@@ -78,8 +78,7 @@ class FusionStep:
                     "prediction_scope": "video-level prediction",
                     "sample_id": "video-0",
                     "output_metadata": {
-                        f"{scope}.{label}": {"task": "ambivalence", "class_id": label.lower()}
-                        for scope in ("video-level prediction", "ambivalence")
+                        f"ambivalence.{label}": {"task": "ambivalence", "class_id": label.lower()}
                         for label in CLASS_NAMES
                     },
                     "modalities": availability,
@@ -95,7 +94,7 @@ class FusionStep:
                                 "sample_id": "video-0",
                                 "start_sec": 0.0,
                                 "end_sec": duration,
-                                "video-level prediction": prediction,
+                                "ambivalence": prediction,
                             }
                         ],
                     )
