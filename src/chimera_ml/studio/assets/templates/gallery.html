@@ -1,16 +1,20 @@
 <details class="studio-gallery" open>
   <summary data-i18n="gallery.heading">{{ labels["gallery.heading"] }}</summary>
-  <div class="studio-gallery-cards">
-    {% for id, image in cards %}
-    <button type="button" class="studio-gallery-card" data-studio-sample="{{ id }}"
-      aria-label="{{ labels['gallery.select_video'] | replace('{number}', loop.index | string) }}"
-      data-i18n-aria-label="gallery.select_video" data-i18n-number="{{ loop.index }}">
-      {% if image %}
-      <img src="{{ image }}" alt="" loading="lazy" decoding="async">
-      {% else %}
-      <span class="studio-gallery-preview-unavailable" aria-hidden="true"></span>
-      {% endif %}
-    </button>
-    {% endfor %}
+  <div class="studio-gallery-motion">
+    <div class="studio-gallery-clip">
+      <div class="studio-gallery-cards">
+        {% for id, image in cards %}
+        <button type="button" class="studio-gallery-card" data-studio-sample="{{ id }}"
+          aria-label="{{ labels['gallery.select_video'] | replace('{number}', loop.index | string) }}"
+          data-i18n-aria-label="gallery.select_video" data-i18n-number="{{ loop.index }}">
+          {% if image %}
+          <img src="{{ image }}" alt="" loading="lazy" decoding="async">
+          {% else %}
+          <span class="studio-gallery-preview-unavailable" aria-hidden="true"></span>
+          {% endif %}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
   </div>
 </details>

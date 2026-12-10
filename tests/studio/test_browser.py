@@ -1069,6 +1069,13 @@ def test_pipeline_progress_rotates_and_ignores_stale_revision(browser_page, work
           shimmer.currentTime = 800;
           return getComputedStyle(element).backgroundPosition !== before;
         }""")
+        assert bar.evaluate("""async element => {
+          if (getComputedStyle(element, '::before').animationName !== 'studio-progress-sweep') return false;
+          const before = getComputedStyle(element, '::before').transform;
+          await new Promise(resolve => setTimeout(resolve, 120));
+          return getComputedStyle(element, '::before').transform !== before
+            && getComputedStyle(element, '::after').width === '0px';
+        }""")
         header_height = page.locator(".studio-topbar").bounding_box()["height"]
         expect(step).to_have_text("Extracting audio", timeout=3500)
         assert page.locator(".studio-step-enter").evaluate("""element => {
@@ -1082,10 +1089,14 @@ def test_pipeline_progress_rotates_and_ignores_stale_revision(browser_page, work
         page.locator("[data-studio-language]").click()
         expect(step).to_have_text("Извлечение аудио")
         page.emulate_media(reduced_motion="reduce")
+        assert bar.evaluate("e => getComputedStyle(e, '::before').animationName") == "none"
         assert step.evaluate("e => getComputedStyle(e).animationName") == "none"
         assert step.evaluate("e => getComputedStyle(e).color") != "rgba(0, 0, 0, 0)"
         gates["extract_audio_step"].set()
         expect(bar).to_have_attribute("aria-valuenow", "1")
+        assert bar.evaluate("e => parseFloat(getComputedStyle(e, '::after').width) / e.clientWidth") == pytest.approx(
+            1 / 3, abs=0.005
+        )
         expect(step).to_have_text("Загрузка контрольных точек")
         expect(page.locator(".studio-step-exit")).to_have_count(0)
         gates["checkpoint_primary"].set()
@@ -1564,6 +1575,57 @@ def test_chart_hover_labels_use_locale_and_preserve_series(browser_page, workspa
     expect(page.locator("[data-studio-current-xai]")).to_contain_text(re.compile(r"После вмешательства.*\d+,\d{2}"))
 
 
+def test_gallery_motion_reverses_and_resizes_without_remounting_video(browser_page, workspace):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    page.emulate_media(reduced_motion="no-preference")
+    page.set_viewport_size({"width": 1366, "height": 768})
+    page.locator("#studio-config input").click()
+    page.get_by_role("option", name="gallery_one", exact=True).click()
+    gallery = page.locator(".studio-gallery")
+    summary = gallery.locator("summary")
+    content = gallery.locator(".studio-gallery-motion")
+    gallery.locator('[data-studio-sample="shared"]').click()
+    video = page.locator("#studio-video video[src]")
+    expect(video).to_be_visible()
+    video.evaluate("element => { window.galleryVideo = element; }")
+    initial_height = content.bounding_box()["height"]
+    summary.press("Enter")
+    page.wait_for_function(
+        """height => {
+            const reveal = document.querySelector('.studio-gallery-motion');
+            const heightNow = reveal.getBoundingClientRect().height;
+            return heightNow > 4 && heightNow < height - 4;
+        }""",
+        arg=initial_height,
+    )
+    summary.press("Enter")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.wait_for_function("document.querySelector('.studio-gallery-motion').getAnimations().length === 0")
+    expect(gallery).to_have_js_property("open", True)
+    assert content.evaluate(
+        "e => Math.abs(e.clientHeight - e.querySelector('.studio-gallery-cards').offsetHeight) <= 1"
+    )
+    assert video.evaluate("element => window.galleryVideo === element")
+    summary.press("Enter")
+    page.wait_for_function("document.querySelector('.studio-gallery-motion').getAnimations().length === 1")
+    page.locator("#studio-config input").click()
+    page.get_by_role("option", name="gallery_two", exact=True).click()
+    expect(gallery).to_have_js_property("open", True)
+    expect(gallery.locator(".studio-gallery-card")).to_have_count(1)
+    page.emulate_media(reduced_motion="reduce")
+    summary.press("Enter")
+    expect(gallery).to_have_js_property("open", False)
+    page.wait_for_function(
+        """() => document.querySelector('.studio-gallery-motion').getAnimations().every(
+            animation => !animation.effect.getKeyframes().some(frame => 'gridTemplateRows' in frame)
+        )"""
+    )
+    summary.press("Enter")
+    expect(gallery).to_have_js_property("open", True)
+
+
 def test_screen_switch_buttons_keep_white_text_on_hover(browser_page, workspace):
     page = browser_page
     replay_result(page, workspace, "oragen")
@@ -1583,10 +1645,25 @@ def test_screen_switch_buttons_keep_white_text_on_hover(browser_page, workspace)
             }"""
             metrics = button.evaluate(computed)
             button.hover()
+            assert button.locator(".studio-nav-circle").evaluate("e => getComputedStyle(e).transform") == "none"
             assert button.bounding_box() == before
             assert button.evaluate(computed) == metrics
             colors = button.locator("span").evaluate_all("spans => spans.map(span => getComputedStyle(span).color)")
             assert colors == ["rgb(255, 255, 255)"] * 2, (theme, target, colors)
+            page.mouse.move(0, 0)
+            page.emulate_media(reduced_motion="no-preference")
+            button.hover()
+            direction = 2 if target == "analysis" else -2
+            page.wait_for_function(
+                """([target, direction]) => {
+                    const icon = document.querySelector('[data-studio-section="' + target + '"] .studio-nav-circle');
+                    return Math.abs(new DOMMatrix(getComputedStyle(icon).transform).m42 - direction) < 0.02;
+                }""",
+                arg=[target, direction],
+            )
+            assert button.bounding_box() == before
+            page.emulate_media(reduced_motion="reduce")
+            button.hover()
             page.mouse.down()
             try:
                 assert button.bounding_box() == before
