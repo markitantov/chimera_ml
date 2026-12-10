@@ -8,7 +8,6 @@
         "Presence": 0.5326970219612122
       }
     },
-    "prediction_scope": "video-level prediction",
     "output_metadata": {
       "ambivalence.Absence": {"task": "ambivalence", "class_id": "absence"},
       "ambivalence.Presence": {"task": "ambivalence", "class_id": "presence"}

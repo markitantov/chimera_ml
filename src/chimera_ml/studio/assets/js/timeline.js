@@ -154,7 +154,8 @@
       .sort((left, right) => left.start - right.start || left.end - right.end);
   };
   const summary = record => {
-    const pred = prediction();
+    const group = prediction();
+    const pred = group?.[state.mode]?.length ? group : undefined;
     const finite = Object.entries(record.values).filter(([, value]) => Number.isFinite(value));
     if (!finite.length) return t('result.unavailable');
 
@@ -378,7 +379,12 @@
       state, options, query, task, taskLabel, groupLabel, xaiLabel, unitLabel, records, recordID, summary, number, t, escape, seek, update
     });
     const mode = query('mode');
-    mode.closest('label').hidden = records('raw').length < 2;
+    const raw = [
+      ...(prediction()?.raw || []),
+      ...Object.values(explanation()?.modalities || {}).flatMap(item => item.raw)
+    ];
+    const intervals = new Set(raw.map(record => JSON.stringify([record.sample_id, record.start, record.end])));
+    mode.closest('label').hidden = intervals.size < 2;
     const segments = state.host.querySelector('[data-studio-tab="segments"]');
     segments.hidden = !records().length;
     if (segments.hidden && state.tab === 'segments') {
@@ -512,6 +518,8 @@
           event.preventDefault();
           const tab = event.key === 'Home' ? 'timeline' : event.key === 'End' ? 'segments' : button.dataset.studioTab === 'timeline' ? 'segments' : 'timeline';
           const target = host.querySelector('[data-studio-tab="' + tab + '"]');
+          if (target.hidden) return;
+
           target.click(); target.focus();
         }
       };

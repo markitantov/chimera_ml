@@ -221,6 +221,7 @@ def test_fusion_step_exposes_one_full_video_task(fusion_module, checkpoint, monk
     assert task["task"] == "ambivalence"
     assert task["classes"] == {"ambivalence.Absence": "absence", "ambivalence.Presence": "presence"}
     assert (record["sample_id"], record["start"], record["end"]) == ("video-0", 0.0, 5.92)
+    assert "prediction_scope" not in result.predictions
     probabilities = result.predictions["ambivalence"]["probabilities"]
     assert sum(probabilities.values()) == pytest.approx(1.0)
     assert record["values"] == {f"ambivalence.{name}": score for name, score in probabilities.items()}

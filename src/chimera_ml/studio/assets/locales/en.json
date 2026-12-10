@@ -66,7 +66,6 @@
   "result.no_final_predictions_available": "No final predictions available.",
   "result.no_xai_artifacts_available_for_this_inference": "No XAI artifacts available for this inference.",
   "result.model_outputs": "Model outputs",
-  "result.prediction_scope": "Prediction scope",
   "result.transcript": "Transcript",
   "result.unit_not_provided": "Unit not provided",
   "modalities.text": "Text",

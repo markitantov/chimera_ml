@@ -46,6 +46,12 @@ def workspace(tmp_path_factory):
     results["station"] = json.loads((fixture_root.parent / "station_prediction.json").read_text())
     results["station"]["input"] = results["oragen"]["input"]
     results["station_other"] = results["station"]
+    results["station_mixed"] = copy.deepcopy(results["station"])
+    station_mixed = results["station_mixed"]
+    extra_observation = copy.deepcopy(station_mixed["xai"]["samples"][0])
+    extra_observation["sample_id"] = "station-2"
+    station_mixed["xai"]["samples"].append(extra_observation)
+    station_mixed["xai_sample_ranges"] = {"station-1": [(0, 4)], "station-2": [(1, 3)]}
     results["station_global"] = copy.deepcopy(results["station"])
     global_station = results["station_global"]
     del global_station["predictions"]["windows"]
@@ -310,6 +316,7 @@ def workspace(tmp_path_factory):
             }
         },
     }
+    plugin_metadata["station_mixed"] = plugin_metadata["station"]
     plugin_metadata["station_global"] = plugin_metadata["station"]
     plugin_metadata["station_other"] = {
         "translations": {"ru": {"name": "Другая станция", "tasks.weather": "Прогноз погоды"}},
@@ -858,6 +865,30 @@ def test_external_plugin_labels_and_single_task_are_isolated(browser_page, works
     expect(page.locator("#studio-overview .studio-result-value")).to_contain_text("sensor marks")
 
 
+def test_single_prediction_interval_with_multiple_xai_intervals_exposes_modes(browser_page, workspace):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    replay_result(page, workspace, "station_mixed")
+    mode = page.locator("[data-studio-mode]")
+    expect(mode).to_be_visible()
+    expect(mode).to_have_accessible_name("Segments")
+    mode.select_option("raw")
+    page.wait_for_function(
+        """() => {
+            const prediction = document.querySelector('[data-studio-plot=prediction]').data[0];
+            const xai = document.querySelector('[data-studio-plot=xai]').data[0];
+            return prediction.x.filter(x => x !== null).join(',') === '0,4'
+                && xai.x.filter(x => x !== null).join(',') === '0,4,1,3';
+        }"""
+    )
+    mode.select_option("aggregated")
+    page.wait_for_function(
+        """() => document.querySelector('[data-studio-plot=xai]').data[0].x
+            .filter(x => x !== null).join(',') === '0,1,1,3,3,4'"""
+    )
+
+
 def test_global_plugin_predictions_do_not_create_temporal_segments(browser_page, workspace):
     from playwright.sync_api import expect
 
@@ -879,6 +910,8 @@ def test_global_plugin_predictions_do_not_create_temporal_segments(browser_page,
     expect(segments).to_be_visible()
     segments.click()
     expect(page.locator("[data-segment-id]")).to_have_count(1)
+    summary = page.locator("[data-segment-id] span")
+    expect(summary).to_have_text(re.compile(r"-?\d+\.\d{2} logits"))
     task.select_option(label="Sensor")
     expect(segments).to_be_hidden()
     expect(page.locator('[data-studio-tab="timeline"]')).to_have_attribute("aria-selected", "true")
@@ -889,6 +922,25 @@ def test_global_plugin_predictions_do_not_create_temporal_segments(browser_page,
     task.select_option(label="Погода")
     expect(segments).to_have_text("Сегменты")
     expect(mode).to_be_hidden()
+
+
+def test_hidden_segments_tab_is_skipped_by_keyboard(browser_page, workspace):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    replay_result(page, workspace, "station_global")
+    page.locator("[data-studio-output]").select_option(label="Sensor")
+    timeline = page.get_by_role("tab", name="Timeline")
+    segments = page.locator('[data-studio-tab="segments"]')
+    expect(segments).to_be_hidden()
+    segments.evaluate("el => el.addEventListener('click', () => el.dataset.triggered = 'true')")
+    timeline.focus()
+    for key in ("ArrowRight", "ArrowLeft", "Home", "End"):
+        timeline.press(key)
+        expect(timeline).to_be_focused()
+        expect(timeline).to_have_attribute("aria-selected", "true")
+
+    assert segments.get_attribute("data-triggered") is None
 
 
 @pytest.mark.parametrize("width,height", [(1920, 1080), (1366, 768)])

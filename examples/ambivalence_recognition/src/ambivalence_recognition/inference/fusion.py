@@ -75,7 +75,6 @@ class FusionStep:
                 }
                 ctx.predictions = {
                     "ambivalence": prediction,
-                    "prediction_scope": "video-level prediction",
                     "sample_id": "video-0",
                     "output_metadata": {
                         f"ambivalence.{label}": {"task": "ambivalence", "class_id": label.lower()}

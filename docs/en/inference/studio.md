@@ -94,7 +94,7 @@ In Overview, choose **Upload** for a file or **Webcam** to record. Grant the bro
 | Overview | Original video and all final classification distributions, regression values and text. Use View analysis to move to the workspace. |
 | Timeline | Prediction and XAI plots share a viewport and playhead. Legends beside their titles toggle curves. |
 | Segments | Scrollable list of actual intervals with one-based display numbers. Details show predictions, signed XAI deltas, baseline/ablated scores, units, statuses and unavailable reasons. |
-| Segments, Task, XAI output / class | Task selects what both timelines and Segments show. XAI output / class selects the explanation for that task. Tasks without predictions remain available as XAI only. Segments appears when the selected task has timed observations. With multiple segments, Raw shows the original observations and Aggregated shows overlap intervals and valid/active counts. |
+| Segments, Task, XAI output / class | Task selects what both timelines and Segments show. XAI output / class selects the explanation for that task. Tasks without predictions remain available as XAI only. Segments appears when the selected task has timed observations. When the timelines show multiple segments, Raw shows the original observations and Aggregated shows overlap intervals and valid/active counts. |
 | Navigation footer | Current-frame thumbnail from the existing video, full-duration audio envelope, Play/Pause, Zoom/Pan, Follow and Reset zoom. |
 | Waveform | Click or drag to seek. It remains a full-duration overview during zoom and works without an audio track. |
 | Visible range | Move the zoomed plot viewport without seeking. The adjacent label shows boundaries and zoom factor. |
