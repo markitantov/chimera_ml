@@ -749,7 +749,8 @@ def test_pipeline_can_cancel_before_starting_a_step_reported_by_progress(tmp_pat
         pipeline.run(_make_ctx(tmp_path), progress_callback=observe, cancel_event=cancel)
 
 
-def test_pipeline_cancels_queued_future_before_active_step_finishes(tmp_path, monkeypatch):
+@pytest.mark.parametrize("fails", [False, True])
+def test_pipeline_cancels_queued_future_before_active_step_finishes(tmp_path, monkeypatch, fails):
     cancel, release, started, submitted, queued = (Event() for _ in range(5))
 
     class SingleWorkerExecutor(ThreadPoolExecutor):
@@ -770,7 +771,10 @@ def test_pipeline_cancels_queued_future_before_active_step_finishes(tmp_path, mo
         def run(self, ctx):
             started.set()
             assert release.wait(5)
-            raise RuntimeError("Failure during cancellation")
+            if fails:
+                raise RuntimeError("Failure during cancellation")
+
+            return ctx
 
     class QueuedStep:
         def run(self, ctx):
@@ -793,10 +797,12 @@ def test_pipeline_cancels_queued_future_before_active_step_finishes(tmp_path, mo
         finally:
             release.set()
 
-        with pytest.raises(RuntimeError, match="Failure during cancellation") as failure:
+        expected = RuntimeError if fails else InferenceCancelledError
+        message = "Failure during cancellation" if fails else "Inference was cancelled"
+        with pytest.raises(expected, match=message) as failure:
             result.result(timeout=5)
 
-        assert type(failure.value) is RuntimeError
+        assert type(failure.value) is expected
 
 
 def test_pipeline_cancellation_during_last_step_preserves_seed_artifacts(tmp_path):

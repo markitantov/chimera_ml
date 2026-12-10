@@ -278,6 +278,27 @@ def test_closing_old_iterator_cannot_cancel_new_run_in_same_session(callbacks, m
     assert 'data-phase="complete"' in list(current)[-1][2]
 
 
+def test_cancellation_keeps_studio_results_unpublished_and_allows_retry(callbacks, monkeypatch):
+    reset, execute, session, _ = callbacks
+    reset("video", "first", session)
+
+    def cancelled_inference(*args, cancel_event, **kwargs):
+        cancel_event.set()
+        return {"overview": "Partial results", "workspace": {}}
+
+    monkeypatch.setattr(app, "run_inference", cancelled_inference)
+    outcome = list(execute("video", "first", "cpu", session))[-1]
+    assert outcome[:2] == ({"__type__": "update"},) * 2
+    assert 'data-phase="ready"' in outcome[2]
+    assert outcome[3]["interactive"] is True
+    assert outcome[4]["active"] is False
+
+    monkeypatch.setattr(app, "run_inference", lambda *args, **kwargs: {"overview": "Final results", "workspace": {}})
+    outcome = list(execute("video", "first", "cpu", session))[-1]
+    assert outcome[0] == "Final results"
+    assert 'data-phase="complete"' in outcome[2]
+
+
 def test_unavailable_mps_uses_localizable_studio_message(callbacks, monkeypatch):
     from chimera_ml.inference.utils import MPSUnavailableError
 
