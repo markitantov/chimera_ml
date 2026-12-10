@@ -3,9 +3,11 @@
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
+from threading import Event
 from typing import Any
 
 from chimera_ml.inference import (
+    InferenceCancelledError,
     InferenceConfig,
     InferenceContext,
     InferenceProgress,
@@ -34,6 +36,7 @@ def run_inference(
     tasks: list[TaskSpec] | tuple[TaskSpec, ...] = (),
     modalities: tuple[str, ...] = (),
     progress_callback: Callable[[InferenceProgress], None] | None = None,
+    cancel_event: Event | None = None,
 ) -> dict[str, Any]:
     """Run one existing inference pipeline in a fresh working directory."""
     input_file = Path(input_path)
@@ -56,11 +59,17 @@ def run_inference(
             config=config.raw,
         )
         pipeline = build_inference_pipeline(config)
-        result = (
-            pipeline.run(context)
-            if progress_callback is None
-            else pipeline.run(context, progress_callback=progress_callback)
-        )
+        run_options = {}
+        if progress_callback is not None:
+            run_options["progress_callback"] = progress_callback
+
+        if cancel_event is not None:
+            run_options["cancel_event"] = cancel_event
+
+        result = pipeline.run(context, **run_options)
+        if cancel_event is not None and cancel_event.is_set():
+            raise InferenceCancelledError("Inference was cancelled.")
+
         try:
             import cv2
 

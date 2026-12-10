@@ -211,14 +211,17 @@ def workspace(tmp_path_factory):
     results["delayed_error"] = results["delayed"]
     results["failure"] = results["oragen"]
 
-    def replay(input_path, config_path, *, device, tasks=(), modalities=(), progress_callback=None):
+    cancel_signals = []
+
+    def replay(input_path, config_path, *, device, tasks=(), modalities=(), progress_callback=None, cancel_event=None):
         calls.append(config_path)
         if config_path == "failure" and calls.count("failure") == 1:
             raise ValueError("Checkpoint is unavailable. " + "Technical detail. " * 200)
 
         if config_path in {"delayed", "delayed_error"}:
-            from chimera_ml.inference import InferenceProgress
+            from chimera_ml.inference import InferenceCancelledError, InferenceProgress
 
+            cancel_signals.append(cancel_event)
             delayed["started"].set()
             if delayed["pulse"].wait(timeout=3):
                 progress_callback(InferenceProgress(2, 1, ("old_session_step",)))
@@ -227,6 +230,9 @@ def workspace(tmp_path_factory):
             delayed["finished"].set()
             if config_path == "delayed_error":
                 raise ValueError("Failure from the previous session.")
+
+            if cancel_event.is_set():
+                raise InferenceCancelledError("Previous run cancelled.")
 
         if config_path in {"progress", "progress_other"}:
             from chimera_ml.inference import InferenceContext, InferencePipeline
@@ -345,7 +351,7 @@ def workspace(tmp_path_factory):
             css=load_studio_css(),
             head=load_studio_head(),
         )
-        yield url, results, calls, delayed, progress_gates
+        yield url, results, calls, delayed, progress_gates, cancel_signals
     finally:
         demo.close()
         app.run_inference = previous
@@ -2486,6 +2492,8 @@ def test_reload_during_inference_releases_run_for_new_session(browser_page, work
         expect(run).to_be_disabled()
         expect(status).to_have_attribute("data-phase", "previous_run")
         assert workspace[2][history:] == [config]
+        assert workspace[5][-1].wait(timeout=5)
+        assert not control["finished"].is_set()
     finally:
         control["pulse"].set()
         control["release"].set()
@@ -2544,6 +2552,45 @@ def test_open_tabs_do_not_start_concurrent_inference(browser_page, workspace):
         control["pulse"].set()
         control["release"].set()
         other.close()
+
+
+def test_closing_tab_only_cancels_the_run_it_owns(browser_page, workspace):
+    from playwright.sync_api import expect
+
+    observer = browser_page
+    owner = observer.context.new_page()
+    unrelated = observer.context.new_page()
+    control = workspace[3]
+    for event in control.values():
+        event.clear()
+
+    try:
+        for page in (owner, unrelated):
+            page.goto(workspace[0])
+            page.get_by_role("button", name="Run inference", exact=True).wait_for()
+
+        owner.locator("#studio-config input").click()
+        owner.get_by_role("option", name="delayed", exact=True).click()
+        owner.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["oragen"]["input"])
+        owner.locator("#studio-run").click()
+        assert control["started"].wait(timeout=5)
+        cancel_event = workspace[5][-1]
+        unrelated.close()
+        assert not cancel_event.wait(timeout=1)
+        owner.close()
+        assert cancel_event.wait(timeout=5)
+        assert not control["finished"].is_set()
+        observer.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["oragen"]["input"])
+        expect(observer.locator("#studio-status")).to_have_attribute("data-phase", "previous_run")
+    finally:
+        control["pulse"].set()
+        control["release"].set()
+        owner.close()
+        unrelated.close()
+
+    expect(observer.locator("#studio-run")).to_be_enabled()
+    observer.locator("#studio-run").click()
+    expect(observer.locator("#studio-status")).to_have_attribute("data-phase", "complete")
 
 
 @pytest.mark.parametrize("discovery_case", ["none", "installed", "broken", "partial"])

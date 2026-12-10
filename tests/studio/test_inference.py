@@ -1,4 +1,5 @@
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -8,6 +9,7 @@ import yaml
 
 import chimera_ml.studio.inference as studio_inference
 from chimera_ml.core.registry import INFERENCE_STEPS
+from chimera_ml.inference import InferenceCancelledError
 from chimera_ml.studio.inference import discover_inference_configs, run_inference
 
 
@@ -56,12 +58,19 @@ def test_run_inference_uses_isolated_work_directories(tmp_path: Path, monkeypatc
     assert input_path.read_bytes() == b"video"
 
 
-def test_run_inference_cleans_work_dir_when_step_fails(tmp_path: Path) -> None:
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_run_inference_cleans_work_dir_on_failure_or_cancellation(tmp_path: Path, cancelled: bool) -> None:
     step_name = f"studio_failing_step_{uuid4().hex}"
+    cancel_event = Event()
 
     class FailingStep:
         def run(self, ctx):
             (ctx.work_dir / "intermediate.bin").write_bytes(b"temporary")
+            if cancelled:
+                ctx.set_artifact("predictions", {"partial": 42})
+                cancel_event.set()
+                return ctx
+
             raise RuntimeError("inference failed")
 
     @INFERENCE_STEPS.register(step_name)
@@ -75,8 +84,9 @@ def test_run_inference_cleans_work_dir_when_step_fails(tmp_path: Path) -> None:
     work_root = tmp_path / "runs"
     work_root.mkdir()
 
-    with pytest.raises(RuntimeError, match="inference failed"):
-        run_inference(input_path, config_path, device="cpu", work_dir_root=work_root)
+    error, message = (InferenceCancelledError, "was cancelled") if cancelled else (RuntimeError, "inference failed")
+    with pytest.raises(error, match=message):
+        run_inference(input_path, config_path, device="cpu", work_dir_root=work_root, cancel_event=cancel_event)
 
     assert list(work_root.iterdir()) == []
 

@@ -5,13 +5,13 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from importlib.resources import as_file
 from pathlib import Path
-from queue import SimpleQueue
+from queue import Empty, SimpleQueue
 from shutil import which
 from subprocess import SubprocessError
-from threading import Lock
+from threading import Event, Lock
 from typing import Any
 
-from chimera_ml.inference import InferenceProgress
+from chimera_ml.inference import InferenceCancelledError, InferenceProgress
 from chimera_ml.inference.utils import MPSUnavailableError
 
 from .discovery import discover_tasks
@@ -155,7 +155,10 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         )
 
     def execute(
-        input_path: str | None, config_path: str | None, device: str, session: dict[str, Any]
+        input_path: str | None,
+        config_path: str | None,
+        device: str,
+        session: dict[str, Any],
     ) -> Iterator[tuple[Any, ...]]:
         revision = session["revision"]
         if (input_path, config_path) != session["selection"] or not can_run(session):
@@ -166,6 +169,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             yield gr.skip(), gr.skip(), *run_controls(session)
             return
 
+        cancel_event = Event()
         session["waiting_for_run"] = False
         task = None
         try:
@@ -187,6 +191,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                     tasks=display_metadata.get("tasks", ()),
                     modalities=display_metadata.get("modalities", ()),
                     progress_callback=events.put,
+                    cancel_event=cancel_event,
                 )
                 task.add_done_callback(inference_finished)
             finally:
@@ -201,9 +206,21 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 gr.update(interactive=False),
                 gr.update(active=False),
             )
-            while (progress := events.get()) is not None:
-                if revision != session["revision"]:
+            while True:
+                try:
+                    progress = events.get(timeout=1)
+                except Empty:
+                    # Let Gradio observe disconnects and close this run's iterator
+                    # even when a long step sends no progress.
+                    yield (gr.skip(),) * 5
+                    continue
+
+                if progress is None:
                     break
+
+                if revision != session["revision"]:
+                    yield (gr.skip(),) * 5
+                    continue
 
                 yield (
                     gr.skip(),
@@ -214,6 +231,9 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 )
 
             result = task.result()
+            if cancel_event.is_set():
+                raise InferenceCancelledError("Inference was cancelled.")
+
             outputs = (
                 result["overview"],
                 render_workspace(
@@ -226,6 +246,11 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 ),
                 render_status("complete"),
             )
+        except GeneratorExit:
+            cancel_event.set()
+            raise
+        except InferenceCancelledError:
+            cancel_event.set()
         except Exception as exc:
             outputs = (
                 render_prediction_overview(None),
@@ -243,7 +268,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
 
         # A reset can replace the selection while inference runs.
         status, button, timer = run_controls(session)
-        if revision != session["revision"]:
+        if cancel_event.is_set() or revision != session["revision"]:
             yield gr.skip(), gr.skip(), status, button, timer
             return
 

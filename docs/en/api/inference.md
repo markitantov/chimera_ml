@@ -29,9 +29,19 @@ ready nodes, isolates step contexts, and merges written artifacts. In parallel
 mode, unrelated nodes may run concurrently; conflicting artifact writes are
 rejected unless the dependency graph makes the overwrite ordered.
 
+Pass an optional `threading.Event` as `cancel_event` to `InferencePipeline.run()`.
+Once the scheduler observes the signal, it stops submitting nodes and cancels
+futures that have not started. Steps already executing are allowed to finish,
+including the last step. The pipeline waits for its workers and leaves the
+caller's artifacts unchanged. It raises `InferenceCancelledError` on
+cancellation. If an active step fails while the pipeline is draining, its
+exception takes precedence. Calls without `cancel_event` behave as before.
+
 ::: chimera_ml.inference.pipeline.InferencePipeline
 
 ::: chimera_ml.inference.pipeline.InferenceProgress
+
+::: chimera_ml.inference.pipeline.InferenceCancelledError
 
 ## Builders and utilities
 

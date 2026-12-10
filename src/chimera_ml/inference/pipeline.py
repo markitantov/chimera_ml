@@ -3,7 +3,7 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from copy import deepcopy
 from dataclasses import dataclass
 from logging import getLogger
-from threading import Lock
+from threading import Event, Lock
 
 from chimera_ml.inference.context import InferenceContext
 from chimera_ml.inference.steps.base import BaseInferenceStep
@@ -63,6 +63,10 @@ class InferenceProgress:
     active_steps: tuple[str, ...]
 
 
+class InferenceCancelledError(RuntimeError):
+    """Inference stopped without committing its artifacts."""
+
+
 @dataclass(frozen=True)
 class InferenceGraphNode:
     """One inference step and the node identifiers it depends on.
@@ -116,7 +120,11 @@ class InferencePipeline:
         self._dependency_cache: dict[tuple[str, str], bool] = {}
 
     def run(
-        self, ctx: InferenceContext, *, progress_callback: Callable[[InferenceProgress], None] | None = None
+        self,
+        ctx: InferenceContext,
+        *,
+        progress_callback: Callable[[InferenceProgress], None] | None = None,
+        cancel_event: Event | None = None,
     ) -> InferenceContext:
         """Run all nodes and update the supplied context's artifacts.
 
@@ -125,12 +133,31 @@ class InferencePipeline:
                 artifacts.
             progress_callback: Optional serialized observer invoked from scheduler
                 and worker threads. Keep it brief. Observer exceptions are logged.
+            cancel_event: Optional signal to stop scheduling and let active steps finish.
         Returns:
             The same context object with merged artifacts.
         Raises:
             ValueError: If dependencies cannot be resolved or parallel
                 artifact writes conflict.
+            InferenceCancelledError: If cancellation is requested before artifacts are committed.
         """
+
+        def check_cancelled() -> None:
+            if cancel_event is not None and cancel_event.is_set():
+                for future in running:
+                    future.cancel()
+
+                # Preserve failures from active steps even after cancellation.
+                for future in running:
+                    if not future.cancelled():
+                        error = future.exception()
+                        if error is not None and not isinstance(error, InferenceCancelledError):
+                            raise error
+
+                raise InferenceCancelledError("Inference was cancelled.")
+
+        running: dict[Future[InferenceContext], InferenceGraphNode] = {}
+        check_cancelled()
         working_ctx = InferenceContext(
             input_path=ctx.input_path,
             work_dir=ctx.work_dir,
@@ -140,7 +167,6 @@ class InferencePipeline:
         )
         pending = {node.node_id: node for node in self.nodes}
         completed: set[str] = set()
-        running: dict[Future[InferenceContext], InferenceGraphNode] = {}
         artifact_owners: dict[str, str] = {}
 
         if progress_callback is not None:
@@ -156,22 +182,32 @@ class InferencePipeline:
                 except Exception:
                     getLogger(__name__).exception("Inference progress observer failed")
 
-            def observed_step(node: InferenceGraphNode, step_ctx: InferenceContext) -> InferenceContext:
-                with progress_lock:
-                    active.add(node.node_id)
-                    publish()
-
-                try:
-                    return self._run_step(node.step, step_ctx)
-                finally:
-                    with progress_lock:
-                        active.remove(node.node_id)
-                        publish()
-
             publish()
+
+        def run_node(node: InferenceGraphNode, step_ctx: InferenceContext) -> InferenceContext:
+            if cancel_event is not None and cancel_event.is_set():
+                raise InferenceCancelledError("Inference was cancelled.")
+
+            if progress_callback is None:
+                return self._run_step(node.step, step_ctx)
+
+            with progress_lock:
+                active.add(node.node_id)
+                publish()
+
+            try:
+                if cancel_event is not None and cancel_event.is_set():
+                    raise InferenceCancelledError("Inference was cancelled.")
+
+                return self._run_step(node.step, step_ctx)
+            finally:
+                with progress_lock:
+                    active.remove(node.node_id)
+                    publish()
 
         with ThreadPoolExecutor(max_workers=max(len(self.nodes), 1)) as executor:
             while pending or running:
+                check_cancelled()
                 ready_ids = [
                     node_id
                     for node_id, node in pending.items()
@@ -179,6 +215,7 @@ class InferencePipeline:
                 ]
 
                 for node_id in ready_ids:
+                    check_cancelled()
                     node = pending.pop(node_id)
                     step_ctx = InferenceContext(
                         input_path=working_ctx.input_path,
@@ -189,12 +226,8 @@ class InferencePipeline:
                     )
                     print(f"[inference] Starting step '{node.node_id}' ({node.step.__class__.__name__})")
 
-                    if progress_callback is None:
-                        future = executor.submit(self._run_step, node.step, step_ctx)
-                    else:
-                        future = executor.submit(observed_step, node, step_ctx)
-
-                    running[future] = node
+                    check_cancelled()
+                    running[executor.submit(run_node, node, step_ctx)] = node
 
                 if not running:
                     unresolved = {node.node_id: list(node.after) for node in pending.values()}
@@ -202,8 +235,13 @@ class InferencePipeline:
                         f"Inference pipeline has unresolved step dependencies or a dependency cycle: {unresolved}"
                     )
 
-                completed_futures, _ = wait(running, return_when=FIRST_COMPLETED)
+                # An optional Event cannot wake wait(). Check it while workers
+                # are busy so queued futures can be cancelled before they start.
+                completed_futures, _ = wait(
+                    running, timeout=0.1 if cancel_event is not None else None, return_when=FIRST_COMPLETED
+                )
                 for future in completed_futures:
+                    check_cancelled()
                     node = running.pop(future)
                     step_ctx = future.result()
                     self._merge_step_result(
@@ -219,6 +257,8 @@ class InferencePipeline:
                         with progress_lock:
                             completed.add(node.node_id)
                             publish()
+
+        check_cancelled()
 
         ctx.artifacts = working_ctx.artifacts
         return ctx

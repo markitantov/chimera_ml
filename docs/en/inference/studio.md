@@ -85,6 +85,8 @@ inference.
 
 The compact header contains configuration, device, Run inference, status, and theme/language controls. EN is the default; RU changes interface labels without translating model outputs or transcription. The header shows why inference is unavailable or failed. Open **Details** for the full error or discovery diagnostics. **Run inference** becomes available after a task is selected and the video file is ready.
 
+When Gradio detects that the run's connection has closed, for example after a reload or tab closure, Studio requests cancellation. Active steps finish before another run can start. The new page starts with an empty workspace.
+
 **View analysis** and **Back to overview** animate the transition between the two screens. The header and video navigation stay available. Playback and analysis selections are preserved.
 
 In Overview, choose **Upload** for a file or **Webcam** to record. Grant the browser access to the camera and microphone, start recording, then stop to prepare the resulting file and waveform. Choose **Auto**, **CPU**, **CUDA**, or **MPS** before running. Auto uses the first available backend in CUDA, MPS, CPU order. Before the first successful result, Overview centers the video. Analysis becomes available when the current selection has results. Click the footer thumbnail to enlarge the current frame while continuing to use the playback controls. Close the preview with Escape, its close button, the thumbnail, or a click outside the image in the workspace.

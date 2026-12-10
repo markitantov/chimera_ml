@@ -203,10 +203,10 @@ def test_progress_streams_are_isolated_and_discard_pending_updates_on_reset(call
         for release in releases.values():
             release.set()
 
-    stale = list(first_run)
-    assert len(stale) == 1
-    assert 'data-phase="waiting"' in stale[0][2]
-    assert stale[0][3]["interactive"] is False
+    skipped = ({"__type__": "update"},) * 5
+    (stale,) = [update for update in first_run if update != skipped]
+    assert 'data-phase="waiting"' in stale[2]
+    assert stale[3]["interactive"] is False
     current = list(execute("second-video", "first", "cpu", second))
     assert len(current) == 4 and "second-video" in current[1][2] and "late-step" in current[2][2]
     assert current[3][0] == "second-video"
@@ -244,6 +244,38 @@ def test_disconnected_iterator_releases_slot_only_when_worker_exits(callbacks, m
     worker.join(timeout=5)
     assert not worker.is_alive()
     assert 'data-phase="complete"' in list(execute("second-video", "first", "cpu", second))[-1][2]
+
+
+def test_closing_old_iterator_cannot_cancel_new_run_in_same_session(callbacks, monkeypatch):
+    reset, execute, session, _ = callbacks
+    reset("video", "first", session)
+    started, release = Event(), Event()
+    runs = []
+
+    def inference(*args, cancel_event, **kwargs):
+        runs.append((current_thread(), cancel_event))
+        if len(runs) == 2:
+            started.set()
+            assert release.wait(5)
+
+        return {"overview": "Score: 42", "workspace": {}}
+
+    monkeypatch.setattr(app, "run_inference", inference)
+    previous = execute("video", "first", "cpu", session)
+    next(previous)
+    runs[0][0].join(5)
+    assert not runs[0][0].is_alive()
+    current = execute("video", "first", "cpu", session)
+    next(current)
+    try:
+        assert started.wait(5)
+        previous.close()
+        assert runs[0][1].is_set()
+        assert not runs[1][1].is_set()
+    finally:
+        release.set()
+
+    assert 'data-phase="complete"' in list(current)[-1][2]
 
 
 def test_unavailable_mps_uses_localizable_studio_message(callbacks, monkeypatch):

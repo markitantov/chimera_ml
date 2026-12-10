@@ -10,6 +10,10 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 - Inference can select Apple MPS in the CLI and Studio. Auto tries CUDA, MPS, then CPU.
 
+### Changed
+
+- Studio stops scheduling inference steps when its browser session disconnects. Active steps finish before another run can start.
+
 ## [0.4.0] - 2026-12-10
 
 ### Added

@@ -1,11 +1,19 @@
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from uuid import uuid4
 
 import pytest
 
 from chimera_ml.core.registry import INFERENCE_STEPS
-from chimera_ml.inference import InferenceConfig, InferenceContext, build_inference_pipeline, build_inference_step
+from chimera_ml.inference import (
+    InferenceCancelledError,
+    InferenceConfig,
+    InferenceContext,
+    build_inference_pipeline,
+    build_inference_step,
+)
 from chimera_ml.inference.pipeline import InferenceGraphNode, InferencePipeline
 from chimera_ml.inference.utils import resolve_inference_device
 
@@ -676,6 +684,135 @@ def test_inference_pipeline_rolls_back_merged_artifacts_when_later_step_fails(tm
     ctx = _make_ctx(tmp_path, artifacts={"existing": 42})
     with pytest.raises(RuntimeError, match="late failure"):
         pipeline.run(ctx)
+
+    assert ctx.artifacts == {"existing": 42}
+
+
+@pytest.mark.parametrize("parallel", [False, True])
+def test_pipeline_cancellation_waits_for_active_steps_without_committing_results(tmp_path, parallel):
+    cancel, release = Event(), Event()
+    started = [Event() for _ in range(2 if parallel else 1)]
+    calls = []
+
+    class ActiveStep:
+        def __init__(self, index):
+            self.index = index
+
+        def run(self, ctx):
+            calls.append(self.index)
+            started[self.index].set()
+            assert release.wait(5)
+            ctx.set_artifact(f"partial_{self.index}", True)
+            return ctx
+
+    class LaterStep:
+        def run(self, ctx):
+            pytest.fail("A dependent step started after cancellation")
+
+    nodes = [InferenceGraphNode(f"active_{index}", ActiveStep(index)) for index in range(len(started))]
+    nodes.append(InferenceGraphNode("later", LaterStep(), tuple(node.node_id for node in nodes)))
+    pipeline = InferencePipeline(nodes, parallel_mode=parallel)
+    ctx = _make_ctx(tmp_path, artifacts={"existing": 42})
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        result = executor.submit(pipeline.run, ctx, cancel_event=cancel)
+        try:
+            assert all(event.wait(5) for event in started)
+            cancel.set()
+            assert not result.done()
+        finally:
+            release.set()
+
+        with pytest.raises(InferenceCancelledError):
+            result.result(timeout=5)
+
+    assert sorted(calls) == list(range(len(started)))
+    assert ctx.artifacts == {"existing": 42}
+    with pytest.raises(InferenceCancelledError):
+        pipeline.run(ctx, cancel_event=cancel)
+
+    assert len(calls) == len(started)
+
+
+def test_pipeline_can_cancel_before_starting_a_step_reported_by_progress(tmp_path):
+    cancel = Event()
+
+    class Step:
+        def run(self, ctx):
+            pytest.fail("The step started after its progress observer requested cancellation")
+
+    def observe(progress):
+        if progress.active_steps:
+            cancel.set()
+
+    pipeline = InferencePipeline([InferenceGraphNode("step", Step())])
+    with pytest.raises(InferenceCancelledError):
+        pipeline.run(_make_ctx(tmp_path), progress_callback=observe, cancel_event=cancel)
+
+
+def test_pipeline_cancels_queued_future_before_active_step_finishes(tmp_path, monkeypatch):
+    cancel, release, started, submitted, queued = (Event() for _ in range(5))
+
+    class SingleWorkerExecutor(ThreadPoolExecutor):
+        def __init__(self, *, max_workers):
+            super().__init__(max_workers=1)
+            self.submitted = False
+
+        def submit(self, fn, /, *args, **kwargs):
+            future = super().submit(fn, *args, **kwargs)
+            if self.submitted:
+                future.add_done_callback(lambda future: queued.set() if future.cancelled() else None)
+                submitted.set()
+
+            self.submitted = True
+            return future
+
+    class ActiveStep:
+        def run(self, ctx):
+            started.set()
+            assert release.wait(5)
+            raise RuntimeError("Failure during cancellation")
+
+    class QueuedStep:
+        def run(self, ctx):
+            pytest.fail("The queued step started after cancellation")
+
+    monkeypatch.setattr("chimera_ml.inference.pipeline.ThreadPoolExecutor", SingleWorkerExecutor)
+    pipeline = InferencePipeline(
+        [InferenceGraphNode("active", ActiveStep()), InferenceGraphNode("queued", QueuedStep())],
+        parallel_mode=True,
+    )
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        result = executor.submit(pipeline.run, _make_ctx(tmp_path), cancel_event=cancel)
+        try:
+            # Wait for the second submission so this exercises Future.cancel(), not only the scheduler guard.
+            assert started.wait(5)
+            assert submitted.wait(5)
+            cancel.set()
+            assert queued.wait(5)
+            assert not result.done()
+        finally:
+            release.set()
+
+        with pytest.raises(RuntimeError, match="Failure during cancellation") as failure:
+            result.result(timeout=5)
+
+        assert type(failure.value) is RuntimeError
+
+
+def test_pipeline_cancellation_during_last_step_preserves_seed_artifacts(tmp_path):
+    cancel = Event()
+
+    class LastStep:
+        def run(self, ctx):
+            ctx.set_artifact("existing", 0)
+            ctx.set_artifact("predictions", {"partial": True})
+            cancel.set()
+            return ctx
+
+    ctx = _make_ctx(tmp_path, artifacts={"existing": 42})
+    pipeline = InferencePipeline([InferenceGraphNode("last", LastStep())])
+    with pytest.raises(InferenceCancelledError):
+        pipeline.run(ctx, cancel_event=cancel)
 
     assert ctx.artifacts == {"existing": 42}
 
