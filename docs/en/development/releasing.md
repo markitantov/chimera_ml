@@ -1,16 +1,15 @@
 # Releasing
 
-The public release process is maintained in RELEASING.md. The short sequence is:
+See `RELEASING.md` for the full release process.
 
-1. update CHANGELOG.md under Unreleased;
-2. run Poetry checks, pre-commit, tests, documentation builds, and package build;
-3. bump the version with Poetry;
-4. commit and push, then create a GitHub Release or tag;
-5. let publish.yml build distributions and publish to PyPI through trusted
-   publishing after CI has succeeded for the same commit;
-6. install the published package in a clean environment and run chimera-ml --help.
+1. Confirm the target version and finalize its changelog section.
+2. Run the pre-release checks and push the approved release commit.
+3. Verify that CI passed on the exact commit being released.
+4. Push the version tag for that commit, then publish the GitHub Release.
+5. Check the Publish workflow and install the exact version in a clean environment.
 
-Commands:
+Publishing the GitHub Release triggers the PyPI workflow. A tag push alone
+leaves publication pending.
 
 ~~~bash
 poetry install --with dev,docs

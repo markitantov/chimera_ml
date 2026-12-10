@@ -1,4 +1,5 @@
 import hashlib
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -122,8 +123,15 @@ class ResolveCheckpointsStep:
         return self._download_checkpoint(name=name, ref=ref, target_path=target_path)
 
     def _download_checkpoint(self, *, name: str, ref: str, target_path: Path) -> str:
-        partial_path = target_path.with_suffix(target_path.suffix + ".part")
-        partial_path.unlink(missing_ok=True)
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            prefix=f".{target_path.name}.",
+            suffix=".part",
+            dir=target_path.parent,
+            delete=False,
+        ) as temporary_file:
+            partial_path = Path(temporary_file.name)
+            temporary_file.close()
 
         try:
             with requests.get(ref, stream=True, timeout=30) as response:

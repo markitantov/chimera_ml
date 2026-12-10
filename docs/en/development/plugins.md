@@ -4,24 +4,26 @@ This is the contributor-oriented version of [Writing a plugin](../user-guide/plu
 
 ## Minimal package
 
-The repository examples use a src layout and a top-level chimera_plugin.py:
+The repository examples use a named Python package inside `src`:
 
 ~~~text
 my-plugin/
 ├── pyproject.toml
 └── src/
-    ├── chimera_plugin.py
-    └── components.py
+    └── my_plugin/
+        ├── __init__.py
+        ├── my_plugin_plugin.py
+        └── components.py
 ~~~
 
 ~~~toml
 [project.entry-points."chimera_ml.plugins"]
-my_plugin = "chimera_plugin:register"
+my_plugin = "my_plugin.my_plugin_plugin:register"
 ~~~
 
 ~~~python
 def register():
-    import components
+    from my_plugin import components
 ~~~
 
 In components.py, import the registry and decorate keyword-oriented factories:

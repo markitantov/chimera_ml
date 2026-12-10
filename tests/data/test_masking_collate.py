@@ -1,3 +1,4 @@
+import pytest
 import torch
 
 from chimera_ml.data.masking_collate import MaskingCollate
@@ -54,3 +55,43 @@ def test_masking_collate_uses_explicit_sequence_masks_from_meta():
     masks = out.get_masks()
     assert masks is not None
     assert torch.equal(masks["sequence_mask"][0], torch.tensor([True, False]))
+
+
+def test_collate_empty_batch_and_entirely_absent_modality():
+    collate = MaskingCollate()
+    with pytest.raises(ValueError, match="empty batch"):
+        collate([])
+
+    result = collate(
+        [
+            {"inputs": {"audio": None}, "targets": torch.tensor([1, 2])},
+            {"inputs": {"audio": None}, "targets": torch.tensor([3])},
+        ]
+    )
+    assert result.inputs == {}
+    assert result.targets.tolist() == [[1, 2], [3, 0]]
+    assert result.masks["sequence_mask"].tolist() == [[True, True], [True, False]]
+    assert "audio_mask" not in result.masks
+
+
+@pytest.mark.parametrize(
+    ("right", "pad_sequences", "message"),
+    [
+        (torch.zeros(3), True, "different ranks"),
+        (torch.zeros(1, 4), True, "incompatible feature dimensions"),
+        (torch.zeros(1, 3), False, "different shapes"),
+    ],
+    ids=["rank", "feature-width", "fixed-length"],
+)
+def test_collate_rejects_incompatible_modality_shapes(right, pad_sequences, message):
+    samples = [{"inputs": {"video": torch.zeros(2, 3)}}, {"inputs": {"video": right}}]
+    with pytest.raises(ValueError, match=message):
+        MaskingCollate(pad_sequences=pad_sequences)(samples)
+
+
+def test_collate_stack_preserves_padding_for_missing_tensors():
+    result = MaskingCollate(pad_sequences=False, pad_value=-1)(
+        [{"inputs": {"audio": torch.ones(2)}}, {"meta": {"masks": {}}, "inputs": {}}]
+    )
+    assert result.inputs["audio"].tolist() == [[1.0, 1.0], [-1.0, -1.0]]
+    assert result.masks["audio_mask"].tolist() == [1, 0]

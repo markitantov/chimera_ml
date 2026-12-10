@@ -35,3 +35,53 @@ YAML обучения с разделами `data`, `loss`, `optimizer` и `trai
 Шаг предсказания обычно загружает модель в режиме оценки, создаёт объекты `Batch` из подготовленных данных, выполняет `ModelOutput` внутри `torch.inference_mode()` и публикует предсказания, совместимые с JSON. Последующие шаги печатают или записывают их.
 
 Начните с [запуска инференса](../inference/run.md), затем изучите [конфигурацию конвейера](../inference/pipeline.md), [встроенные шаги](../inference/built-in-steps.md) и [XAI](xai.md).
+
+
+## Пример Ambivalence Recognition
+
+Editable-пакет `examples/ambivalence_recognition` реализует четырёхмодальный
+video-level inference TOMAR. Namespace и префикс registry —
+`ambivalence_recognition`. Установка из репозитория:
+`pip install -e 'examples/ambivalence_recognition'`.
+Studio обнаруживает **Ambivalence Recognition** через стандартный entry point
+конфигураций, в том числе вне каталога репозитория. Канонический YAML использует
+встроенные `resolve_checkpoints_step`, `xai_step` и вывод JSON. По умолчанию
+включён `pipeline.parallel: true`, зависимости ссылаются на имена шагов.
+Первая инициализация Transformers и Ultralytics защищена lock из-за изменения
+глобального состояния PyTorch; обычный inference ветвей остаётся параллельным,
+а единственным планировщиком DAG остаётся Chimera.
+
+Опубликованный репозиторий [`markitantov/TOMAR`](https://huggingface.co/markitantov/TOMAR)
+содержит десять checkpoints, а канонический YAML закрепляет их revision
+`587a5795b8381eaa496ea06aaeb5c51bb8844690`. README примера содержит список
+файлов, контракты preprocessing, DAG и команды CLI/Studio. Предсказание относится ко всему видео:
+вероятности Absence/Presence. XAI исключает весь набор признаков и внутренних
+logits модальности без повторного запуска экстракторов. Пример использует шаг
+слияния с ключом `ambivalence_recognition_fusion_model` и не заменяет встроенный
+`tomar_fusion_model`.
+
+Каноническая конфигурация TOMAR использует `openai/whisper-large-v3-turbo`,
+revision `41f01f3fe87f28c78e2fbf8b568835947dd65ed9`. Это изменение inference
+configuration относительно исходного исследовательского pipeline, а не
+изменение чекпоинтов TOMAR или архитектуры fusion. Оригинальный large-v3
+остаётся доступен при согласованном переопределении `model_name` и revision;
+известные несовместимые пары отклоняются. Размеченная выборка TOMAR для
+development/validation отсутствует, поэтому сравнение времени и стабильности
+предсказаний не доказывает сохранение WER, accuracy или F1.
+
+Канонический face-шаг использует детерминированный stratified
+`frame_limit: 500` с seed 42. Scene независимо получает 16 равномерно
+распределённых кадров, а audio/text — полную аудиодорожку. Для обработки всех
+декодированных face-кадров задайте `frame_limit: null`.
+
+Для browser acceptance Studio при наличии HTTP-прокси нужно явно разрешить
+loopback для обеих форм переменных и один раз установить Chromium:
+
+```bash
+NO_PROXY=127.0.0.1,localhost,::1 \\
+no_proxy=127.0.0.1,localhost,::1 \\
+STUDIO_BROWSER_TESTS=1 python -m pytest tests/studio/test_browser.py -v
+playwright install chromium
+```
+
+Studio не отключает proxy автоматически.

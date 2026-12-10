@@ -1,0 +1,40 @@
+<section class="studio-workspace" data-selection-revision="{{ revision }}" data-studio-workspace='{{ workspace_json }}'{% if complete %} data-studio-results-ready{% endif %}>
+  <div class="studio-workspace-toolbar">
+    <button type="button" class="studio-screen-nav studio-back" data-studio-section="overview">
+      <span class="studio-nav-circle" aria-hidden="true">↑</span><span data-i18n="nav.back_to_overview">Back to overview</span>
+    </button>
+    <div class="studio-tabs" role="tablist" aria-label="Analysis view" data-i18n-aria-label="nav.analysis_view">
+      <button type="button" role="tab" id="studio-tab-timeline" aria-controls="studio-timeline-panel" aria-selected="true" data-studio-tab="timeline" data-i18n="nav.timeline">Timeline</button>
+      <button type="button" role="tab" id="studio-tab-segments" aria-controls="studio-segments-panel" aria-selected="false" tabindex="-1" data-studio-tab="segments" data-i18n="nav.segments">Segments</button>
+    </div>
+    <div class="studio-workspace-controls">
+      <div class="studio-filter-group">
+        <label class="studio-filter-pill"><span data-i18n="nav.segments">Segments</span><select data-studio-mode aria-label="Segments" data-i18n-aria-label="nav.segments"><option value="aggregated" data-i18n="filter.aggregated">Aggregated</option><option value="raw" data-i18n="filter.raw">Raw</option></select></label>
+        <label class="studio-filter-pill"><span data-i18n="filter.task">Task</span><select data-studio-output aria-label="Task" data-i18n-aria-label="filter.task"></select></label>
+      </div>
+      <div class="studio-filter-group">
+        <label class="studio-filter-pill"><span data-i18n="filter.xai_output_class">XAI output / class</span><select data-studio-xai-output aria-label="XAI output / class" data-i18n-aria-label="filter.xai_output_class"></select></label>
+      </div>
+    </div>
+  </div>
+  <div class="studio-analysis-summary" hidden></div>
+  <div id="studio-timeline-panel" class="studio-timeline-panel" role="tabpanel" aria-labelledby="studio-tab-timeline">
+    <section id="studio-timeline" class="studio-chart-section">
+      <div class="studio-chart-heading"><h3 data-i18n="chart.prediction_timeline">Prediction timeline</h3></div>
+      <div class="studio-plot-wrap"><div data-studio-plot="prediction" aria-label="Prediction timeline" data-i18n-aria-label="chart.prediction_timeline"></div><p class="studio-chart-empty" hidden></p><div class="studio-playhead" hidden></div></div>
+    </section>
+    <section id="studio-xai-timeline" class="studio-chart-section">
+      <div class="studio-chart-heading"><h3 data-i18n="chart.xai_timeline">XAI timeline</h3></div>
+      <div class="studio-plot-wrap"><div data-studio-plot="xai" aria-label="XAI timeline" data-i18n-aria-label="chart.xai_timeline"></div><p class="studio-chart-empty" hidden></p><div class="studio-playhead" hidden></div></div>
+    </section>
+  </div>
+  <div id="studio-segments-panel" class="studio-segments-panel" role="tabpanel" aria-labelledby="studio-tab-segments" hidden>
+    <nav class="studio-segment-list" data-studio-segments aria-label="Segments" data-i18n-aria-label="nav.segments"></nav>
+    <section class="studio-segment-detail">
+      <h3 data-studio-segment-heading></h3>
+      <div data-studio-current-predictions></div>
+      <div class="studio-result-text" data-studio-current-text></div>
+      <div data-studio-current-xai></div>
+    </section>
+  </div>
+</section>

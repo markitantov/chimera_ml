@@ -277,14 +277,89 @@ def test_xai_step_accepts_nested_registered_callback_step(tmp_path: Path) -> Non
             "name": "xai_step",
             "params": {
                 "step": {"name": key, "params": {"model": model, "batches": [make_batch()]}},
+                "output_metadata": {"0": {"task": "Regression", "label": "Sum", "unit": "model units"}},
             },
         }
     )
 
     result = wrapped.run(InferenceContext(tmp_path, tmp_path, "cpu", {}))
     assert result.get_artifact("xai")["samples"]
+    assert result.get_artifact("xai")["output_metadata"]["0"]["label"] == "Sum"
+    wrapped.output_metadata["0"]["label"] = "Changed"
+    assert result.get_artifact("xai")["output_metadata"]["0"]["label"] == "Sum"
 
 
 def test_model_without_intervention_validator_is_supported() -> None:
     artifact = explain_batch(MaskedSumModel().eval(), make_batch(), modalities=("audio",))
     assert artifact["samples"][0]["modalities"]["audio"]["status"] == "evaluated"
+
+
+def test_mask_intervention_supports_multidimensional_inputs() -> None:
+    batch = Batch({"image": torch.ones(2, 4, 13, 8)}, None)
+    changed = intervene_batch(batch, "image", "mask")
+    assert changed.get_masks("image_mask").shape == (2, 4, 13)
+    assert batch.get_masks("image_mask") is None
+
+
+def test_xai_respects_output_mask_with_same_shape_as_scores():
+    batch = make_batch()
+    model = MaskedSumModel().eval()
+    result = explain_batch(
+        model, batch, modalities=("audio",), output_mask=lambda model, output: torch.tensor([[True], [False]])
+    )
+    first, second = result["samples"]
+    assert first["modalities"]["audio"]["delta"] == [2.0]
+    assert second["baseline"] == [None]
+    assert second["modalities"]["audio"]["status"] == "unsupported"
+    assert second["modalities"]["audio"]["delta"] is None
+
+
+def test_xai_reports_unsupported_and_already_missing_in_same_modality():
+    class RejectIntervention(MaskedSumModel):
+        def validate_intervention(self, original, intervened, modality, policy):
+            return "intervention changes required inputs"
+
+    batch = make_batch()
+    batch.masks = {"audio_mask": torch.tensor([True, False])}
+    result = explain_batch(RejectIntervention().eval(), batch, modalities=("audio",))
+
+    first, second = [sample["modalities"]["audio"] for sample in result["samples"]]
+    assert first == {"status": "unsupported", "delta": None, "reason": "intervention changes required inputs"}
+    assert second == {"status": "already_missing", "delta": None, "reason": None}
+
+
+@pytest.mark.parametrize("shape", [(), (1, 1)])
+def test_xai_rejects_scores_without_batch_alignment(shape):
+    with pytest.raises(ValueError, match="batch-aligned"):
+        explain_batch(MaskedSumModel().eval(), make_batch(), score_fn=lambda output: torch.ones(shape))
+
+
+def test_xai_rejects_ablation_that_changes_score_shape():
+    class ChangingShape(MaskedSumModel):
+        def forward(self, batch):
+            result = super().forward(batch)
+            if "audio" not in batch.inputs:
+                return ModelOutput(preds=torch.cat((result.preds, result.preds), dim=1))
+
+            return result
+
+    with pytest.raises(ValueError, match="same shape as the baseline"):
+        explain_batch(ChangingShape().eval(), make_batch(), modalities=("audio",))
+
+
+def test_xai_restores_legacy_nested_masks_after_remove():
+    batch = make_batch()
+    legacy = {"audio_mask": torch.tensor([True, False]), "video_mask": torch.tensor([True, True])}
+    batch.meta = {"masks": {"mask": legacy}}
+    changed = intervene_batch(batch, "audio", "remove")
+    assert set(changed.inputs) == {"video"}
+    assert set(changed.meta["masks"]["mask"]) == {"video_mask"}
+    assert set(batch.meta["masks"]["mask"]) == {"audio_mask", "video_mask"}
+
+
+def test_xai_cannot_wrap_step_with_non_callable_prediction_callback():
+    class InvalidStep:
+        on_prediction = "invalid"
+
+    with pytest.raises(TypeError, match="on_prediction must be callable"):
+        XAIStep(InvalidStep()).run(InferenceContext(Path("video"), Path("."), "cpu", {}))

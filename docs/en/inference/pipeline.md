@@ -6,7 +6,7 @@ Inference YAML is separate from training YAML. `InferenceConfig` reads three are
 | --- | --- | --- |
 | `pipeline.name` | string, default `inference_pipeline` | Human-readable pipeline name printed by the CLI. |
 | `pipeline.parallel` | boolean, default `false` | Enables explicit DAG scheduling. Invalid non-boolean values raise `TypeError`. |
-| `runtime.device` | string, default `auto` | Requested runtime device; CLI resolves it to `cpu` or `cuda`. |
+| `runtime.device` | string, default `auto` | Requested runtime device; The runtime resolves `auto` to CUDA, MPS, or CPU in that order of availability. |
 | `steps` | list, default `[]` | Ordered step mappings. Each step needs a non-empty `name`; `params` is optional. |
 | `steps[].id` | string, default `name` | Unique node identifier used by `after`; needed when the same step name is reused. |
 | `steps[].after` | string/list of strings, default `[]` | Explicit dependencies in parallel mode. |
@@ -26,6 +26,10 @@ steps:
 ```
 
 The print step still requires an upstream `predictions` artifact, so the minimal shape is structurally valid but not executable by itself.
+
+## Inference and XAI Component Interaction
+
+[![Inference and XAI Component Interaction](../assets/architecture/inference-xai.png)](../assets/architecture/inference-xai.pdf)
 
 ## CLI overrides and output
 

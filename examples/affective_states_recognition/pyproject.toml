@@ -9,12 +9,15 @@ description = "Affective states recognition example plugin for chimera_ml"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-  "chimera-ml>=0.2.1",
+  "chimera-ml>=0.4.0",
   "torch==2.10.0",
   "torchaudio==2.10.0",
   "torchvision==0.25.0",
   "torchcodec==0.10.0",
-  "transformers",
+  "transformers>=4.57.3,<5.0",
+  "tokenizers>=0.22,<0.23",
+  "huggingface-hub>=0.36,<1.0",
+  "einops>=0.8,<1.0",
   "soundfile",
   "pandas",
   "mlflow",
@@ -28,11 +31,14 @@ dependencies = [
 Paper = "https://doi.org/10.1016/j.inffus.2026.104207"
 
 [project.entry-points."chimera_ml.plugins"]
-affective_states_recognition = "chimera_plugin:register"
+affective_states_recognition = "affective_states_recognition.plugin:register"
 
 [tool.setuptools]
-package-dir = {"" = "src"}
-py-modules = ["chimera_plugin", "train", "utils"]
+package-dir = {"" = "src", "affective_states_recognition.configs" = "configs", "affective_states_recognition.samples" = "samples/demo"}
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[project.entry-points."chimera_ml.inference_configs"]
+affective_states_recognition = "affective_states_recognition.plugin:get_studio_config"
+
+[tool.setuptools.package-data]
+"affective_states_recognition.configs" = ["inference.yaml"]
+"affective_states_recognition.samples" = ["*.mp4", "*.mov", "*.jpg"]

@@ -7,15 +7,15 @@
 ## Установка и проверка регистрации
 
 ~~~bash
-python -m pip install -e .
-python -m pip install -e examples/va_estimation
+python -m pip install chimera-ml
+python -m pip install -e ./examples/va_estimation
 chimera-ml plugins list
 chimera-ml registry list --type datamodules
 chimera-ml registry list --type models
 chimera-ml registry list --type losses
 ~~~
 
-Точка входа: `va_estimation = chimera_plugin:register`, группа `chimera_ml.plugins`. Аудионабор данных читает форму сигнала с частотой `sr` 16000, нарезает окна `win_max_length`/`win_shift`/`win_min_length`, использует VAD и создаёт кэш в `features_root`. Разметка должна содержать путь к аудио и целевые значения VA.
+Точка входа: `va_estimation = va_estimation.va_estimation_plugin:register`, группа `chimera_ml.plugins`. Python-пакет называется `va_estimation`, а имя distribution остаётся `chimera-ml-va-estimation`. Аудионабор данных читает форму сигнала с частотой `sr` 16000, нарезает окна `win_max_length`/`win_shift`/`win_min_length`, использует VAD и создаёт кэш в `features_root`. Разметка должна содержать путь к аудио и целевые значения VA.
 
 Мультимодальный `DataModule` использует модальности с путями к признакам и `emb_size`: `face` 256, `qwen_mm` 256, `qwen_v` 128; аудио задаётся отдельно. `mask_audio` позволяет учитывать отсутствие аудио. Покадровый колбэк читает `callbacks[].params.ann_root` и `ann_split_dir`; это пути к аннотациям, а не к признакам. Внешние корпуса, аннотации соревнования и команда извлечения признаков не поставляются.
 
@@ -52,3 +52,5 @@ chimera-ml eval --config-path examples/va_estimation/configs/multimodal_test.yam
 ~~~
 
 Колбэк контрольных точек записывает `last.pt` и контролируемые файлы `.pt`, а журналировщики, снимок и покадровый колбэк добавляют настроенные артефакты. Обучение, зависящее от внешнего набора данных, не запускалось.
+
+Обёртка обучения пакета доступна через `python -m va_estimation.train`.

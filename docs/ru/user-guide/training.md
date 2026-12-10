@@ -9,6 +9,8 @@ chimera-ml train --config-path examples/va_estimation/configs/multimodal_train.y
 
 `validate-config` загружает YAML и проверяет разделы фреймворка без создания датасетов и запуска обучения. `train` загружает плагины, задаёт начальное состояние, требует `experiment_info.params.experiment_name`, строит компоненты и вызывает `Trainer.fit`.
 
+Поток компонентов показан на схеме [«Взаимодействие компонентов при обучении и валидации»](../training/index.md).
+
 ## Что делает `Trainer.fit`
 
 Перед началом цикла обучения Trainer один раз вызывает у колбэков `on_fit_start`. Затем на каждой эпохе он:

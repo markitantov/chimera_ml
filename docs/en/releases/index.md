@@ -1,10 +1,8 @@
 # Releases
 
 - [Changelog](changelog.md) presents the canonical Keep a Changelog history.
-- [Migration guide](migration.md) translates confirmed behavior changes into
-  actions for users.
 
-The package follows Semantic Versioning. Version `0.3.2` is the current
-released version documented by the canonical changelog; XAI and documentation
-updates are included in `0.3.2`. The changelog remains the source of truth for
-release facts; this site does not maintain a second release history.
+The package follows Semantic Versioning. The changelog records the changes for
+0.4.0, including Studio, Ambivalence Recognition, example-package isolation,
+and inference and XAI updates. See GitHub for publication status.
+[GitHub releases](https://github.com/markitantov/chimera_ml/releases)

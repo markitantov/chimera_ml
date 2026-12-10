@@ -3,12 +3,12 @@ pipeline:
   parallel: true
 
 steps:
-  - name: "extract_audio_step"
+  - name: "affective_states_recognition_extract_audio_step"
     params:
       sample_rate: 16000
 
-  - name: "vad_step"
-    after: ["extract_audio_step"]
+  - name: "affective_states_recognition_vad_step"
+    after: ["affective_states_recognition_extract_audio_step"]
     params:
       threshold: 0.4
       neg_threshold: 0.25
@@ -19,33 +19,33 @@ steps:
 
   - name: "resolve_checkpoints_step"
     params:
-      cache_dir: "model_cache"
+      cache_dir: "~/.cache/chimera_ml/checkpoints"
       checkpoints:
         emoaffectnet: "https://huggingface.co/markitantov/lefsa/resolve/main/emoaffectnet.pt"
         lefsa: "https://huggingface.co/markitantov/lefsa/resolve/main/lefsa.pt"
 
-  - name: "build_segments_step"
-    after: ["vad_step"]
+  - name: "affective_states_recognition_build_segments_step"
+    after: ["affective_states_recognition_vad_step"]
     params:
       use_vad_boundaries: false
       max_segment_length: 12.0
       max_pause_length: 1.5
       min_segment_length: 1.0
 
-  - name: "transcribe_segments_step"
-    after: ["build_segments_step"]
+  - name: "affective_states_recognition_transcribe_segments_step"
+    after: ["affective_states_recognition_build_segments_step"]
     params:
       model_name: "openai/whisper-large-v3-turbo"
       respect_vad: false
 
-  - name: "face_detection_step"
-    after: ["resolve_checkpoints_step", "transcribe_segments_step"]
+  - name: "affective_states_recognition_face_detection_step"
+    after: ["resolve_checkpoints_step", "affective_states_recognition_transcribe_segments_step"]
     params:
       model: "yolo26n.pt"
       fps: 10.0
 
-  - name: "extract_features_step"
-    after: ["face_detection_step"]
+  - name: "affective_states_recognition_extract_features_step"
+    after: ["affective_states_recognition_face_detection_step"]
     params:
       win_max_length: 3
       win_shift: 2
@@ -53,14 +53,30 @@ steps:
       video_target_fps: 10
       text_max_length: 48
 
-  - name: "fusion_step"
-    after: ["extract_features_step"]
+  - name: "xai_step"
+    after: ["affective_states_recognition_extract_features_step"]
     params:
-      emotion_class_names: ["neutral", "happy", "sad", "anger", "surprise", "disgust", "fear"]
-      sentiment_class_names: ["negative", "neutral", "positive"]
+      ablation_policy: "mask"
+      output_metadata:
+        "0": {task: "emotion", label: "Neutral", class_id: "neutral", unit: "logits", semantics: "logit"}
+        "1": {task: "emotion", label: "Happy", class_id: "happy", unit: "logits", semantics: "logit"}
+        "2": {task: "emotion", label: "Sad", class_id: "sad", unit: "logits", semantics: "logit"}
+        "3": {task: "emotion", label: "Anger", class_id: "anger", unit: "logits", semantics: "logit"}
+        "4": {task: "emotion", label: "Surprise", class_id: "surprise", unit: "logits", semantics: "logit"}
+        "5": {task: "emotion", label: "Disgust", class_id: "disgust", unit: "logits", semantics: "logit"}
+        "6": {task: "emotion", label: "Fear", class_id: "fear", unit: "logits", semantics: "logit"}
+        "7": {task: "sentiment", label: "Negative", class_id: "negative", unit: "logits", semantics: "logit"}
+        "8": {task: "sentiment", label: "Neutral", class_id: "neutral", unit: "logits", semantics: "logit"}
+        "9": {task: "sentiment", label: "Positive", class_id: "positive", unit: "logits", semantics: "logit"}
+      modalities: ["a_features", "v_features", "t_features"]
+      step:
+        name: "affective_states_recognition_fusion_step"
+        params:
+          emotion_class_names: ["neutral", "happy", "sad", "anger", "surprise", "disgust", "fear"]
+          sentiment_class_names: ["negative", "neutral", "positive"]
 
   - name: "write_json_predictions_step"
-    after: ["fusion_step"]
+    after: ["xai_step"]
     params:
       output_path: "prediction.json"
 

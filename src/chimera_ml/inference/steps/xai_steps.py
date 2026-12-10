@@ -50,12 +50,10 @@ def intervene_batch(batch: Batch, modality: str, policy: str) -> Batch:
         return changed
 
     values = changed.inputs[modality]
-    if values.ndim == 2:
-        mask_shape = (values.shape[0],)
-    elif values.ndim == 3:
-        mask_shape = (values.shape[0], values.shape[1])
-    else:
-        raise ValueError(f"Expected [B, D] or [B, T, D], got {tuple(values.shape)}.")
+    if values.ndim < 2:
+        raise ValueError(f"Expected a batch-aligned tensor with at least 2 dimensions, got {tuple(values.shape)}.")
+
+    mask_shape = tuple(values.shape[:-1])
 
     changed_mask = False
     for masks in mask_maps:
@@ -166,6 +164,7 @@ def explain_batch(
         sample_ids = [str(sample_id) for sample_id in sample_ids]
     else:
         sample_ids = [f"batch-{batch_index}-{index}" for index in range(batch_size)]
+
     explanations = [
         {
             "sample_id": sample_ids[index],
@@ -319,6 +318,7 @@ class XAIStep:
     score_fn: ScoreFunction | None = None
     output_mask: str | Callable[[nn.Module, ModelOutput], torch.Tensor] | None = None
     ablation_policy: str = "remove"
+    output_metadata: dict[str, dict[str, str]] | None = None
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
         callback = getattr(self.step, "on_prediction", None)
@@ -370,6 +370,7 @@ class XAIStep:
                 "ablation_policy": self.ablation_policy,
                 "modalities": used_modalities,
                 "samples": samples,
+                **({"output_metadata": deepcopy(self.output_metadata)} if self.output_metadata is not None else {}),
             },
         )
         return result

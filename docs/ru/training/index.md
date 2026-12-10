@@ -9,6 +9,10 @@ Dataset -> DataModule -> DataLoader -> Collate -> Batch -> Model
                            \-> Scheduler
 ```
 
+## Взаимодействие компонентов при обучении и валидации
+
+[![Взаимодействие компонентов при обучении и валидации](../assets/architecture/training-validation.png)](../assets/architecture/training-validation.pdf)
+
 ## Порядок работы
 
 1. Датасет плагина читает образцы с входами модальностей, целевыми значениями и метаданными.

@@ -8,6 +8,7 @@ class MyDataModule:
         context.set("data.feature_dim", 256)
         context.set("data.num_classes", 3)
 
+
 def my_model(*, context=None):
     return MyModel(
         input_dim=context.get("data.feature_dim"),

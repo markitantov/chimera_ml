@@ -1,5 +1,7 @@
 # Affective states recognition
 
+This example requires Chimera ML 0.4.0 or later.
+
 ## Task and project
 
 This plugin predicts seven emotions and three sentiments from audio, video, and
@@ -10,8 +12,8 @@ separately and emits the predictions artifact described below.
 ## Install and prepare data
 
 ~~~bash
-python -m pip install -e .
-python -m pip install -e examples/affective_states_recognition
+python -m pip install chimera-ml
+python -m pip install -e ./examples/affective_states_recognition
 chimera-ml plugins list
 chimera-ml registry list --type datamodules
 chimera-ml registry list --type inference_steps
@@ -39,27 +41,27 @@ The shipped inference.yaml is a parallel DAG. These are its actual
 dependencies:
 
 ~~~text
-extract_audio_step
+affective_states_recognition_extract_audio_step
         |
         v
-vad_step
+affective_states_recognition_vad_step
         |
         v
-build_segments_step
+affective_states_recognition_build_segments_step
         |
         v
-transcribe_segments_step    resolve_checkpoints_step
+affective_states_recognition_transcribe_segments_step    resolve_checkpoints_step
         |                            |
         +------------+---------------+
                      |
                      v
-             face_detection_step
+             affective_states_recognition_face_detection_step
                      |
                      v
-             extract_features_step
+             affective_states_recognition_extract_features_step
                      |
                      v
-                 fusion_step
+                 affective_states_recognition_fusion_step
                      |
                      v
          write_json_predictions_step
@@ -70,7 +72,7 @@ transcribe_segments_step    resolve_checkpoints_step
 
 Audio extraction and checkpoint resolution are independent root steps. In the
 configuration, face detection explicitly waits for both
-resolve_checkpoints_step and transcribe_segments_step. Subsequent steps follow
+resolve_checkpoints_step and affective_states_recognition_transcribe_segments_step. Subsequent steps follow
 their declared dependencies: feature extraction waits for face detection; fusion
 waits for feature extraction; the writer waits for fusion; printing waits for the
 writer. The implemented stages are audio
@@ -79,10 +81,11 @@ face detection, audio/video/text feature extraction, checkpoint-backed fusion,
 and JSON output.
 
 ~~~bash
-chimera-ml inference   --input examples/affective_states_recognition/samples/01_neutral_neutral_cmumosei.mp4   --output prediction.json   --config-path examples/affective_states_recognition/configs/inference.yaml   --work-dir runs/affective
+chimera-ml inference   --input examples/affective_states_recognition/samples/demo/07_neutral_neutral_cmumosei.mp4   --output prediction.json   --config-path examples/affective_states_recognition/configs/inference.yaml   --work-dir runs/affective
 ~~~
 
-The configured pipeline resolves emoaffectnet and lefsa into `model_cache`. Whisper and YOLO
+The configured pipeline resolves emoaffectnet and lefsa into
+`~/.cache/chimera_ml/checkpoints/`. Whisper and YOLO
 also need their external weights. CPU is supported but can be slow.
 
 ## Prediction artifact
@@ -149,8 +152,24 @@ object. Training outputs and inference output are separate workflows.
 
 ## XAI and limitations
 
-The example FusionStep performs its own model call and does not expose the
-on_prediction callback required by xai_step. XAI is therefore not enabled for
-this example. Use the generic XAI and custom inference-step guides when
-implementing a separate compatible step. External data, model weights, media
+The FusionStep exposes `on_prediction`, and the inference configuration wraps
+it with the existing `xai_step` using mask interventions for audio/video/text
+features. The `xai` artifact contains baseline scores and signed modality
+deltas; this is sensitivity analysis, not causal importance. See the generic
+XAI guide for the artifact contract. External data, model weights, media
 decoding, network access, and writable cache space remain prerequisites.
+
+## Studio
+
+For a first ready-model run, install this package editable with `python -m pip install -e ./examples/affective_states_recognition` from the clone and follow the [Studio Quick Start](../inference/studio.md#quick-start). No training corpus or training run is required for its supplied `inference.yaml`.
+
+The isolated package is `affective_states_recognition` and its entry point is `affective_states_recognition = affective_states_recognition.plugin:register`. Example inference keys use the `affective_states_recognition_` prefix. Update older YAML names, dependencies (`after`), and nested XAI step names. The model keys are unchanged. Both plugins can be installed together; see the [Studio guide](../inference/studio.md).
+
+The distribution name remains `chimera-ml-affective_states_recognition`. Reinstall the example after updating its sources. The package rename preserves checkpoint parameter names and existing pretrained weights; no inference YAML changes are required for this rename. The training wrapper is available as `python -m affective_states_recognition.train`.
+
+The installed package includes its inference YAML and automatically adds its task to `chimera-ml studio` from any directory. Git URL installation requires Git and an available release tag. Python 3.12 is recommended for ready examples. Every Studio inference creates a new temporary `work_dir`; checkpoints in the persistent cache are reused between runs when the URL and cache path are unchanged.
+
+```bash
+python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/affective_states_recognition"
+chimera-ml studio
+```

@@ -1,0 +1,340 @@
+{
+  "input": "examples/oragen/samples/demo/m_21.mp4",
+  "predictions": {
+    "gender": {
+      "label": "male",
+      "class_index": 1,
+      "probabilities": {
+        "female": 0.014642,
+        "male": 0.985357
+      }
+    },
+    "age": {
+      "value": 22.146267,
+      "unit": "years"
+    },
+    "num_windows": 2,
+    "windows": [
+      {
+        "index": 0,
+        "sample_id": "0",
+        "start_sec": 0.0,
+        "end_sec": 4.0,
+        "gender_probs": {
+          "female": 0.02632,
+          "male": 0.97368
+        },
+        "gender_pred_index": 1,
+        "gender_pred_label": "male",
+        "age_pred": 21.975971,
+        "num_faces": 4,
+        "num_frames": 4
+      },
+      {
+        "index": 1,
+        "sample_id": "1",
+        "start_sec": 2.0,
+        "end_sec": 4.16,
+        "gender_probs": {
+          "female": 0.002965,
+          "male": 0.997035
+        },
+        "gender_pred_index": 1,
+        "gender_pred_label": "male",
+        "age_pred": 22.316563,
+        "num_faces": 3,
+        "num_frames": 4
+      }
+    ],
+    "debug": {
+      "speech_segments_sec": [
+        {
+          "start_sec": 0.226,
+          "end_sec": 2.782
+        },
+        {
+          "start_sec": 2.946,
+          "end_sec": 4.16
+        }
+      ],
+      "selected_face_track": {
+        "mode": "best_face_per_frame",
+        "num_faces": 5
+      }
+    },
+    "output_metadata": {
+      "gender_probs.female": {
+        "task": "gender",
+        "label": "Female",
+        "class_id": "female",
+        "unit": "probability",
+        "semantics": "probability"
+      },
+      "gender_probs.male": {
+        "task": "gender",
+        "label": "Male",
+        "class_id": "male",
+        "unit": "probability",
+        "semantics": "probability"
+      },
+      "age_pred": {
+        "task": "age",
+        "label": "Age",
+        "unit": "years",
+        "semantics": "regression"
+      }
+    }
+  },
+  "xai": {
+    "ablation_policy": "mask",
+    "modalities": [
+      "audio",
+      "image"
+    ],
+    "samples": [
+      {
+        "sample_id": "0",
+        "baseline": [
+          -1.6716253757476807,
+          1.9391415119171143,
+          -1.2670671939849854
+        ],
+        "modalities": {
+          "audio": {
+            "status": "evaluated",
+            "reason": null,
+            "delta": [
+              -0.7017706632614136,
+              0.7240947484970093,
+              0.040679097175598145
+            ]
+          },
+          "image": {
+            "status": "evaluated",
+            "reason": null,
+            "delta": [
+              -1.5347535610198975,
+              1.9336086511611938,
+              -0.811710000038147
+            ]
+          }
+        },
+        "aux": {
+          "gen": [
+            -1.6716253757476807,
+            1.9391415119171143
+          ],
+          "age": -1.2670671939849854
+        }
+      },
+      {
+        "sample_id": "1",
+        "baseline": [
+          -2.7203803062438965,
+          3.0973970890045166,
+          -1.2473129034042358
+        ],
+        "modalities": {
+          "audio": {
+            "status": "evaluated",
+            "reason": null,
+            "delta": [
+              -1.8697510957717896,
+              1.995619535446167,
+              -0.04623377323150635
+            ]
+          },
+          "image": {
+            "status": "evaluated",
+            "reason": null,
+            "delta": [
+              -1.132767915725708,
+              1.53678297996521,
+              -0.6119505167007446
+            ]
+          }
+        },
+        "aux": {
+          "gen": [
+            -2.7203803062438965,
+            3.0973970890045166
+          ],
+          "age": -1.2473129034042358
+        }
+      }
+    ],
+    "output_metadata": {
+      "0": {
+        "task": "gender",
+        "label": "Female",
+        "class_id": "female",
+        "unit": "logits",
+        "semantics": "logit"
+      },
+      "1": {
+        "task": "gender",
+        "label": "Male",
+        "class_id": "male",
+        "unit": "logits",
+        "semantics": "logit"
+      },
+      "2": {
+        "task": "age",
+        "label": "Age · before sigmoid × 100",
+        "unit": "pre-sigmoid age score",
+        "semantics": "pre_sigmoid_regression"
+      }
+    }
+  },
+  "xai_timeline": {
+    "audio": {
+      "0": [
+        {
+          "start": 0.0,
+          "end": 4.0,
+          "value": -0.7017706632614136,
+          "sample_id": "0"
+        },
+        {
+          "start": 2.0,
+          "end": 4.16,
+          "value": -1.8697510957717896,
+          "sample_id": "1"
+        }
+      ],
+      "1": [
+        {
+          "start": 0.0,
+          "end": 4.0,
+          "value": 0.7240947484970093,
+          "sample_id": "0"
+        },
+        {
+          "start": 2.0,
+          "end": 4.16,
+          "value": 1.995619535446167,
+          "sample_id": "1"
+        }
+      ],
+      "2": [
+        {
+          "start": 0.0,
+          "end": 4.0,
+          "value": 0.040679097175598145,
+          "sample_id": "0"
+        },
+        {
+          "start": 2.0,
+          "end": 4.16,
+          "value": -0.04623377323150635,
+          "sample_id": "1"
+        }
+      ]
+    },
+    "image": {
+      "0": [
+        {
+          "start": 0.0,
+          "end": 4.0,
+          "value": -1.5347535610198975,
+          "sample_id": "0"
+        },
+        {
+          "start": 2.0,
+          "end": 4.16,
+          "value": -1.132767915725708,
+          "sample_id": "1"
+        }
+      ],
+      "1": [
+        {
+          "start": 0.0,
+          "end": 4.0,
+          "value": 1.9336086511611938,
+          "sample_id": "0"
+        },
+        {
+          "start": 2.0,
+          "end": 4.16,
+          "value": 1.53678297996521,
+          "sample_id": "1"
+        }
+      ],
+      "2": [
+        {
+          "start": 0.0,
+          "end": 4.0,
+          "value": -0.811710000038147,
+          "sample_id": "0"
+        },
+        {
+          "start": 2.0,
+          "end": 4.16,
+          "value": -0.6119505167007446,
+          "sample_id": "1"
+        }
+      ]
+    }
+  },
+  "xai_sample_ranges": {
+    "0": [
+      [
+        0.0,
+        4.0
+      ]
+    ],
+    "1": [
+      [
+        2.0,
+        4.16
+      ]
+    ]
+  },
+  "timeline": {
+    "fusion": {
+      "gender_probs.female": [
+        {
+          "start": 0.0,
+          "end": 4.0,
+          "value": 0.02632,
+          "probability": false
+        },
+        {
+          "start": 2.0,
+          "end": 4.16,
+          "value": 0.002965,
+          "probability": false
+        }
+      ],
+      "gender_probs.male": [
+        {
+          "start": 0.0,
+          "end": 4.0,
+          "value": 0.97368,
+          "probability": false
+        },
+        {
+          "start": 2.0,
+          "end": 4.16,
+          "value": 0.997035,
+          "probability": false
+        }
+      ],
+      "age_pred": [
+        {
+          "start": 0.0,
+          "end": 4.0,
+          "value": 21.975971,
+          "probability": false
+        },
+        {
+          "start": 2.0,
+          "end": 4.16,
+          "value": 22.316563,
+          "probability": false
+        }
+      ]
+    }
+  },
+  "timeline_duration": 4.12
+}

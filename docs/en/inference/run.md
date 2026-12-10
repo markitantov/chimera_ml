@@ -2,6 +2,8 @@
 
 This guide uses a generic plugin prediction step shape. The core output steps are executable after a prediction step has published `predictions`; task-specific preparation and prediction are supplied by your application or plugin.
 
+See [Inference and XAI Component Interaction](pipeline.md#inference-and-xai-component-interaction) for the component flow.
+
 ## 1. Install the runtime and required components
 
 ```bash
@@ -64,7 +66,7 @@ The supported options are:
 - `--input/-i`: required input file path. The CLI checks that it exists.
 - `--config-path/-c`: required inference YAML path.
 - `--output/-o`: optional JSON path. In sequential mode it creates or overrides `write_json_predictions_step`; in parallel mode that step must already be declared with dependencies.
-- `--device`: optional `auto`, `cpu`, or `cuda`; the default comes from `runtime.device`, whose default is `auto`.
+- `--device`: optional `auto`, `cpu`, `cuda`, or `mps`. The default comes from `runtime.device`, whose default is `auto`. Auto tries CUDA, MPS, then CPU.
 - `--work-dir`: optional working directory for caches and intermediates. Without it, the CLI creates a temporary `chimera-inference-*` directory.
 
 The JSON writer produces:
@@ -76,7 +78,7 @@ The JSON writer produces:
 }
 ```
 
-The exact prediction object is owned by the plugin step. The core writer does not add confidence calibration, labels, or task metadata. `print_json_predictions_step` prints the same shape without writing a file.
+The exact prediction object is owned by the plugin step. The core writer does not add confidence calibration, labels, or task metadata. `print_json_predictions_step` prints the same shape without writing a file. Without `--output`, the CLI preserves the YAML output settings. If `write_json_predictions_step` has no `params.output_path`, it replaces the input suffix with `.json` in either pipeline mode.
 
 ## Temporary versus persistent work directories
 

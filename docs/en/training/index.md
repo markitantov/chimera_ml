@@ -9,6 +9,10 @@ Dataset -> DataModule -> DataLoader -> Collate -> Batch -> Model
                            \-> Scheduler
 ```
 
+## Training and Validation Component Interaction
+
+[![Training and Validation Component Interaction](../assets/architecture/training-validation.png)](../assets/architecture/training-validation.pdf)
+
 ## Ordered workflow
 
 1. A plugin dataset reads one sample with one or more modality inputs, optional targets, and metadata.

@@ -217,3 +217,50 @@ def test_raav_sums_independent_context_corrections_before_normalization():
     text = model(text_batch).aux["context_delta"]
 
     assert torch.allclose(both, audio + text)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"frame_modalities": ()}, "frame_modalities must not be empty"),
+        ({"context_modalities": ()}, "context_modalities must not be empty"),
+        ({"context_modalities": ("unknown",)}, "must be present in input_dims"),
+        ({"context_modalities": ("frame",)}, "must not overlap"),
+        ({"shared_dim": 0}, "shared_dim must be positive"),
+        ({"output_dim": 0}, "output_dim must be positive"),
+        ({"num_heads": 0}, "num_heads must be positive"),
+        ({"gate_hidden": 0}, "gate_hidden must be positive"),
+    ],
+)
+def test_raav_rejects_invalid_configuration(overrides, message):
+    params = {
+        "input_dims": {"frame": 2, "context": 2},
+        "shared_dim": 4,
+        "output_dim": 2,
+        "frame_modalities": ("frame",),
+        "context_modalities": ("context",),
+    }
+    with pytest.raises(ValueError, match=message):
+        RAAVFusionModel(**(params | overrides))
+
+
+@pytest.mark.parametrize(("modality", "width"), [("behavior", 5), ("audio", 6)])
+def test_raav_rejects_incompatible_frame_or_context_batch_size(modality, width):
+    model = make_model()
+    inputs = {"face": torch.ones(2, 3, 4), modality: torch.ones(1, 3, width)}
+    with pytest.raises(ValueError, match=f"Modality '{modality}' has an incompatible batch dimension"):
+        model(Batch(inputs=inputs, targets=None))
+
+
+def test_raav_handles_empty_frame_sequence_and_nondivisible_head_request():
+    model = RAAVFusionModel(
+        input_dims={"frame": 2, "context": 2},
+        shared_dim=5,
+        output_dim=2,
+        frame_modalities=("frame",),
+        context_modalities=("context",),
+        num_heads=4,
+    ).eval()
+    result = model(Batch(inputs={"frame": torch.zeros(2, 0, 2), "context": torch.ones(2, 3, 2)}, targets=None))
+    assert result.preds.shape == (2, 0, 2)
+    assert torch.isfinite(result.aux["fused"]).all()

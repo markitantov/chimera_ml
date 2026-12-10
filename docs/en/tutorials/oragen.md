@@ -1,5 +1,7 @@
 # ORAGEN
 
+This example requires Chimera ML 0.4.0 or later.
+
 ## Task and architecture
 
 ORAGEN demonstrates audio-visual gender recognition and age estimation with occlusion-robust multimodal fusion. Audio and multimodal training/evaluation are separate workflows. The shipped video inference uses the plugin model agender_multimodal_model_v3, not a core built-in fusion model.
@@ -9,14 +11,14 @@ Fusion returns gender logits followed by one age logit. Inference applies softma
 ## Install and inspect
 
 ~~~bash
-python -m pip install -e .
-python -m pip install -e examples/oragen
+python -m pip install chimera-ml
+python -m pip install -e ./examples/oragen
 chimera-ml plugins list
 chimera-ml registry list --type inference_steps
 chimera-ml registry list --type models
 ~~~
 
-The plugin entry point is oragen = chimera_plugin:register. Relevant files are configs/audio_{train,test}.yaml, configs/multimodal_{train,test}.yaml, configs/inference.yaml, scripts/export_inference_checkpoint.py, and the audio/, fusion/, common/, and inference/ source packages.
+The plugin entry point is oragen = oragen.plugin:register. Relevant files are configs/audio_{train,test}.yaml, configs/multimodal_{train,test}.yaml, configs/inference.yaml, scripts/export_inference_checkpoint.py, and the audio/, fusion/, common/, and inference/ packages under `src/oragen/`.
 
 Inference uses torchcodec or the plugin ffmpeg fallback, Silero VAD, Ultralytics YOLO, and remote/local Hugging Face weights. The first run needs network access unless all weights are cached.
 
@@ -46,27 +48,34 @@ Expected artifacts are logs, checkpoints, grouped metrics, optional confusion fi
 
 ## Video inference
 
-The shipped config is sequential:
+The shipped config is a parallel-capable DAG:
 
-    input video -> extract_audio_step -> vad_step -> resolve_checkpoints_step
-      -> face_detection_step -> build_windows_step -> extract_features_step
-      -> fusion_step -> aggregate_windows_step -> print_json_predictions_step
+    input video -> {oragen_extract_audio_step, resolve_checkpoints_step}
+      -> {oragen_vad_step, oragen_face_detection_step} -> oragen_build_windows_step
+      -> {oragen_extract_audio_features_step, oragen_extract_image_features_step}
+      -> xai_step(oragen_fusion_step) -> oragen_aggregate_windows_step -> print_json_predictions_step
 
 Run it with shipped media:
 
 ~~~bash
 chimera-ml inference \
-  --input examples/oragen/samples/f_25.mp4 \
-  --output prediction.json \
+  --input examples/oragen/samples/demo/f_25.mp4 \
   --config-path examples/oragen/configs/inference.yaml \
   --work-dir runs/oragen
 ~~~
 
-`resolve_checkpoints_step` uses its default `cache_dir: checkpoints`, resolved relative to `--work-dir`, so this command caches audio, image, and fusion weights under `runs/oragen/checkpoints/`. YOLO resolves `yolo26n.pt` separately. CPU is a fallback when CUDA is unavailable. A representative final object uses `gender` (`label`, `class_index`, `probabilities`), `age` (`value`), `num_windows`, `windows` (`index`, `start_sec`, `end_sec`, gender fields, `age_pred`, `num_faces`, `num_frames`), and `debug`. No windows produces null `gender`/`age`, `num_windows` 0, `windows` [], and status `no_predictions`. Probabilities are softmax probabilities and age is a scaled sigmoid output, not calibrated uncertainty.
+The canonical parallel configuration prints the JSON envelope to stdout. To
+use `--output`, provide a copy of the configuration with an explicit
+`write_json_predictions_step` after `oragen_aggregate_windows_step`.
+
+`resolve_checkpoints_step` uses the persistent `cache_dir:
+~/.cache/chimera_ml/checkpoints`, so audio, image, and fusion weights can be
+reused across runs independently of the temporary Studio `work_dir`. YOLO
+resolves `yolo26n.pt` separately. CPU is a fallback when CUDA is unavailable. A representative final object uses `gender` (`label`, `class_index`, `probabilities`), `age` (`value`), `num_windows`, `windows` (`index`, `start_sec`, `end_sec`, gender fields, `age_pred`, `num_faces`, `num_frames`), and `debug`. No windows produces null `gender`/`age`, `num_windows` 0, `windows` [], and status `no_predictions`. Probabilities are softmax probabilities and age is a scaled sigmoid output, not calibrated uncertainty.
 
 ## XAI and troubleshooting
 
-ORAGEN fusion_step does not expose the on_prediction callback required by xai_step, so XAI is not enabled by default. Use the [XAI guide](../user-guide/xai.md) and [custom inference steps](../inference/custom-steps.md) for the generic mechanism. Common failures are missing plugin/cache/checkpoints, torchcodec/ffmpeg, invalid media, no face/speech, and unwritable work-dir.
+The shipped YAML enables `xai_step` with `ablation_policy: mask` around `oragen_fusion_step`. Gender explanations use logits; age explanations use the pre-sigmoid age score, not years. See [Studio](../inference/studio.md) for temporal overlap and explicit sample IDs.
 
 
 ## Prediction artifact and JSON envelope
@@ -126,3 +135,18 @@ The built-in JSON writer wraps this artifact as
 {"input": "path/to/video.mp4", "predictions": {the artifact above}}. With no
 windows the predictions artifact is {"gender": null, "age": null,
 "num_windows": 0, "windows": [], "status": "no_predictions"}.
+
+## Studio
+
+For a first ready-model run, install this package editable with `python -m pip install -e ./examples/oragen` from the clone and follow the [Studio Quick Start](../inference/studio.md#quick-start). No training corpus or training run is required for its supplied `inference.yaml`.
+
+The isolated package is `oragen` and its entry point is `oragen = oragen.plugin:register`. Example inference keys use the `oragen_` prefix. Update older YAML names, dependencies (`after`), and nested XAI step names. The model keys are unchanged. Both plugins can be installed together; see the [Studio guide](../inference/studio.md).
+
+The distribution name remains `chimera-ml-oragen`. Reinstall the example after updating its sources. The package rename preserves checkpoint parameter names and existing pretrained weights; no inference YAML changes are required for this rename. The training wrapper is available as `python -m oragen.train`.
+
+The installed package includes its inference YAML and automatically adds its task to `chimera-ml studio` from any directory. Git URL installation requires Git and an available release tag. Python 3.12 is recommended for ready examples. Every Studio inference creates a new temporary `work_dir`; checkpoints in the persistent cache are reused between runs when the URL and cache path are unchanged.
+
+```bash
+python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/oragen"
+chimera-ml studio
+```

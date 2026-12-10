@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+import pytest
 import yaml
 
 from chimera_ml.core.config import ExperimentConfig
@@ -151,3 +152,84 @@ def test_optuna_sweep_suggests_overrides_and_records_best_trial(monkeypatch, tmp
         "params": {"optimizer.params.lr": 0.01},
         "target_epoch": 4,
     }
+
+
+def test_grid_sweep_validates_trial_and_parameter_shapes():
+    with pytest.raises(ValueError, match="either"):
+        GridSweep._overrides_from_config({"trials": [{}], "parameters": {"x": [1]}})
+    with pytest.raises(TypeError, match="trials"):
+        GridSweep._overrides_from_config({"trials": "invalid"})
+    with pytest.raises(TypeError, match="trial #1"):
+        GridSweep._overrides_from_config({"trials": ["invalid"]})
+    with pytest.raises(TypeError, match="parameters"):
+        GridSweep._overrides_from_config({})
+    with pytest.raises(TypeError, match="non-empty list"):
+        GridSweep._overrides_from_config({"parameters": {"x": 1}})
+    with pytest.raises(ValueError, match="at least one"):
+        GridSweep._overrides_from_config({"parameters": {"x": []}})
+
+    assert GridSweep._overrides_from_config({"trials": [{"x": 1}, {"x": 2}]}) == [{"x": 1}, {"x": 2}]
+
+
+@pytest.mark.parametrize(
+    ("spec", "pattern"),
+    [
+        ({"type": "float", "low": 0, "high": 1, "step": 0.1, "log": True}, "both"),
+        ({"type": "int", "low": 1, "high": 3, "step": 0}, ">= 1"),
+        ({"type": "int", "low": 1, "high": 3, "step": 2, "log": True}, "step != 1"),
+        ({"type": "categorical", "choices": []}, "non-empty"),
+        ({"type": "unknown"}, "Unsupported"),
+    ],
+)
+def test_optuna_sweep_rejects_invalid_parameter_specs(spec, pattern):
+    sweep = OptunaSweep(
+        base_cfg=_base_config(),
+        sweep_cfg=ExperimentConfig({"parameters": {"x": {"type": "float", "low": 0, "high": 1}}}),
+        experiment_name="exp",
+        sweep_name="invalid",
+        timezone="UTC",
+        max_trials=1,
+    )
+
+    with pytest.raises((TypeError, ValueError), match=pattern):
+        sweep._suggest_value(_TrialStub(), "x", spec)
+
+
+def test_optuna_sweep_validates_constructor_and_import(monkeypatch):
+    with pytest.raises(ValueError, match="explicit"):
+        OptunaSweep(
+            base_cfg=_base_config(),
+            sweep_cfg=ExperimentConfig({"trials": [{}], "parameters": {"x": {"choices": [1]}}}),
+            experiment_name="exp",
+            sweep_name="invalid",
+            timezone="UTC",
+            max_trials=None,
+        )
+
+    with pytest.raises(TypeError, match="non-empty"):
+        OptunaSweep(
+            base_cfg=_base_config(),
+            sweep_cfg=ExperimentConfig({"parameters": {}}),
+            experiment_name="exp",
+            sweep_name="invalid",
+            timezone="UTC",
+            max_trials=None,
+        )
+
+    sweep = OptunaSweep(
+        base_cfg=_base_config(),
+        sweep_cfg=ExperimentConfig({"parameters": {"x": {"choices": [1]}}}),
+        experiment_name="exp",
+        sweep_name="invalid",
+        timezone="UTC",
+        max_trials=None,
+    )
+    original_import = __import__
+    monkeypatch.setattr(
+        "builtins.__import__",
+        lambda name, *args, **kwargs: (
+            (_ for _ in ()).throw(ModuleNotFoundError()) if name == "optuna" else original_import(name, *args, **kwargs)
+        ),
+    )
+    with pytest.raises(ModuleNotFoundError, match="optuna"):
+        sweep._import_optuna()

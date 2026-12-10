@@ -1,39 +1,60 @@
 pipeline:
   name: "oragen_inference"
-  parallel: false
+  parallel: true
 
 steps:
-  - name: "extract_audio_step"
+  - name: "oragen_extract_audio_step"
     params:
       sample_rate: 16000
 
-  - name: "vad_step"
+  - name: "oragen_vad_step"
+    after: ["oragen_extract_audio_step"]
 
   - name: "resolve_checkpoints_step"
     params:
+      cache_dir: "~/.cache/chimera_ml/checkpoints"
       checkpoints:
         audio: "https://huggingface.co/markitantov/ORAGEN/resolve/main/audio_model.pt"
         image: "https://huggingface.co/markitantov/ORAGEN/resolve/main/image_model.pt"
         fusion: "https://huggingface.co/markitantov/ORAGEN/resolve/main/multimodal_model.pt"
 
-  - name: "face_detection_step"
+  - name: "oragen_face_detection_step"
+    after: ["resolve_checkpoints_step"]
     params:
       model: "yolo26n.pt"
       fps: 1.0
 
-  - name: "build_windows_step"
+  - name: "oragen_build_windows_step"
+    after: ["oragen_vad_step", "oragen_face_detection_step"]
     params:
       win_max_length: 4
       win_shift: 2
       win_min_length: 1
 
-  - name: "extract_features_step"
+  - name: "oragen_extract_audio_features_step"
+    after: ["oragen_build_windows_step", "resolve_checkpoints_step"]
     params:
       gender_class_names: ["female", "male"]
-      age_scale: 100.0
 
-  - name: "fusion_step"
+  - name: "oragen_extract_image_features_step"
+    after: ["oragen_build_windows_step", "resolve_checkpoints_step"]
 
-  - name: "aggregate_windows_step"
+  - name: "xai_step"
+    after: ["oragen_extract_audio_features_step", "oragen_extract_image_features_step"]
+    params:
+      ablation_policy: "mask"
+      output_metadata:
+        "0": {task: "gender", label: "Female", class_id: "female", unit: "logits", semantics: "logit"}
+        "1": {task: "gender", label: "Male", class_id: "male", unit: "logits", semantics: "logit"}
+        "2": {task: "age", label: "Age · before sigmoid × 100", unit: "pre-sigmoid age score", semantics: "pre_sigmoid_regression"}
+      modalities: ["audio", "image"]
+      step:
+        name: "oragen_fusion_step"
+        params:
+          age_scale: 100.0
+
+  - name: "oragen_aggregate_windows_step"
+    after: ["xai_step"]
 
   - name: "print_json_predictions_step"
+    after: ["oragen_aggregate_windows_step"]

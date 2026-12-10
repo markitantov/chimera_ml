@@ -10,6 +10,7 @@ from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.core.types import ModelOutput
 from chimera_ml.inference import InferenceContext
 
+
 @dataclass
 class ToyPredictionStep:
     value: float = 3.0
@@ -21,6 +22,7 @@ class ToyPredictionStep:
             output = ModelOutput(preds=x * 2.0)
         ctx.set_artifact("predictions", output.preds.cpu().tolist())
         return ctx
+
 
 @INFERENCE_STEPS.register("toy_prediction_step")
 def toy_prediction_step(**params):
@@ -44,9 +46,11 @@ from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.core.types import ModelOutput
 from chimera_ml.inference import InferenceConfig, InferenceContext, build_inference_pipeline
 
+
 class ToyModel(nn.Module):
     def forward(self, batch: Batch) -> ModelOutput:
         return ModelOutput(preds=batch.inputs["x"] * 2.0)
+
 
 @dataclass
 class ToyPredictionStep:
@@ -64,20 +68,24 @@ class ToyPredictionStep:
         ctx.set_artifact("predictions", output.preds.detach().cpu().tolist())
         return ctx
 
+
 @INFERENCE_STEPS.register("toy_prediction_step")
 def toy_prediction_step(**params):
     return ToyPredictionStep(**params)
 
+
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
     output = root / "prediction.json"
-    config = InferenceConfig({
-        "pipeline": {"name": "toy-demo"},
-        "steps": [
-            {"name": "toy_prediction_step", "params": {"value": 3.0}},
-            {"name": "write_json_predictions_step", "params": {"output_path": str(output)}},
-        ],
-    })
+    config = InferenceConfig(
+        {
+            "pipeline": {"name": "toy-demo"},
+            "steps": [
+                {"name": "toy_prediction_step", "params": {"value": 3.0}},
+                {"name": "write_json_predictions_step", "params": {"output_path": str(output)}},
+            ],
+        }
+    )
     context = InferenceContext(root / "input.bin", root, "cpu", config.raw)
     build_inference_pipeline(config).run(context)
     assert context.predictions == [[6.0]]
@@ -95,6 +103,7 @@ my_inference_plugin = "my_inference_plugin:register"
 
 ```python
 from . import steps
+
 
 def register():
     return None

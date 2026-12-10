@@ -13,7 +13,7 @@ TFSFusionModel выполняет иерархическое двунаправ�
 
 ## Конструктор
 
-~~~python
+~~~text
 TFSFusionModel(
     input_dims: dict[str, int],
     shared_dim: int,

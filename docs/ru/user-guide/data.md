@@ -14,7 +14,7 @@
         "audio": torch.Tensor,  # [T_audio, D_audio] или [D_audio]
         "video": torch.Tensor,  # [T_video, D_video] или [D_video]
     },
-    "targets": torch.Tensor,     # [2] или [T_target, 2]
+    "targets": torch.Tensor,  # [2] или [T_target, 2]
     "meta": {"id": "sample-001"},
 }
 ```
@@ -78,10 +78,12 @@ import torch
 from chimera_ml.data.multimodal_sequence_collate import MultimodalSequenceCollate
 
 collate = MultimodalSequenceCollate(pad_sequences=True, pad_value=0.0)
-batch = collate([
-    {"inputs": {"audio": torch.ones(2, 4), "video": torch.ones(3, 6)}, "targets": torch.tensor([1, 0])},
-    {"inputs": {"audio": torch.ones(1, 4)}, "targets": torch.tensor([0, 1]), "meta": {"id": "s2"}},
-])
+batch = collate(
+    [
+        {"inputs": {"audio": torch.ones(2, 4), "video": torch.ones(3, 6)}, "targets": torch.tensor([1, 0])},
+        {"inputs": {"audio": torch.ones(1, 4)}, "targets": torch.tensor([0, 1]), "meta": {"id": "s2"}},
+    ]
+)
 assert batch.inputs["audio"].shape == (2, 2, 4)
 assert batch.inputs["video"].shape == (2, 3, 6)
 assert batch.get_masks("audio_temporal_mask").shape == (2, 2)

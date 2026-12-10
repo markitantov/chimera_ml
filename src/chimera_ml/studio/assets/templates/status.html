@@ -1,0 +1,15 @@
+<div class="studio-status" id="studio-status" data-phase="{{ phase }}"{% if phase == "running" %} data-progress-revision="{{ revision }}" data-config-index="{{ config_index }}"{% endif %}>
+  <p role="status"><span data-i18n="{{ key }}">{{ label }}</span>{% if progress %}<span class="studio-active-step" data-active-steps='{{ progress.active_steps | tojson }}' data-completed="{{ progress.completed }}" data-total="{{ progress.total }}"></span>{% endif %}{% if reason %}<span class="studio-status-reason"{% if reason_key %} data-i18n="{{ reason_key }}"{% endif %}>{{ reason }}</span>{% endif %}</p>
+  {% if error or diagnostics %}
+  <details class="studio-status-details">
+    <summary aria-label="Details" data-i18n-aria-label="help.details" title="Details" data-i18n-title="help.details">ⓘ</summary>
+    <div class="studio-status-body">
+      {% if error %}<pre>{{ error }}</pre>{% endif %}
+      {% if diagnostics %}
+      <strong data-i18n="help.task_discovery_diagnostics">Task discovery diagnostics</strong>
+      <pre>{{ diagnostics | join('\n\n') }}</pre>
+      {% endif %}
+    </div>
+  </details>
+  {% endif %}
+</div>

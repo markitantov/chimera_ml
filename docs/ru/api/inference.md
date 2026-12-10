@@ -29,7 +29,19 @@
 режиме независимые узлы могут выполняться одновременно; конфликтующие записи
 отклоняются, если граф зависимостей не задаёт порядок перезаписи.
 
+В `InferencePipeline.run()` можно передать `threading.Event` через параметр
+`cancel_event`. После получения сигнала планировщик перестаёт запускать новые
+узлы и отменяет ещё не начатые задачи. Уже выполняющиеся шаги, включая последний,
+могут завершиться. Конвейер дожидается рабочих потоков и оставляет исходные
+артефакты без изменений. При отмене он выдаёт `InferenceCancelledError`.
+Если выполняющийся шаг завершается с ошибкой во время отмены, передаётся
+исключение этого шага. Без `cancel_event` вызов работает как прежде.
+
 ::: chimera_ml.inference.pipeline.InferencePipeline
+
+::: chimera_ml.inference.pipeline.InferenceProgress
+
+::: chimera_ml.inference.pipeline.InferenceCancelledError
 
 ## Функции построения и вспомогательные функции
 
@@ -77,3 +89,29 @@ JSON записывают или печатают артефакт `predictions`
 ::: chimera_ml.inference.steps.output_steps.PrintJsonPredictionsStep
 
 ::: chimera_ml.inference.steps.output_steps.print_json_predictions_step
+
+
+## Контракт плагина Ambivalence Recognition
+
+Отдельный пример регистрирует `ambivalence_recognition_fusion_model` с аргументом
+`checkpoint_path`. `inference.fusion.FusionModel.forward(Batch)` возвращает
+`ModelOutput.preds` формы `[B, 2]` в порядке Absence, Presence. Входы — статистики
+и внутренние logits формы `[B, 4*D+2]` под ключами `face`, `scene`, `audio`, `text`.
+Канонические `<modality>_mask` имеют форму `[B]`.
+`ambivalence_recognition_fusion_step` предоставляет `on_prediction(model, batch, output)`
+для встроенного XAI. См. [описание примера](../user-guide/inference.md#ambivalence-recognition).
+
+
+## Объявления Studio {#studio-declarations}
+
+См. [разработку плагинов](../extending/plugins.md#studio-plugin-configuration).
+
+::: chimera_ml.studio.config.StudioConfig
+
+::: chimera_ml.studio.config.TaskSpec
+
+::: chimera_ml.studio.config.TaskType
+
+::: chimera_ml.studio.config.ModalitySpec
+
+::: chimera_ml.studio.config.SampleSpec

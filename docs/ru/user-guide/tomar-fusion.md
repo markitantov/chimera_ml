@@ -9,7 +9,7 @@ TOMARFusionModel использует одну модальность как о�
 
 ## Конструктор
 
-~~~python
+~~~text
 TOMARFusionModel(
     input_dims: dict[str, int],
     shared_dim: int,

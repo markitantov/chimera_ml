@@ -6,6 +6,35 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
+### Added
+
+- Optional Chimera ML Studio for video inference with installed plugins. Studio supports uploads, webcam recording, animated Overview and Analysis navigation, raw and aggregated predictions, modality XAI, a waveform, synchronized playback, zoom, pan, and Frame Preview.
+- TOMAR-based Ambivalence Recognition example with published checkpoints and a packaged inference configuration.
+- Optional pipeline progress callbacks report active DAG nodes and successfully merged steps. Studio displays progress and diagnostics for unavailable configurations and failed inference.
+- ORAGEN and Affective States Recognition ship five demo videos each with JPEG previews and localized accessible card labels. Studio loads a video on selection and starts inference on request.
+- Typed Studio plugin declarations support localized task, class, modality, and step labels alongside legacy declarations.
+- English and Russian documentation and component-interaction diagrams cover Studio, inference, XAI, examples, and plugin packaging.
+- Inference can select Apple MPS in the CLI and Studio. Auto tries CUDA, MPS, then CPU.
+
+### Changed
+
+- ORAGEN, Affective States Recognition, and Ambivalence Recognition require Chimera ML 0.4.0 or later and install their inference dependencies by default.
+- ORAGEN, Affective States Recognition, and VA Estimation now use separate Python namespaces. Distribution names and training, model, and other component registry keys stay the same. Custom inference YAML for ORAGEN and Affective States Recognition must use the task-specific step keys and follow the updated packaged configurations for feature extraction and fusion.
+- ORAGEN runs audio and image feature extraction as separate pipeline steps that can execute in parallel. ORAGEN and Affective States Recognition use the shared `xai_step` for fusion and modality explanations.
+- TOMAR inference defaults to Whisper large-v3-turbo and a face sampling limit of 500 frames. Whisper large-v3 and unlimited face sampling remain configurable. The example resolves published checkpoints from immutable Hugging Face revision `587a5795b8381eaa496ea06aaeb5c51bb8844690`.
+- Checkpoint resolution reuses a persistent cache and protects concurrent downloads. Studio cleans temporary inference work directories. ORAGEN and Affective States Recognition can fall back to FFmpeg for audio extraction.
+- Declared support for Python 3.12–3.14 and aligned dependency ranges. CI covers MLflow 2 and 3 compatibility, cross-platform installation, and installed examples.
+- Studio stops scheduling inference steps when its browser session disconnects. Active steps finish before another run can start.
+
+### Fixed
+
+- Studio keeps recorded and uploaded video in sync with playback, preserves selections during navigation, and drops results from superseded inputs.
+- Ambivalence Recognition uses one semantic task for final predictions, timeline probabilities, and XAI. Studio shows segment controls for applicable data.
+- Studio sends only the data used by its views and distinguishes XAI modalities and independent regression outputs.
+- Corrected multidimensional XAI mask handling and package namespace and plugin registration conflicts when examples are installed together.
+
 ## [0.3.2] - 2026-11-27
 
 ### Added

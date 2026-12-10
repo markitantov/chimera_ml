@@ -1,6 +1,8 @@
 # Explainable AI step
 
 The XAI step measures local prediction sensitivity to excluding one modality.
+
+See [Inference and XAI Component Interaction](../inference/pipeline.md#inference-and-xai-component-interaction) for its place in the pipeline.
 For a selected score h, it computes
 
     delta_m = h(f(x_S)) - h(f(x_(S without m))).
@@ -53,8 +55,9 @@ output_mask are Python callables and cannot be written as YAML values.
 
 remove deletes the selected input and its relevant masks. mask preserves the
 input and clears existing relevant masks; if none exists, it creates a false
-canonical modality mask. Both policies perform actual exclusion. There is no
-zero-value intervention.
+canonical modality mask. The effect depends on the model honoring those masks. Feature masking measures
+sensitivity; it is not proof of causal removal of a real-world modality. There
+is no zero-value intervention.
 
 ## Artifact
 
@@ -92,3 +95,9 @@ weights, frame masks, context attention, compression attention, and context
 corrections. TOMAR exposes residual weights and corrections. These values
 describe the internal fusion process; XAI does not relabel them as causal
 importance.
+
+## Studio output metadata
+
+`baseline` is the original selected score; `delta = baseline - intervened_score`. `evaluated` means the comparison ran, `already_missing` means the modality was unavailable already, and `unsupported` means the model rejected the intervention (see `reason`). Missing deltas are not zeros.
+
+Optional `output_metadata` in `xai_step.params` maps flattened output keys to `task`, `label`, `unit`, and `semantics`. It labels scores without transforming them. XAI compares `ModelOutput.preds` by default: logits are not probabilities, and a pre-sigmoid regression score is not its postprocessed physical value. Set explicit `Batch.meta["sample_ids"]` and matching timed `sample_id` records for temporal XAI. See [Studio](../inference/studio.md) for the artifact contract and display aggregation.

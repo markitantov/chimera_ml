@@ -19,3 +19,23 @@ same process-wide registry objects.
 The model boundary is explicit: a dataloader yields `Batch`, a model accepts
 `Batch` and returns `ModelOutput`, losses consume both, and metrics update from
 both. This keeps a plugin independent of the CLI's command implementation.
+
+## Component interaction diagrams
+
+### Training and Validation Component Interaction
+
+[![Training and Validation Component Interaction](../assets/architecture/training-validation.png)](../assets/architecture/training-validation.pdf)
+
+### Inference and XAI Component Interaction
+
+[![Inference and XAI Component Interaction](../assets/architecture/inference-xai.png)](../assets/architecture/inference-xai.pdf)
+
+The diagrams are conceptual component interactions, not exact call traces. In a
+parallel inference DAG, every node receives a copy of the artifacts and only
+artifacts explicitly written through `set_artifact` are merged. An `XAIStep`
+wraps a prediction step, temporarily installs its collector as `on_prediction`,
+and restores the original callback; the prediction step calls that callback
+after its model forward pass. Its remove and mask policies alter the selected
+modality for the intervention.
+`ModelOutput.aux` is model-specific, and the JSON writer exports predictions
+rather than every XAI artifact. Held-out evaluation is a separate workflow.

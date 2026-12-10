@@ -155,3 +155,33 @@ def test_positional_encoding_validates_sequence_length():
     assert encoding(torch.zeros(2, 3, 4)).shape == (2, 3, 4)
     with pytest.raises(ValueError, match="max_len 3"):
         encoding(torch.zeros(2, 4, 4))
+
+
+@pytest.mark.parametrize("key", ["shared_dim", "output_dim", "max_position_length"])
+def test_tfs_rejects_nonpositive_dimensions(key):
+    params = {"input_dims": {"left": 2, "right": 2}, "shared_dim": 4, "output_dim": 1, "max_position_length": 16}
+    with pytest.raises(ValueError, match=f"{key} must be positive"):
+        TFSFusionModel(**(params | {key: 0}))
+
+
+@pytest.mark.parametrize(
+    ("groups", "message"),
+    [
+        ([], "at least one non-empty group"),
+        ([[("left",)]], "Invalid directed pair"),
+        ([[("left", "missing")]], "Invalid directed pair"),
+    ],
+)
+def test_tfs_rejects_incomplete_directed_pair_configuration(groups, message):
+    with pytest.raises(ValueError, match=message):
+        TFSFusionModel({"left": 2, "right": 2}, 4, 1, groups=groups)
+
+
+def test_tfs_retains_one_available_group_when_other_modality_is_missing():
+    model = TFSFusionModel(
+        {"left": 2, "right": 2, "extra": 2}, 4, 1, groups=[[("left", "right")], [("extra", "left")]]
+    ).eval()
+    inputs = {"left": torch.ones(2, 3, 2), "right": torch.ones(2, 2, 2)}
+    result = model(Batch(inputs=inputs, targets=None))
+    assert result.preds.shape == (2, 1)
+    assert torch.isfinite(result.preds).all()

@@ -30,6 +30,7 @@ nav:
   - Инференс:
       - Обзор: user-guide/inference.md
       - Запуск инференса: inference/run.md
+      - Studio: inference/studio.md
       - Конфигурация конвейера: inference/pipeline.md
       - Встроенные шаги инференса: inference/built-in-steps.md
       - Пользовательские шаги предсказания: inference/custom-steps.md
@@ -64,6 +65,7 @@ nav:
       - Оценка VA: tutorials/va-estimation.md
       - ORAGEN: tutorials/oragen.md
       - Распознавание аффективных состояний: tutorials/affective-states-recognition.md
+      - Распознавание амбивалентности: tutorials/ambivalence-recognition.md
   - Расширение:
       - Обзор: extending/index.md
       - Реестры: extending/registries.md
@@ -95,6 +97,5 @@ nav:
       - Тестирование: development/testing.md
       - Документация: development/documentation.md
       - Журнал изменений: releases/changelog.md
-      - Руководство по миграции: releases/migration.md
       - Выпуск релиза: development/releasing.md
       - Релизы: releases/index.md

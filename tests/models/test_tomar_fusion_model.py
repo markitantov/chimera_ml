@@ -230,3 +230,28 @@ def test_tomar_empty_anchor_preserves_explicit_error():
 
     with pytest.raises(ValueError, match="Anchor modality 'text' is unavailable"):
         model(batch)
+
+
+@pytest.mark.parametrize("key", ["shared_dim", "output_dim", "gate_hidden"])
+def test_tomar_rejects_nonpositive_dimensions(key):
+    params = {"input_dims": {"anchor": 2}, "anchor_modality": "anchor", "shared_dim": 4, "output_dim": 1}
+    with pytest.raises(ValueError, match=f"{key} must be positive"):
+        TOMARFusionModel(**(params | {key: 0}))
+
+
+@pytest.mark.parametrize(
+    ("inputs", "message"),
+    [
+        ({"anchor": torch.zeros(2, 3)}, "Feature 'anchor' has width 3, expected 2"),
+        ({"anchor": torch.zeros(2, 2), "extra": torch.zeros(2, 3)}, "Feature 'extra' has width 3, expected 2"),
+        (
+            {"anchor": torch.zeros(2, 2), "extra": torch.zeros(1, 2)},
+            "Modality 'extra' has an incompatible batch dimension",
+        ),
+    ],
+    ids=["anchor-width", "extra-width", "extra-batch-size"],
+)
+def test_tomar_rejects_incompatible_inputs(inputs, message):
+    model = TOMARFusionModel({"anchor": 2, "extra": 2}, shared_dim=4, anchor_modality="anchor", output_dim=1)
+    with pytest.raises(ValueError, match=message):
+        model(Batch(inputs=inputs, targets=None))

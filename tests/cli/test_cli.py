@@ -835,7 +835,8 @@ def test_cli_eval_uses_weights_only_when_loading_checkpoint(monkeypatch):
     assert seen_kwargs.get("weights_only") is True
 
 
-def test_cli_inference_builds_pipeline_and_runs(monkeypatch, tmp_path, capsys):
+@pytest.mark.parametrize("device", ["cpu", "mps"])
+def test_cli_inference_builds_pipeline_and_runs(monkeypatch, tmp_path, capsys, device):
     seen: dict[str, object] = {}
     input_path = tmp_path / "video.mp4"
     input_path.write_bytes(b"")
@@ -853,7 +854,7 @@ def test_cli_inference_builds_pipeline_and_runs(monkeypatch, tmp_path, capsys):
         classmethod(lambda cls, _: cls({"pipeline": {"name": "demo_inference"}, "steps": []})),
     )
     monkeypatch.setattr(cli, "build_inference_pipeline", lambda cfg: _PipelineStub())
-    monkeypatch.setattr(cli, "resolve_inference_device", lambda _: "cpu")
+    monkeypatch.setattr(cli.torch.backends.mps, "is_available", lambda: True)
 
     output_path = tmp_path / "out.json"
     work_dir = tmp_path / "work"
@@ -861,19 +862,40 @@ def test_cli_inference_builds_pipeline_and_runs(monkeypatch, tmp_path, capsys):
         input_path=str(input_path),
         output_path=str(output_path),
         config_path="inference.yaml",
-        device="auto",
+        device=device,
         work_dir=str(work_dir),
     )
 
     ctx = seen["ctx"]
     assert ctx.input_path == input_path
     assert ctx.work_dir == work_dir
-    assert ctx.device == "cpu"
+    assert ctx.device == device
     assert ctx.config["steps"][-1] == {
         "name": "write_json_predictions_step",
         "params": {"output_path": str(output_path)},
     }
     assert "Step 'write_json_predictions_step' not found; creating one" in capsys.readouterr().out
+
+
+def test_cli_inference_reports_unavailable_mps(tmp_path, monkeypatch, capsys):
+    input_path = tmp_path / "input.mp4"
+    input_path.touch()
+    config_path = tmp_path / "inference.yaml"
+    config_path.write_text("steps: []\n", encoding="utf-8")
+    work_dir = tmp_path / "work"
+    monkeypatch.setattr(cli.torch.backends.mps, "is_available", lambda: False)
+    with pytest.raises(typer.Exit) as error:
+        cli.inference(
+            input_path=str(input_path),
+            output_path=None,
+            config_path=str(config_path),
+            device="mps",
+            work_dir=str(work_dir),
+        )
+
+    assert error.value.exit_code == 1
+    assert "MPS is not available" in capsys.readouterr().err
+    assert not work_dir.exists()
 
 
 def test_cli_inference_overrides_write_json_path(monkeypatch, tmp_path, capsys):
@@ -1186,3 +1208,75 @@ def test_doctor_prints_registry_and_plugin_counts(monkeypatch, capsys):
     assert "registries:" in out
     assert "- models: 1" in out
     assert "plugins/chimera_ml.plugins: 1 discovered" in out
+
+
+@pytest.mark.parametrize(
+    "arguments, expected_paths, expected_options",
+    [
+        ([], None, {"search_root": "examples", "host": None, "port": None, "share": False}),
+        (
+            [
+                "-c",
+                "first.yaml",
+                "--config-path",
+                "second.yaml",
+                "--search-root",
+                "local",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "7861",
+                "--share",
+            ],
+            ["first.yaml", "second.yaml"],
+            {"search_root": "local", "host": "127.0.0.1", "port": 7861, "share": True},
+        ),
+    ],
+)
+def test_studio_cli_preserves_discovery_defaults_and_explicit_options(
+    monkeypatch, arguments, expected_paths, expected_options
+):
+    from typer.testing import CliRunner
+
+    from chimera_ml.studio import app as studio_app
+
+    calls = []
+    monkeypatch.setattr(studio_app, "launch_studio", lambda paths, **options: calls.append((paths, options)))
+    result = CliRunner().invoke(cli.app, ["studio", *arguments])
+    assert result.exit_code == 0, result.output
+    assert calls == [(expected_paths, expected_options)]
+
+
+def test_cli_registry_list_without_filter_reports_names_and_counts(monkeypatch, capsys):
+    monkeypatch.setattr(
+        cli,
+        "_available_registries",
+        lambda: {"models": _RegistryStub(["tiny_model"]), "inference_steps": _RegistryStub(["tiny_step"])},
+    )
+    cli.registry_list(kind=None)
+    out = capsys.readouterr().out
+    assert "inference_steps (1):\n- tiny_step" in out
+    assert "models (1):\n- tiny_model" in out
+
+
+def test_cli_inference_reports_missing_media_before_building_pipeline(tmp_path, monkeypatch, capsys):
+    cfg = tmp_path / "inference.yaml"
+    cfg.write_text("steps: [{name: print_json_predictions_step}]")
+    monkeypatch.setattr(cli, "build_inference_pipeline", lambda *_: pytest.fail("No input file to run"))
+    source = tmp_path / "missing.mp4"
+    with pytest.raises(typer.Exit) as exc:
+        cli.inference(input_path=str(source), config_path=str(cfg), output_path=None, device="cpu", work_dir=None)
+
+    assert exc.value.exit_code == 1
+    assert f"File not found: {source}" in capsys.readouterr().out
+
+
+def test_cli_doctor_reports_cuda_device_count_when_available(monkeypatch, capsys):
+    monkeypatch.setattr(cli.torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(cli.torch.cuda, "device_count", lambda: 2)
+    monkeypatch.setattr(cli.torch.backends.mps, "is_available", lambda: True)
+    cli.doctor(plugin_group="chimera_ml.plugins")
+    output = capsys.readouterr().out
+    assert "cuda_available: True" in output
+    assert "cuda_device_count: 2" in output
+    assert "mps_available: True" in output

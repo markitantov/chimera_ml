@@ -8,6 +8,7 @@ from torch import nn
 from chimera_ml.core import Batch, MODELS, ModelOutput
 from chimera_ml.models import BaseModel
 
+
 class LinearFeaturesModel(BaseModel):
     def __init__(self, input_dim: int, output_dim: int = 1):
         super().__init__()
@@ -19,6 +20,7 @@ class LinearFeaturesModel(BaseModel):
         if x is None or x.ndim != 2 or x.shape[-1] != self.input_dim:
             raise ValueError("features must have shape [B, configured_input_dim]")
         return ModelOutput(preds=self.head(x))
+
 
 @MODELS.register("linear_features_model")
 def linear_features_model(input_dim: int, output_dim: int = 1):

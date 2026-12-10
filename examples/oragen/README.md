@@ -1,5 +1,13 @@
 # ORAGEN Example Plugin
 
+This example requires Chimera ML 0.4.0 or later.
+
+The inference integration uses `configs/inference.yaml` and `src/oragen/plugin.py`. The package exposes `oragen.plugin:register` and `oragen.plugin:get_studio_config` through the Chimera ML plugin entry points.
+
+The package includes five existing demonstration clips and matching JPEG frames. Open **Demo videos** in Studio after installation. To update the gallery, place the video and its matching JPEG (same stem) in `samples/demo/`. Keep the selection to five pairs.
+
+The selection uses existing showcase clips introduced in commit `c5eeb12`. The [ORAGEN project page](https://smil-spcras.github.io/ORAGEN/) describes the research. Individual upstream clip sources and license identifiers are not recorded in this repository. The project owner approved packaging these existing clips with this example. The filenames are historical identifiers.
+
 This directory contains an example plugin package for `chimera-ml` based on
 the ORAGEN approach from the original project:
 
@@ -19,8 +27,10 @@ This `chimera-ml` example provides:
 - registry-driven video inference pipeline (`inference.yaml`),
 - registry components loaded via entry point `chimera_ml.plugins`.
 
-Code lives in `src/`, training configs in `configs/`, the inference config in
-`configs/inference.yaml`, and the helper export script in `scripts/`.
+Code lives in `src/oragen/`, training configs in `configs/`, the inference config in
+`configs/inference.yaml`, and the helper export script in `scripts/`. The Python package is
+`oragen`; its plugin entry point is `oragen = oragen.plugin:register`. The
+distribution name remains `chimera-ml-oragen`.
 
 Registered components:
 
@@ -33,21 +43,24 @@ Registered components:
 - metrics: `age_mae_metric`, `age_pcc_metric`,
   `gender_prf_macro_metric`, `mask_uar_metric`
 - callback: `grouping_callback`
-- inference steps: `extract_audio_step`, `vad_step`, `face_detection_step`,
-  `build_windows_step`, `extract_features_step`, `fusion_step`,
-  `aggregate_windows_step`
+- inference steps: `oragen_extract_audio_step`, `oragen_vad_step`, `oragen_face_detection_step`,
+  `oragen_build_windows_step`, `oragen_extract_audio_features_step`,
+  `oragen_extract_image_features_step`, `oragen_fusion_step`,
+  `oragen_aggregate_windows_step`
 - built-in inference output steps used by the config:
   `print_json_predictions_step`, `write_json_predictions_step`
 
-Packaging note: `setuptools` discovers all packages under `src`
-automatically.
+Packaging note: `setuptools` discovers the `oragen` package and its subpackages
+under `src`.
 
 ## 1) Install
+
+For the no-training Studio path, follow the [Studio Quick Start](../../docs/en/inference/studio.md#quick-start).
 
 From repository root:
 
 ```bash
-pip install -e examples/oragen
+python -m pip install -e ./examples/oragen
 ```
 
 Alternative with Poetry:
@@ -107,9 +120,12 @@ Inference from video:
 ```bash
 chimera-ml inference \
   --input video.mp4 \
-  --output out.json \
   --config-path examples/oragen/configs/inference.yaml
 ```
+
+The canonical parallel configuration prints the JSON envelope to stdout. To
+write a file with `--output`, use a copy of the configuration that explicitly
+adds `write_json_predictions_step` after `oragen_aggregate_windows_step`.
 
 The ready-to-run inference config expects:
 
@@ -117,7 +133,8 @@ The ready-to-run inference config expects:
 - Python dependencies from `examples/oragen/pyproject.toml` installed
 - either a working `torchcodec` runtime for your platform, or `ffmpeg` available as a fallback
 - network access for the first checkpoint download, or already cached/local ORAGEN checkpoints
-- enough writable space in the inference work directory for `model_cache/`
+- enough writable space in `~/.cache/chimera_ml/checkpoints/` (or an explicitly
+  configured cache directory)
 
 Current inference flow:
 
@@ -127,7 +144,7 @@ Current inference flow:
 - detect the best face on each sampled frame with `YOLO("yolo26n.pt")`
 - build fixed `4s` windows
 - resolve ORAGEN audio/image/fusion checkpoints with `resolve_checkpoints_step`
-- extract audio and image features
+- extract audio and image features in independent DAG branches
 - run `agender_multimodal_model_v3`
 - aggregate window predictions for the whole video
 
@@ -137,32 +154,44 @@ artifact before downstream steps run:
 ```yaml
 - name: "resolve_checkpoints_step"
   params:
-    cache_dir: "model_cache"
+    cache_dir: "~/.cache/chimera_ml/checkpoints"
     checkpoints:
       audio: "https://huggingface.co/markitantov/ORAGEN/resolve/main/audio_model.pt"
       image: "https://huggingface.co/markitantov/ORAGEN/resolve/main/image_model.pt"
       fusion: "https://huggingface.co/markitantov/ORAGEN/resolve/main/multimodal_model.pt"
 
-- name: "extract_features_step"
+- name: "oragen_extract_audio_features_step"
+  after: ["oragen_build_windows_step", "resolve_checkpoints_step"]
   params:
-    audio_checkpoint_key: "audio"
-    image_checkpoint_key: "image"
+    gender_class_names: ["female", "male"]
 
-- name: "fusion_step"
+- name: "oragen_extract_image_features_step"
+  after: ["oragen_build_windows_step", "resolve_checkpoints_step"]
+
+- name: "oragen_fusion_step"
+  after: ["oragen_extract_audio_features_step", "oragen_extract_image_features_step"]
   params:
-    checkpoint_key: "fusion"
+    gender_class_names: ["female", "male"]
+    age_scale: 100.0
 ```
 
 On the first run, `resolve_checkpoints_step` prints where each checkpoint is
-downloaded and stores it under `<work_dir>/model_cache/`. Later runs reuse the
-resolved local file from the same cache directory.
+downloaded and stores it under `~/.cache/chimera_ml/checkpoints/`. Files can be
+reused across runs because this is independent of the per-run `work_dir`. Studio
+deletes that temporary `work_dir` after each successful or failed inference,
+while the persistent checkpoint cache remains. The cache is a disk cache for
+downloaded files; it is separate from model objects loaded into memory. A
+concurrent download may issue more than one HTTP request, but each writer uses
+its own temporary file and atomically publishes a complete result. Set
+`force_download: true` to replace a cached file explicitly. The resolver does
+not detect remote content changes when the URL is unchanged.
 
 If a checkpoint key is missing from `artifacts["checkpoints"]`, or the resolved
 path is not a file, inference now fails early with a direct message from the
 step that requested it.
 
-`yolo26n.pt` is still resolved separately by Ultralytics. In this ORAGEN config,
-that ends up under the same inference work-directory `model_cache/` area.
+`yolo26n.pt` is still resolved separately by Ultralytics and may use its own
+model cache.
 
 DAG inference:
 
@@ -172,7 +201,10 @@ list of steps. For that, annotate steps with:
 - each step still has the same shape as before: `name` plus optional `params`
 - set `pipeline.parallel: true` to switch the whole inference config into DAG mode
 - without `pipeline.parallel: true`, steps still run sequentially in config order
-- `after`: which earlier steps must finish before this one starts in DAG mode
+- `after`: which earlier steps must finish before this one starts in DAG mode.
+  The canonical pipeline runs audio and image feature extraction concurrently
+  after the shared windows and checkpoint stages; Fusion joins records by
+  explicit window index.
 
 By default, a DAG node is identified by its step `name`. If the same step name
 is reused multiple times in one DAG, assign explicit `id` values only to those
@@ -267,4 +299,27 @@ BibTeX:
   doi = {10.1016/j.eswa.2025.127473},
   url = {https://doi.org/10.1016/j.eswa.2025.127473}
 }
+```
+
+## Package isolation
+
+The Python package is `oragen`. Both example plugins can be installed
+in the same environment. Example-owned inference registry keys now start with
+`oragen_`; use the updated `configs/inference.yaml` or add that prefix
+to the example step names and `after` references in older custom YAML files,
+including the nested fusion step inside `xai_step`. Built-in steps such as
+`xai_step` and model registry keys are unchanged. Reinstall an older editable
+installation after updating the source tree.
+
+The distribution name remains `chimera-ml-oragen`. The shorter Python package
+name does not change checkpoint parameter names or require new pretrained weights.
+The training wrapper can be invoked with `python -m oragen.train`.
+When building a wheel from an existing checkout, remove the example’s generated
+`build/` directory first so stale package files are not included.
+
+The installed package includes its inference YAML and automatically adds its task to `chimera-ml studio` from any directory. Git URL installation requires Git and an available release tag. Python 3.12 is recommended for ready examples. Every Studio inference creates a new temporary `work_dir`; checkpoints in the persistent cache are reused between runs when the URL and cache path are unchanged.
+
+```bash
+python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/oragen"
+chimera-ml studio
 ```

@@ -1,5 +1,7 @@
 # Распознавание аффективных состояний
 
+Для этого примера требуется Chimera ML 0.4.0 или новее.
+
 ## Задача и проект
 
 
@@ -12,8 +14,8 @@
 ## Установка и подготовка данных
 
 ~~~bash
-python -m pip install -e .
-python -m pip install -e examples/affective_states_recognition
+python -m pip install chimera-ml
+python -m pip install -e ./examples/affective_states_recognition
 chimera-ml plugins list
 chimera-ml registry list --type datamodules
 chimera-ml registry list --type inference_steps
@@ -39,27 +41,27 @@ chimera-ml eval --config-path examples/affective_states_recognition/configs/mult
 Поставляемый `inference.yaml` использует параллельный DAG со следующими зависимостями:
 
 ~~~text
-extract_audio_step
+affective_states_recognition_extract_audio_step
         |
         v
-vad_step
+affective_states_recognition_vad_step
         |
         v
-build_segments_step
+affective_states_recognition_build_segments_step
         |
         v
-transcribe_segments_step    resolve_checkpoints_step
+affective_states_recognition_transcribe_segments_step    resolve_checkpoints_step
         |                            |
         +------------+---------------+
                      |
                      v
-             face_detection_step
+             affective_states_recognition_face_detection_step
                      |
                      v
-             extract_features_step
+             affective_states_recognition_extract_features_step
                      |
                      v
-                 fusion_step
+                 affective_states_recognition_fusion_step
                      |
                      v
          write_json_predictions_step
@@ -70,7 +72,7 @@ transcribe_segments_step    resolve_checkpoints_step
 
 Извлечение аудио и разрешение контрольных точек — независимые корневые шаги.
 В конфигурации обнаружение лиц зависит одновременно от
-`resolve_checkpoints_step` и `transcribe_segments_step`. Последующие шаги
+`resolve_checkpoints_step` и `affective_states_recognition_transcribe_segments_step`. Последующие шаги
 следуют объявленным зависимостям: извлечение признаков зависит от обнаружения
 лиц; слияние — от признаков; средство записи — от слияния; печать — от средства
 записи. Фактические этапы: декодирование аудио, Silero VAD, построение
@@ -79,10 +81,11 @@ transcribe_segments_step    resolve_checkpoints_step
 вывод JSON.
 
 ~~~bash
-chimera-ml inference   --input examples/affective_states_recognition/samples/01_neutral_neutral_cmumosei.mp4   --output prediction.json   --config-path examples/affective_states_recognition/configs/inference.yaml   --work-dir runs/affective
+chimera-ml inference   --input examples/affective_states_recognition/samples/demo/07_neutral_neutral_cmumosei.mp4   --output prediction.json   --config-path examples/affective_states_recognition/configs/inference.yaml   --work-dir runs/affective
 ~~~
 
-Настроенный конвейер кэширует `emoaffectnet` и `lefsa` в `model_cache`; Whisper и YOLO требуют
+Настроенный конвейер кэширует `emoaffectnet` и `lefsa` в
+`~/.cache/chimera_ml/checkpoints/`; Whisper и YOLO требуют
 внешние веса. CPU поддерживается, но выполнение может быть медленным.
 
 ## Артефакт предсказаний
@@ -150,7 +153,19 @@ chimera-ml inference   --input examples/affective_states_recognition/samples/01_
 
 ## XAI и ограничения
 
-`FusionStep` не предоставляет `on_prediction`, необходимый для `xai_step`, поэтому XAI для этого примера не включён по умолчанию. Для отдельного
-совместимого шага используйте общее руководство по XAI и пользовательские шаги
-инференса. Внешние данные и веса модели, декодирование медиа, сетевой доступ и
-доступный для записи кэш остаются обязательными предварительными условиями.
+`FusionStep` предоставляет `on_prediction`, а конфигурация инференса оборачивает его существующим `xai_step` с mask-интервенциями для audio/video/text features. В артефакте `xai` доступны baseline и signed delta по модальностям; это sensitivity analysis, а не причинная важность. Внешние данные и веса модели, декодирование медиа, сетевой доступ и доступный для записи кэш остаются обязательными предварительными условиями.
+
+## Studio
+
+Для первого запуска готовой модели установите пакет в editable-режиме из клона командой `python -m pip install -e ./examples/affective_states_recognition` и следуйте [Быстрому старту Studio](../inference/studio.md). Поставляемый `inference.yaml` не требует тренировочного корпуса или запуска обучения.
+
+Изолированный пакет — `affective_states_recognition`, entry point — `affective_states_recognition = affective_states_recognition.plugin:register`. Inference keys примера имеют префикс `affective_states_recognition_`. Обновите старые YAML names, зависимости (`after`) и вложенные XAI steps. Model keys не изменены. Оба плагина можно установить совместно; см. [руководство Studio](../inference/studio.md).
+
+Имя distribution остаётся `chimera-ml-affective_states_recognition`. После обновления исходников переустановите пример. Переименование пакета сохраняет имена параметров и совместимость существующих pretrained checkpoints; изменять inference YAML для этого переименования не нужно. Обёртка обучения доступна через `python -m affective_states_recognition.train`.
+
+Установленный пакет поставляет inference YAML и автоматически добавляет задачу в `chimera-ml studio` из любого каталога. Установка по Git URL требует Git и доступного релизного тега. Python 3.12 рекомендуется для готовых примеров. Каждый inference Studio создаёт новый временный `work_dir`; checkpoints в постоянном кэше повторно используются между запусками, если URL и путь кэша не изменились.
+
+```bash
+python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/affective_states_recognition"
+chimera-ml studio
+```

@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12"]
+        python-version: ["3.12", "3.13", "3.14"]
 
     steps:
       - name: Checkout
@@ -29,7 +29,13 @@ jobs:
         run: pip install poetry
 
       - name: Install dependencies
-        run: poetry install --with dev,docs
+        run: poetry install --with dev,docs --extras studio
+
+      - name: Check installed dependencies
+        run: poetry run pip check
+
+      - name: Show resolved runtime versions
+        run: poetry run python -c "import mlflow, numpy, torch, pyarrow; print(\"python=\", __import__(\"sys\").version); print(\"torch=\", torch.__version__); print(\"numpy=\", numpy.__version__); print(\"mlflow=\", mlflow.__version__); print(\"pyarrow=\", pyarrow.__version__)"
 
       - name: Poetry Check
         run: poetry check
@@ -38,7 +44,36 @@ jobs:
         run: poetry run pre-commit run --all-files
 
       - name: Pytest
+        if: matrix.python-version != '3.12'
         run: poetry run pytest -q
+
+      - name: Install FFmpeg for branch coverage
+        if: matrix.python-version == '3.12'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Pytest and branch coverage gate
+        if: matrix.python-version == '3.12'
+        run: |
+          poetry run pytest --cov --cov-branch --cov-report=term-missing --cov-report=json:coverage.json
+          poetry run python - <<'PY'
+          import json
+          from pathlib import Path
+
+          totals = json.loads(Path("coverage.json").read_text(encoding="utf-8"))["totals"]
+          covered, total = totals["covered_branches"], totals["num_branches"]
+          print(f"Branch coverage: {covered}/{total} (required: at least 90%)")
+          if total <= 0 or covered * 100 < total * 90:
+              raise SystemExit("Branch coverage gate failed")
+          PY
+
+      - name: Ruff lint
+        run: poetry run ruff check .
+
+      - name: Ruff format
+        run: poetry run ruff format --check src tests
+
+      - name: Studio CLI
+        run: poetry run chimera-ml studio --help
 
       - name: Build documentation
         run: poetry run mkdocs build --strict --config-file mkdocs.en.yml
@@ -48,3 +83,181 @@ jobs:
 
       - name: Build package
         run: poetry build
+
+  dependency-modes:
+    name: ${{ matrix.mode }} / Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+        mode: ["minimum", "locked", "latest"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+      - name: Install direct dependencies
+        run: |
+          if [[ "${{ matrix.mode }}" == "locked" ]]; then
+            pip install poetry
+            poetry install --with dev --extras studio
+            echo "$(poetry env info --path)/bin" >> "$GITHUB_PATH"
+          else
+            if [[ "${{ matrix.python-version }}" == "3.13" ]]; then sklearn='scikit-learn>=1.5,<2'; elif [[ "${{ matrix.python-version }}" == "3.14" ]]; then sklearn='scikit-learn>=1.7,<2'; else sklearn='scikit-learn>=1.4,<2'; fi
+            uv pip install --system --only-binary :all: --resolution ${{ matrix.mode == 'minimum' && 'lowest-direct' || 'highest' }} -e '.[studio]' 'pytest>=8.2,<9' 'pytest-cov>=5,<6' "$sklearn"
+          fi
+      - name: Verify core-only installation
+        run: |
+          python -m venv /tmp/chimera-core
+          /tmp/chimera-core/bin/pip install .
+          /tmp/chimera-core/bin/pip check
+          /tmp/chimera-core/bin/python -c "import importlib.util; import chimera_ml; assert all(importlib.util.find_spec(module) is None for module in ('gradio', 'plotly'))"
+          /tmp/chimera-core/bin/chimera-ml --help
+      - name: Dependency check
+        run: python -m pip check
+      - name: Show resolved runtime versions
+        run: python -c "import mlflow, numpy, torch, pyarrow; print(\"python=\", __import__(\"sys\").version); print(\"torch=\", torch.__version__); print(\"numpy=\", numpy.__version__); print(\"mlflow=\", mlflow.__version__); print(\"pyarrow=\", pyarrow.__version__)"
+      - name: Pytest
+        run: pytest -q
+      - name: Studio CLI
+        run: chimera-ml studio --help
+
+  mlflow-3-compatibility:
+    name: MLflow 3 / Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+      - name: Install core with MLflow 3
+        run: |
+          uv pip install --system --only-binary :all: -e . 'mlflow>=3,<4' 'pytest>=8.2,<9'
+      - name: Check dependencies and versions
+        run: |
+          python -m pip check
+          python -c "import mlflow, pyarrow; print(\"python=\", __import__(\"sys\").version); print(\"mlflow=\", mlflow.__version__); print(\"pyarrow=\", pyarrow.__version__)"
+      - name: MLflow tests
+        run: pytest -q tests/logging tests/training/test_trainer_smoke.py
+
+  studio-browser:
+    name: Studio visual acceptance
+    runs-on: ubuntu-latest
+    env:
+      STUDIO_BROWSER_TESTS: "1"
+      STUDIO_SCREENSHOTS: artifacts/studio-screenshots
+      NO_PROXY: localhost,127.0.0.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Studio and browser tooling
+        run: |
+          pip install poetry
+          poetry install --with dev --extras studio
+          poetry run pip install playwright
+          poetry run playwright install --with-deps chromium
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Run current Studio browser acceptance
+        run: poetry run pytest tests/studio/test_browser.py -q
+      - name: Upload Studio browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-browser-acceptance
+          path: artifacts/studio-screenshots
+          retention-days: 30
+          if-no-files-found: error
+
+  platform-smoke:
+    name: ${{ matrix.os }} / Python 3.12 smoke
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install core and Studio
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[studio]" pytest
+      - name: Check installation and CLI
+        run: |
+          python -m pip check
+          chimera-ml doctor
+          chimera-ml studio --help
+          python -m pytest tests/cli -q
+      - name: Build wheel
+        run: python -m pip wheel --no-deps --wheel-dir dist .
+
+  platform-examples:
+    name: ${{ matrix.os }} / installed examples
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install FFmpeg (Ubuntu)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install FFmpeg (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - name: Install FFmpeg (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install ffmpeg -y --no-progress
+      - name: Install core and all example packages
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[studio]" ./examples/oragen ./examples/affective_states_recognition './examples/ambivalence_recognition' ./examples/va_estimation pytest
+      - name: Verify installed packages and lightweight integration
+        run: |
+          python -m pip check
+          chimera-ml plugins list
+          chimera-ml registry list --type inference_steps
+          python -m pytest tests/inference/test_oragen_dag.py tests/inference/test_ambivalence_dag.py tests/studio/test_inference.py -q
+      - name: Verify packaged configurations and demos outside checkout
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: python "$GITHUB_WORKSPACE/scripts/platform_examples_smoke.py"
+      - name: Install Chromium smoke tooling
+        if: runner.os != 'Linux'
+        run: |
+          python -m pip install playwright
+          playwright install chromium
+      - name: Open Studio in Chromium
+        if: runner.os != 'Linux'
+        run: python scripts/platform_studio_browser_smoke.py
+      - name: Report platform
+        run: python -c "import platform,sys; print(platform.platform()); print(platform.machine()); print(sys.version)"

@@ -2,6 +2,8 @@
 
 Проверка в `Trainer.fit` выполняется после каждой эпохи обучения и используется колбэками. Отдельная команда `eval` позволяет оценить сохранённую модель, не обновляет параметры оптимизатором и может запускаться с отдельной конфигурацией тестовой выборки.
 
+Схема [взаимодействия компонентов при обучении и валидации](../training/index.md) показывает проверку внутри цикла обучения; held-out evaluation остаётся отдельным процессом.
+
 ```bash
 chimera-ml eval   --config-path examples/va_estimation/configs/multimodal_test.yaml   --checkpoint-path logs/va_estimation_fusion/<run>/checkpoints/last.pt
 ```

@@ -8,18 +8,20 @@
 my-plugin/
 ├── pyproject.toml
 └── src/
-    ├── chimera_plugin.py
-    └── components.py
+    └── my_plugin/
+        ├── __init__.py
+        ├── my_plugin_plugin.py
+        └── components.py
 ~~~
 
 ~~~toml
 [project.entry-points."chimera_ml.plugins"]
-my_plugin = "chimera_plugin:register"
+my_plugin = "my_plugin.my_plugin_plugin:register"
 ~~~
 
 ~~~python
 def register():
-    import components
+    from my_plugin import components
 ~~~
 
 Функция построения регистрируется декоратором:
