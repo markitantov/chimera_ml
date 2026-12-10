@@ -6,7 +6,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
-## [0.4.0]
+## [0.4.0] - 2026-12-10
 
 ### Added
 
