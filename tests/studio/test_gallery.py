@@ -159,21 +159,33 @@ def test_selection_rejects_unregistered_ids_and_releases_packaged_file(gallery_c
     assert session["selection"] == (chosen, "second")
 
 
-def test_demo_selected_during_inference_uses_the_previous_run_status(gallery_callbacks):
+def test_demo_selected_during_inference_uses_the_previous_run_status(gallery_callbacks, monkeypatch):
     callbacks, session, _, gr = gallery_callbacks
     reset = callbacks["reset"]
     reset("working.mp4", "first", session)
-    session["running"] = True
-    selection = gr.EventData(None, {"sample_id": "demo", "order": 1})
-    selected, error = callbacks["select_sample"]("working.mp4", "first", session, selection)
-    assert not error
-    assert session["selection"] == ("working.mp4", "first")
-    revision = session["revision"]
-    outcomes = reset(selected, "first", session)
-    assert session["revision"] == revision + 1
-    assert session["selection"] == (selected, "first")
-    assert 'data-phase="previous_run"' in outcomes[2]
-    assert not outcomes[3]["interactive"]
+    release = Event()
+
+    def inference(*args, **kwargs):
+        assert release.wait(timeout=5)
+        return {"overview": "", "workspace": {}}
+
+    monkeypatch.setattr(app, "run_inference", inference)
+    running = callbacks["execute"]("working.mp4", "first", "cpu", session)
+    next(running)
+    try:
+        selection = gr.EventData(None, {"sample_id": "demo", "order": 1})
+        selected, error = callbacks["select_sample"]("working.mp4", "first", session, selection)
+        assert not error
+        assert session["selection"] == ("working.mp4", "first")
+        revision = session["revision"]
+        outcomes = reset(selected, "first", session)
+        assert session["revision"] == revision + 1
+        assert session["selection"] == (selected, "first")
+        assert 'data-phase="previous_run"' in outcomes[2]
+        assert not outcomes[3]["interactive"]
+    finally:
+        release.set()
+        list(running)
 
 
 def test_configuration_publishes_gallery_with_the_committed_selection(gallery_callbacks):

@@ -1,6 +1,7 @@
 """Session isolation and stale inference completion at the Gradio callback boundary."""
 
 import copy
+from threading import Event, Thread, current_thread
 
 import pytest
 
@@ -82,12 +83,27 @@ def test_unavailable_selection_cannot_start_inference(callbacks, input_path, con
 
 def test_running_session_rejects_duplicate_clicks(callbacks, monkeypatch):
     reset, execute, session, _ = callbacks
-    monkeypatch.setattr(app, "run_inference", lambda *args, **kwargs: {"overview": "Score: 42", "workspace": {}})
+    release = Event()
+    calls = []
+
+    def inference(*args, **kwargs):
+        calls.append(args[0])
+        assert release.wait(timeout=5)
+        return {"overview": "Score: 42", "workspace": {}}
+
+    monkeypatch.setattr(app, "run_inference", inference)
     reset("video-a", "first", session)
     running = execute("video-a", "first", "cpu", session)
     assert next(running)[3]["interactive"] is False
-    assert all(item == {"__type__": "update"} for item in next(execute("video-a", "first", "cpu", session)))
+    try:
+        (rejected,) = execute("video-a", "first", "cpu", session)
+        assert 'data-phase="previous_run"' in rejected[2]
+        assert rejected[3]["interactive"] is False
+    finally:
+        release.set()
+
     assert next(running)[3]["interactive"] is True
+    assert calls == ["video-a"]
 
 
 def test_current_failure_clears_previous_result_without_retaining_artifacts(callbacks, monkeypatch):
@@ -103,7 +119,7 @@ def test_current_failure_clears_previous_result_without_retaining_artifacts(call
     assert 'data-phase="error"' in output[2]
     assert output[3]["interactive"] is True
     assert output[0] == app.render_prediction_overview(None)
-    assert set(session) == {"revision", "selection", "waveform", "waveform_path", "running"}
+    assert set(session) == {"revision", "selection", "waveform", "waveform_path", "waiting_for_run"}
 
 
 def test_late_waveform_cannot_replace_newer_input(callbacks, monkeypatch):
@@ -155,8 +171,6 @@ def test_launch_forwards_explicit_bind_options_without_inventing_defaults(monkey
 
 
 def test_progress_streams_are_isolated_and_discard_pending_updates_on_reset(callbacks, monkeypatch):
-    from threading import Event
-
     from chimera_ml.inference import InferenceProgress
 
     reset, execute, first, _ = callbacks
@@ -173,16 +187,16 @@ def test_progress_streams_are_isolated_and_discard_pending_updates_on_reset(call
 
     monkeypatch.setattr(app, "run_inference", replay)
     first_run = execute("first-video", "first", "cpu", first)
-    second_run = execute("second-video", "first", "cpu", second)
     next(first_run)
-    next(second_run)
     try:
-        for run, name in ((first_run, "first-video"), (second_run, "second-video")):
-            progress = next(run)
-            assert progress[:2] == ({"__type__": "update"},) * 2
-            assert name in progress[2]
-            assert progress[3] == {"__type__": "update"}
-
+        progress = next(first_run)
+        assert progress[:2] == ({"__type__": "update"},) * 2
+        assert "first-video" in progress[2]
+        assert progress[3] == {"__type__": "update"}
+        (blocked,) = execute("second-video", "first", "cpu", second)
+        assert 'data-phase="previous_run"' in blocked[2]
+        assert blocked[3]["interactive"] is False
+        assert blocked[4]["active"] is True
         changed = reset(None, "first", first)
         assert 'data-phase="previous_run"' in changed[2]
     finally:
@@ -193,7 +207,40 @@ def test_progress_streams_are_isolated_and_discard_pending_updates_on_reset(call
     assert len(stale) == 1
     assert 'data-phase="waiting"' in stale[0][2]
     assert stale[0][3]["interactive"] is False
-    current = list(second_run)
-    assert len(current) == 2 and "late-step" in current[0][2]
-    assert current[1][0] == "second-video"
-    assert current[1][3]["interactive"] is True
+    current = list(execute("second-video", "first", "cpu", second))
+    assert len(current) == 4 and "second-video" in current[1][2] and "late-step" in current[2][2]
+    assert current[3][0] == "second-video"
+    assert current[3][3]["interactive"] is True
+
+
+def test_disconnected_iterator_releases_slot_only_when_worker_exits(callbacks, monkeypatch):
+    reset, execute, first, _ = callbacks
+    second = copy.deepcopy(first)
+    reset("first-video", "first", first)
+    reset("second-video", "first", second)
+    release = Event()
+    workers = []
+
+    def inference(*args, **kwargs):
+        workers.append(current_thread())
+        assert release.wait(timeout=5)
+        return {"overview": "Score: 42", "workspace": {}}
+
+    monkeypatch.setattr(app, "run_inference", inference)
+    running = execute("first-video", "first", "cpu", first)
+    next(running)
+    closer = Thread(target=running.close)
+    closer.start()
+    try:
+        closer.join(timeout=1)
+        assert not closer.is_alive()
+        (rejected,) = execute("second-video", "first", "cpu", second)
+        assert 'data-phase="previous_run"' in rejected[2]
+    finally:
+        release.set()
+        closer.join(timeout=5)
+
+    (worker,) = workers
+    worker.join(timeout=5)
+    assert not worker.is_alive()
+    assert 'data-phase="complete"' in list(execute("second-video", "first", "cpu", second))[-1][2]

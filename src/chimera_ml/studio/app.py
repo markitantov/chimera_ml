@@ -8,6 +8,7 @@ from pathlib import Path
 from queue import SimpleQueue
 from shutil import which
 from subprocess import SubprocessError
+from threading import Lock
 from typing import Any
 
 from chimera_ml.inference import InferenceProgress
@@ -90,9 +91,10 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         )
 
     initial_phase = "waiting" if choices else "error" if diagnostics else "unavailable"
+    inference_slot = Lock()
 
-    def selection_phase(session: dict[str, Any]) -> str:
-        if session["running"]:
+    def selection_phase(session: dict[str, Any], busy: bool) -> str:
+        if busy:
             return "previous_run"
 
         input_path, config_path = session["selection"]
@@ -110,9 +112,23 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             input_path
             and config_path in available
             and input_path == session["waveform_path"]
-            and not session["running"]
             and not session.get("sample_request")
         )
+
+    def run_controls(session: dict[str, Any]) -> tuple[Any, Any, Any]:
+        busy = inference_slot.locked()
+        session["waiting_for_run"] = busy
+        return (
+            render_status(selection_phase(session, busy)),
+            gr.update(interactive=not busy and can_run(session)),
+            gr.update(active=busy),
+        )
+
+    def refresh_run_controls(session: dict[str, Any]) -> tuple[Any, Any, Any]:
+        if not session["waiting_for_run"] or inference_slot.locked():
+            return gr.skip(), gr.skip(), gr.skip()
+
+        return run_controls(session)
 
     def reset(input_path: str | None, config_path: str | None, session: dict[str, Any]) -> tuple[Any, ...]:
         session.pop("sample_request", None)
@@ -124,7 +140,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             session["waveform_path"] = None
             waveform = extract_waveform(input_path) if input_path else empty_waveform
             if revision != session["revision"]:
-                return (gr.skip(),) * 4
+                return (gr.skip(),) * 5
 
             session["waveform"] = waveform
             session["waveform_path"] = input_path
@@ -132,8 +148,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         return (
             render_prediction_overview(None),
             render_workspace({}, session["waveform"], revision=revision),
-            render_status(selection_phase(session)),
-            gr.update(interactive=can_run(session)),
+            *run_controls(session),
         )
 
     def execute(
@@ -141,21 +156,26 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
     ) -> Iterator[tuple[Any, ...]]:
         revision = session["revision"]
         if (input_path, config_path) != session["selection"] or not can_run(session):
-            yield (gr.skip(),) * 4
+            yield (gr.skip(),) * 5
             return
 
-        session["running"] = True
+        if not inference_slot.acquire(blocking=False):
+            yield gr.skip(), gr.skip(), *run_controls(session)
+            return
+
+        session["waiting_for_run"] = False
+        task = None
         try:
             config_index = config_indexes[config_path]
-            yield (
-                gr.skip(),
-                gr.skip(),
-                render_status("running", revision=revision, config_index=config_index),
-                gr.update(interactive=False),
-            )
-            with ThreadPoolExecutor(max_workers=1, thread_name_prefix="studio-inference") as executor:
-                events: SimpleQueue[InferenceProgress | None] = SimpleQueue()
-                display_metadata = metadata.get(config_path, {})
+            events: SimpleQueue[InferenceProgress | None] = SimpleQueue()
+            display_metadata = metadata.get(config_path, {})
+
+            def inference_finished(_: Any) -> None:
+                inference_slot.release()
+                events.put(None)
+
+            executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="studio-inference")
+            try:
                 task = executor.submit(
                     run_inference,
                     input_path,
@@ -165,19 +185,32 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                     modalities=display_metadata.get("modalities", ()),
                     progress_callback=events.put,
                 )
-                task.add_done_callback(lambda _: events.put(None))
-                while (progress := events.get()) is not None:
-                    if revision != session["revision"]:
-                        break
+                task.add_done_callback(inference_finished)
+            finally:
+                # Gradio may close this iterator on its event loop after a disconnect.
+                # The worker owns the slot until it finishes, independently of the iterator.
+                executor.shutdown(wait=False)
 
-                    yield (
-                        gr.skip(),
-                        gr.skip(),
-                        render_status("running", progress=progress, revision=revision, config_index=config_index),
-                        gr.skip(),
-                    )
+            yield (
+                gr.skip(),
+                gr.skip(),
+                render_status("running", revision=revision, config_index=config_index),
+                gr.update(interactive=False),
+                gr.update(active=False),
+            )
+            while (progress := events.get()) is not None:
+                if revision != session["revision"]:
+                    break
 
-                result = task.result()
+                yield (
+                    gr.skip(),
+                    gr.skip(),
+                    render_status("running", progress=progress, revision=revision, config_index=config_index),
+                    gr.skip(),
+                    gr.skip(),
+                )
+
+            result = task.result()
             outputs = (
                 result["overview"],
                 render_workspace(
@@ -195,19 +228,22 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 render_prediction_overview(None),
                 render_workspace({}, session["waveform"], revision=revision),
                 render_status(
-                    "error", f"{type(exc).__name__}: {exc}", str(exc).split("\n", 1)[0] or type(exc).__name__
+                    "error",
+                    f"{type(exc).__name__}: {exc}",
+                    str(exc).split("\n", 1)[0] or type(exc).__name__,
                 ),
             )
         finally:
-            session["running"] = False
+            if task is None:
+                inference_slot.release()
 
         # A reset can replace the selection while inference runs.
-        button = gr.update(interactive=can_run(session))
+        status, button, timer = run_controls(session)
         if revision != session["revision"]:
-            yield gr.skip(), gr.skip(), render_status(selection_phase(session)), button
+            yield gr.skip(), gr.skip(), status, button, timer
             return
 
-        yield *outputs, button
+        yield *outputs[:2], status if session["waiting_for_run"] else outputs[2], button, timer
 
     def select_sample(
         input_path: str | None, config_path: str | None, session: dict[str, Any], event: gr.EventData
@@ -269,7 +305,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                 "selection": (None, initial_config),
                 "waveform": empty_waveform,
                 "waveform_path": None,
-                "running": False,
+                "waiting_for_run": False,
             }
         )
         with gr.Row(elem_classes="studio-topbar"):
@@ -399,7 +435,9 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
             gr.HTML(render_template("frame_preview.html", {}), elem_id="studio-frame-preview")
 
         gr.HTML(render_template("navigation.html", {}), elem_id="studio-footer")
-        outputs = [overview, timeline, status, run_button]
+        busy_timer = gr.Timer(value=0.5, active=False)
+        controls = [status, run_button, busy_timer]
+        outputs = [overview, timeline, *controls]
         selection_inputs = [video, config, session]
         video.change(reset, inputs=selection_inputs, outputs=outputs, queue=False, show_progress="hidden")
 
@@ -423,7 +461,15 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         else:
             config.change(reset, inputs=selection_inputs, outputs=outputs, queue=False, show_progress="hidden")
 
-        run_button.click(execute, inputs=[video, config, device, session], outputs=outputs, show_progress="hidden")
+        run_button.click(
+            execute,
+            inputs=[video, config, device, session],
+            outputs=outputs,
+            concurrency_limit=None,
+            show_progress="hidden",
+        )
+        busy_timer.tick(refresh_run_controls, inputs=[session], outputs=controls, queue=False, show_progress="hidden")
+        demo.load(run_controls, inputs=[session], outputs=controls, queue=False, show_progress="hidden")
         demo.load(None, js=load_timeline_js())
 
     return demo

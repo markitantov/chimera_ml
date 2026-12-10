@@ -126,8 +126,8 @@ def test_empty_ui_stays_disabled_after_upload(tmp_path, isolated):
         session = next(block.value for block in demo.blocks.values() if block.__class__.__name__ == "State")
         for source in (None, "examples/oragen/samples/demo/m_21.mp4", None):
             output = reset(source, "", session)
-            assert not output[-1]["interactive"]
-            assert "No inference tasks installed" in output[-2]
+            assert not output[3]["interactive"]
+            assert "No inference tasks installed" in output[2]
     finally:
         demo.close()
 

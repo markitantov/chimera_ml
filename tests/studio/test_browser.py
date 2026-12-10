@@ -169,7 +169,7 @@ def workspace(tmp_path_factory):
     )
     results["silent"] = {**copy.deepcopy(results["oragen"]), "input": str(silent)}
     calls = []
-    delayed = {"started": Event(), "release": Event(), "finished": Event()}
+    delayed = {name: Event() for name in ("started", "pulse", "release", "finished")}
     writer = "write_results_after_joining_every_parallel_artifact_producer_and_validating_outputs_step"
     progress_gates = {name: Event() for name in ("checkpoint_primary", "extract_audio_step", writer)}
     from chimera_ml.studio import SampleSpec
@@ -208,6 +208,7 @@ def workspace(tmp_path_factory):
     results["progress"] = copy.deepcopy(results["oragen"])
     results["progress_other"] = results["progress"]
     results["delayed"] = copy.deepcopy(results["oragen"])
+    results["delayed_error"] = results["delayed"]
     results["failure"] = results["oragen"]
 
     def replay(input_path, config_path, *, device, tasks=(), modalities=(), progress_callback=None):
@@ -215,10 +216,17 @@ def workspace(tmp_path_factory):
         if config_path == "failure" and calls.count("failure") == 1:
             raise ValueError("Checkpoint is unavailable. " + "Technical detail. " * 200)
 
-        if config_path == "delayed":
+        if config_path in {"delayed", "delayed_error"}:
+            from chimera_ml.inference import InferenceProgress
+
             delayed["started"].set()
+            if delayed["pulse"].wait(timeout=3):
+                progress_callback(InferenceProgress(2, 1, ("old_session_step",)))
+
             delayed["release"].wait(timeout=20)
             delayed["finished"].set()
+            if config_path == "delayed_error":
+                raise ValueError("Failure from the previous session.")
 
         if config_path in {"progress", "progress_other"}:
             from chimera_ml.inference import InferenceContext, InferencePipeline
@@ -269,7 +277,7 @@ def workspace(tmp_path_factory):
             "modalities": tuple(item.id for item in spec.modalities),
         }
 
-    for key in ("silent", "delayed", "failure", "missing_xai"):
+    for key in ("silent", "delayed", "delayed_error", "failure", "missing_xai"):
         plugin_metadata[key] = copy.deepcopy(plugin_metadata["oragen"])
         for labels in plugin_metadata[key]["translations"].values():
             labels.pop("name", None)
@@ -358,7 +366,8 @@ def browser_page(workspace):
                 "--use-file-for-fake-video-capture=" + workspace[1]["oragen"]["camera_input"],
             ],
         )
-        page = browser.new_page(viewport={"width": 1440, "height": 1100}, reduced_motion="reduce")
+        context = browser.new_context(viewport={"width": 1440, "height": 1100}, reduced_motion="reduce")
+        page = context.new_page()
         page.route(
             "**/*", lambda route: route.continue_() if route.request.url.startswith(workspace[0]) else route.abort()
         )
@@ -2422,7 +2431,7 @@ def test_inflight_completion_cannot_restore_stale_results(browser_page, workspac
             page.get_by_role("option", name="Распознавание аффективных состояний", exact=True).click()
 
         page.locator("#studio-status").filter(
-            has_text="Предыдущий запуск идёт" if change == "config" else "Previous run active"
+            has_text="Предыдущий запуск" if change == "config" else "Previous run active"
         ).wait_for()
         assert page.locator("#studio-run").is_disabled()
     finally:
@@ -2441,6 +2450,100 @@ def test_inflight_completion_cannot_restore_stale_results(browser_page, workspac
         page.locator("[data-studio-language]").click()
 
     replay_result(page, workspace, "affective_states")
+
+
+@pytest.mark.parametrize(("config", "reloads"), [("delayed", 1), ("delayed_error", 1), ("delayed", 3)])
+def test_reload_during_inference_releases_run_for_new_session(browser_page, workspace, config, reloads):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    control = workspace[3]
+    for event in control.values():
+        event.clear()
+
+    history = len(workspace[2])
+    status = page.locator("#studio-status")
+    run = page.locator("#studio-run")
+    upload = page.locator('#studio-video input[type="file"]')
+    try:
+        page.locator("#studio-config input").click()
+        page.get_by_role("option", name=config, exact=True).click()
+        upload.set_input_files(workspace[1][config]["input"])
+        expect(run).to_be_enabled()
+        run.click()
+        assert control["started"].wait(timeout=5)
+        for _ in range(reloads):
+            page.reload(wait_until="domcontentloaded", timeout=8000)
+            control["pulse"].set()
+            expect(status).to_have_attribute("data-phase", "previous_run", timeout=6000)
+            expect(page.locator("#studio-video video[src]")).to_have_count(0)
+            expect(page.locator("[data-current-step]")).to_have_count(0)
+
+        expect(status).to_contain_text("Previous run active")
+        page.locator("[data-studio-language]").click()
+        expect(status).to_contain_text("Предыдущий запуск")
+        upload.set_input_files(workspace[1]["oragen"]["input"])
+        expect(run).to_be_disabled()
+        expect(status).to_have_attribute("data-phase", "previous_run")
+        assert workspace[2][history:] == [config]
+    finally:
+        control["pulse"].set()
+        control["release"].set()
+
+    assert control["finished"].wait(timeout=5)
+    expect(status).to_have_attribute("data-phase", "ready")
+    expect(run).to_be_enabled()
+    expect(page.locator("[data-studio-results-ready], [data-current-step]")).to_have_count(0)
+    expect(status).not_to_contain_text("Failure from the previous session")
+    run.click()
+    expect(status).to_have_attribute("data-phase", "complete")
+    assert workspace[2][history:] == [config, "oragen"]
+    page.reload(wait_until="domcontentloaded", timeout=8000)
+    expect(status).to_have_attribute("data-phase", "waiting")
+    expect(run).to_be_disabled()
+    expect(page.locator("[data-studio-results-ready], #studio-video video[src]")).to_have_count(0)
+    upload.set_input_files(workspace[1]["oragen"]["input"])
+    expect(run).to_be_enabled()
+
+
+def test_open_tabs_do_not_start_concurrent_inference(browser_page, workspace):
+    from playwright.sync_api import expect
+
+    first = browser_page
+    other = first.context.new_page()
+    other.route(
+        "**/*", lambda route: route.continue_() if route.request.url.startswith(workspace[0]) else route.abort()
+    )
+    control = workspace[3]
+    for event in control.values():
+        event.clear()
+
+    history = len(workspace[2])
+    try:
+        other.goto(workspace[0])
+        first.locator("#studio-config input").click()
+        first.get_by_role("option", name="delayed", exact=True).click()
+        for page in (first, other):
+            page.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["oragen"]["input"])
+            expect(page.locator("#studio-run")).to_be_enabled()
+
+        first.locator("#studio-run").click()
+        assert control["started"].wait(timeout=5)
+        other.locator("#studio-run").click()
+        expect(other.locator("#studio-status")).to_have_attribute("data-phase", "previous_run")
+        expect(other.locator("#studio-run")).to_be_disabled()
+        assert workspace[2][history:] == ["delayed"]
+        control["pulse"].set()
+        control["release"].set()
+        expect(other.locator("#studio-run")).to_be_enabled()
+        expect(other.locator("[data-studio-results-ready]")).to_have_count(0)
+        other.locator("#studio-run").click()
+        expect(other.locator("#studio-status")).to_have_attribute("data-phase", "complete")
+        assert workspace[2][history:] == ["delayed", "oragen"]
+    finally:
+        control["pulse"].set()
+        control["release"].set()
+        other.close()
 
 
 @pytest.mark.parametrize("discovery_case", ["none", "installed", "broken", "partial"])
