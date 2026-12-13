@@ -43,6 +43,7 @@ class ExtractFeaturesStep:
     _zero_audio_features: torch.Tensor | None = field(default=None, init=False, repr=False)
     _zero_text_features: torch.Tensor | None = field(default=None, init=False, repr=False)
     _zero_video_features: torch.Tensor | None = field(default=None, init=False, repr=False)
+    _resource_key: tuple[str, int] | None = field(default=None, init=False, repr=False)
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
         self.sample_rate = int(ctx.get_artifact("audio_sample_rate"))
@@ -158,9 +159,11 @@ class ExtractFeaturesStep:
         return ctx
 
     def _init_extractors(self, ctx: InferenceContext) -> None:
-        if self._audio_extractor is not None and self._text_extractor is not None and self._video_extractor is not None:
+        key = (str(ctx.device), self.sample_rate)
+        if self._resource_key == key:
             return
 
+        self.release_resources()
         self._audio_extractor = AudioFeatureExtractor(
             sr=self.sample_rate,
             win_max_length=self.win_max_length,
@@ -185,6 +188,12 @@ class ExtractFeaturesStep:
         self._zero_audio_features = torch.zeros(self._audio_extractor.output_shape, dtype=torch.float32)
         self._zero_text_features = torch.zeros(self._text_extractor.output_shape, dtype=torch.float32)
         self._zero_video_features = torch.zeros(self._video_extractor.output_shape, dtype=torch.float32)
+        self._resource_key = key
+
+    def release_resources(self) -> None:
+        self._audio_extractor = self._text_extractor = self._video_extractor = None
+        self._zero_audio_features = self._zero_text_features = self._zero_video_features = None
+        self._resource_key = None
 
 
 @INFERENCE_STEPS.register("affective_states_recognition_extract_features_step")

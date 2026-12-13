@@ -9,7 +9,8 @@ from torch import nn
 from chimera_ml.core.batch import Batch
 from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.core.types import ModelOutput
-from chimera_ml.inference import InferenceContext, build_inference_step
+from chimera_ml.inference import InferenceContext, InferencePipeline, build_inference_step
+from chimera_ml.inference.pipeline import InferenceGraphNode
 from chimera_ml.inference.steps.xai_steps import XAIStep, explain_batch, intervene_batch
 from chimera_ml.models.utils import get_modality_validity
 
@@ -262,6 +263,31 @@ def test_xai_step_collects_union_of_modalities_across_batches(tmp_path: Path) ->
 
     assert artifact["modalities"] == ["audio", "video", "text"]
     assert len(artifact["samples"]) == 4
+
+
+def test_xai_pipeline_reuses_model_without_retaining_samples_or_callback(tmp_path):
+    history = []
+    model = MaskedSumModel().eval()
+
+    class ReusableStep(CallbackStep):
+        def release_resources(self):
+            history.append(self.on_prediction)
+
+    def previous(*args):
+        pass
+
+    step = ReusableStep(model, [make_batch()], previous)
+    graph = InferencePipeline([InferenceGraphNode("xai", XAIStep(step))])
+    cold = graph.run(InferenceContext(tmp_path, tmp_path, "cpu", {}), retain_resources=True)
+    warm = graph.run(InferenceContext(tmp_path, tmp_path, "cpu", {}), retain_resources=True)
+    assert warm.artifacts == cold.artifacts
+    assert warm.get_artifact("xai") is not cold.get_artifact("xai")
+    assert step.on_prediction is previous
+    assert not history
+    graph.close()
+    assert history == [previous]
+    graph.run(InferenceContext(tmp_path, tmp_path, "cpu", {}))
+    assert history == [previous, previous]
 
 
 def test_xai_step_accepts_nested_registered_callback_step(tmp_path: Path) -> None:

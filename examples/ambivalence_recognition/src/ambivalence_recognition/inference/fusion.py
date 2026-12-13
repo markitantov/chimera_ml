@@ -116,8 +116,12 @@ class FusionStep:
                 },
             )
             return ctx
-        finally:
-            self._model = None
+        except BaseException:
+            self.release_resources()
+            raise
+
+    def release_resources(self) -> None:
+        self._model = None
 
 
 @INFERENCE_STEPS.register("ambivalence_recognition_fusion_step")

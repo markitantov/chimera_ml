@@ -21,6 +21,7 @@ class FusionStep:
 
     sentiment_class_names: list[str] = field(default_factory=lambda: ["negative", "neutral", "positive"])
     _model: Any = field(default=None, init=False, repr=False)
+    _resource_key: tuple[str, tuple[tuple[int, ...], ...]] | None = field(default=None, init=False, repr=False)
     on_prediction: Callable[[Any, Batch, ModelOutput], None] | None = field(default=None, init=False, repr=False)
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
@@ -156,16 +157,19 @@ class FusionStep:
         return ctx
 
     def _load_model(self, ctx: InferenceContext, features: dict[str, torch.Tensor]) -> Any:
-        if self._model is not None:
+        shapes = tuple(tuple(features[name].shape) for name in ("a_features", "v_features", "t_features"))
+        key = (str(ctx.device), shapes)
+        if self._resource_key == key:
             return self._model
 
+        self.release_resources()
         checkpoint_path = resolve_checkpoint_path(ctx, "lefsa")
 
         checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
         model = LabelEncoderMeanSimpleFusion(
-            a_size=tuple(int(x) for x in features["a_features"].shape),
-            v_size=tuple(int(x) for x in features["v_features"].shape),
-            t_size=tuple(int(x) for x in features["t_features"].shape),
+            a_size=shapes[0],
+            v_size=shapes[1],
+            t_size=shapes[2],
             out_emo=len(self.emotion_class_names),
             out_sen=len(self.sentiment_class_names),
         )
@@ -175,8 +179,13 @@ class FusionStep:
         model.to(ctx.device)
         model.eval()
         self._model = model
+        self._resource_key = key
 
         return model
+
+    def release_resources(self) -> None:
+        self._model = None
+        self._resource_key = None
 
 
 @INFERENCE_STEPS.register("affective_states_recognition_fusion_step")

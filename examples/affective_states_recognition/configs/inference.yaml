@@ -1,6 +1,7 @@
 pipeline:
   name: "affective_states_recognition_inference"
   parallel: true
+  reuse_pipeline: true
 
 steps:
   - name: "affective_states_recognition_extract_audio_step"

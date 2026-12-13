@@ -1,6 +1,7 @@
 pipeline:
   name: "oragen_inference"
   parallel: true
+  reuse_pipeline: true
 
 steps:
   - name: "oragen_extract_audio_step"

@@ -56,14 +56,18 @@ class ExtractFaceFeaturesStep:
                 )
                 ctx.set_artifact("ambivalence_recognition_scene_frames", scene_frames)
                 ctx.set_artifact("ambivalence_recognition_duration", metadata.get("duration"))
+        except BaseException:
+            self.release_resources()
+            raise
         finally:
             if frames is not None:
                 frames.close()
 
-            self._face_extractor = None
-
         ctx.set_artifact("ambivalence_recognition_face_timings", timings.steps)
         return ctx
+
+    def release_resources(self) -> None:
+        self._face_extractor = None
 
 
 @dataclass
@@ -88,11 +92,15 @@ class ExtractSceneFeaturesStep:
                 signal = self._scene_extractor(ctx.get_artifact("ambivalence_recognition_scene_frames"))
                 ctx.set_artifact("ambivalence_recognition_scene", tuple(x.cpu() for x in signal))
                 ctx.set_artifact("ambivalence_recognition_scene_frames", [])
-        finally:
-            self._scene_extractor = None
+        except BaseException:
+            self.release_resources()
+            raise
 
         ctx.set_artifact("ambivalence_recognition_scene_timings", timings.steps)
         return ctx
+
+    def release_resources(self) -> None:
+        self._scene_extractor = None
 
 
 @dataclass
@@ -122,11 +130,15 @@ class ExtractAudioFeaturesStep:
                 ctx.set_artifact(
                     "ambivalence_recognition_audio", None if signal is None else tuple(x.cpu() for x in signal)
                 )
-        finally:
-            self._audio_extractor = None
+        except BaseException:
+            self.release_resources()
+            raise
 
         ctx.set_artifact("ambivalence_recognition_audio_timings", timings.steps)
         return ctx
+
+    def release_resources(self) -> None:
+        self._audio_extractor = None
 
 
 @dataclass
@@ -162,11 +174,15 @@ class ExtractTextFeaturesStep:
                 ctx.set_artifact(
                     "ambivalence_recognition_text", None if signal is None else tuple(x.cpu() for x in signal)
                 )
-        finally:
-            self._text_extractor = None
+        except BaseException:
+            self.release_resources()
+            raise
 
         ctx.set_artifact("ambivalence_recognition_text_timings", timings.steps)
         return ctx
+
+    def release_resources(self) -> None:
+        self._text_extractor = None
 
 
 @INFERENCE_STEPS.register("ambivalence_recognition_extract_face_features_step")

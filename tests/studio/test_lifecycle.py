@@ -160,7 +160,11 @@ def test_launch_forwards_explicit_bind_options_without_inventing_defaults(monkey
     from types import SimpleNamespace
 
     launches = []
-    monkeypatch.setattr(app, "create_demo", lambda *a, **k: SimpleNamespace(launch=lambda **kw: launches.append(kw)))
+    monkeypatch.setattr(
+        app,
+        "create_demo",
+        lambda *args, **kwargs: SimpleNamespace(launch=lambda **kw: launches.append(kw), close=lambda **kw: None),
+    )
     monkeypatch.setattr(app, "load_studio_css", lambda: "css")
     monkeypatch.setattr(app, "load_studio_head", lambda: "head")
     app.launch_studio(host=host, port=port)
@@ -276,6 +280,36 @@ def test_closing_old_iterator_cannot_cancel_new_run_in_same_session(callbacks, m
         release.set()
 
     assert 'data-phase="complete"' in list(current)[-1][2]
+
+
+def test_studio_defers_pipeline_cleanup_until_active_worker_exits(monkeypatch):
+    started, release, closed = Event(), Event(), Event()
+    monkeypatch.setattr(app, "discover_tasks", lambda *args, **kwargs: ([("First", "first")], []))
+    monkeypatch.setattr(app, "extract_waveform", lambda path: {"peaks": [], "duration": 4, "status": "Ready"})
+    monkeypatch.setattr(app.StudioPipeline, "close", lambda self: closed.set())
+
+    def inference(*args, **kwargs):
+        started.set()
+        assert release.wait(5)
+        assert not closed.is_set()
+        return {"overview": "Score: 42", "workspace": {}}
+
+    monkeypatch.setattr(app, "run_inference", inference)
+    demo = app.create_demo(["first"])
+    functions = {item.fn.__name__: item.fn for item in demo.fns.values() if item.fn}
+    session = next(block.value for block in demo.blocks.values() if block.__class__.__name__ == "State")
+    functions["reset"]("video", "first", session)
+    running = functions["execute"]("video", "first", "cpu", session)
+    next(running)
+    try:
+        assert started.wait(5)
+        demo.close()
+        assert not closed.is_set()
+        running.close()
+    finally:
+        release.set()
+
+    assert closed.wait(5)
 
 
 def test_cancellation_keeps_studio_results_unpublished_and_allows_retry(callbacks, monkeypatch):

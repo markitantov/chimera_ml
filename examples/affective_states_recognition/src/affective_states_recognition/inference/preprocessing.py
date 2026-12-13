@@ -153,6 +153,9 @@ class VadStep:
 
         return [{"start": int(item["start"]), "end": int(item["end"])} for item in timestamps]
 
+    def release_resources(self) -> None:
+        self._model = self._utils = None
+
     def _load_model(self) -> tuple[Any, Any]:
         if self._model is not None and self._utils is not None:
             return self._model, self._utils
@@ -303,6 +306,9 @@ class TranscribeAudioStep:
         )
         return str(result.get("text", "") if isinstance(result, dict) else result)
 
+    def release_resources(self) -> None:
+        self._pipeline = None
+
     def _load_pipeline(self, device: str) -> Any:
         if self._pipeline is not None:
             return self._pipeline
@@ -374,6 +380,9 @@ class TranscribeSegmentsStep:
             generate_kwargs=generate_kwargs,
         )
         return str(result.get("text", "") if isinstance(result, dict) else result)
+
+    def release_resources(self) -> None:
+        self._pipeline = None
 
     def _load_pipeline(self, device: str) -> Any:
         if self._pipeline is not None:

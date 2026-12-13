@@ -212,9 +212,59 @@ def workspace(tmp_path_factory):
     results["failure"] = results["oragen"]
 
     cancel_signals = []
+    model_loads = []
+    cache_gate = Event()
+    cache_gate.set()
+    cache_signals = []
+    from chimera_ml.core.registry import INFERENCE_STEPS
 
-    def replay(input_path, config_path, *, device, tasks=(), modalities=(), progress_callback=None, cancel_event=None):
+    cache_config = temp / "cache.yaml"
+    step_id = f"browser_cached_{temp.name}"
+    cache_config.write_text(f"pipeline: {{reuse_pipeline: true}}\nsteps: [{{name: {step_id}}}]\n")
+    results[str(cache_config)] = results["oragen"]
+
+    class CachedStep:
+        model = None
+
+        def run(self, ctx):
+            if self.model is None:
+                self.model = object()
+                model_loads.append(self.model)
+
+            if not cache_gate.wait(timeout=15):
+                raise RuntimeError("Cached test step was not released.")
+
+            ctx.set_artifact("predictions", {"score": 42})
+            return ctx
+
+        def release_resources(self):
+            self.model = None
+
+    INFERENCE_STEPS.register(step_id)(CachedStep)
+
+    def replay(
+        input_path,
+        config_path,
+        *,
+        device,
+        tasks=(),
+        modalities=(),
+        progress_callback=None,
+        cancel_event=None,
+        pipeline_cache=None,
+    ):
         calls.append(config_path)
+        if config_path == str(cache_config):
+            cache_signals.append(cancel_event)
+            return previous(
+                input_path,
+                config_path,
+                device=device,
+                progress_callback=progress_callback,
+                cancel_event=cancel_event,
+                pipeline_cache=pipeline_cache,
+            )
+
         if config_path == "failure" and calls.count("failure") == 1:
             raise ValueError("Checkpoint is unavailable. " + "Technical detail. " * 200)
 
@@ -338,7 +388,7 @@ def workspace(tmp_path_factory):
 
     def discover(*args, metadata, **kwargs):
         metadata.update(plugin_metadata)
-        return [(TASK_LABELS.get(key, key), key) for key in results], []
+        return [("Cached task" if key == str(cache_config) else TASK_LABELS.get(key, key), key) for key in results], []
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(app, "discover_tasks", discover)
@@ -351,7 +401,7 @@ def workspace(tmp_path_factory):
             css=load_studio_css(),
             head=load_studio_head(),
         )
-        yield url, results, calls, delayed, progress_gates, cancel_signals
+        yield url, results, calls, delayed, progress_gates, cancel_signals, model_loads, cache_gate, cache_signals
     finally:
         demo.close()
         app.run_inference = previous
@@ -2584,6 +2634,48 @@ def test_reload_during_inference_releases_run_for_new_session(browser_page, work
     expect(page.locator("[data-studio-results-ready], #studio-video video[src]")).to_have_count(0)
     upload.set_input_files(workspace[1]["oragen"]["input"])
     expect(run).to_be_enabled()
+
+
+def test_studio_retains_pipeline_across_reload_after_completion(browser_page, workspace):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    status = page.locator("#studio-status")
+    loads, gate, signals = workspace[6:]
+    for iteration in range(2):
+        if iteration:
+            page.reload()
+            expect(status).to_have_attribute("data-phase", "waiting")
+            expect(page.locator("[data-studio-results-ready]")).to_have_count(0)
+
+        page.locator("#studio-config input").click()
+        page.get_by_role("option", name="Cached task", exact=True).click()
+        page.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["oragen"]["input"])
+        page.locator("#studio-run").click()
+        expect(status).to_have_attribute("data-phase", "complete")
+        expect(page.locator("[data-studio-results-ready]")).to_have_count(1)
+        assert len(loads) == 1
+
+    gate.clear()
+    try:
+        page.locator("#studio-run").click()
+        expect(status).to_have_attribute("data-phase", "running")
+        signal = signals[-1]
+        assert not signal.is_set()
+        page.reload()
+        expect(status).to_have_attribute("data-phase", "previous_run")
+        assert signal.wait(timeout=5)
+        assert len(loads) == 1
+    finally:
+        gate.set()
+
+    expect(status).to_have_attribute("data-phase", "waiting")
+    page.locator("#studio-config input").click()
+    page.get_by_role("option", name="Cached task", exact=True).click()
+    page.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["oragen"]["input"])
+    page.locator("#studio-run").click()
+    expect(status).to_have_attribute("data-phase", "complete")
+    assert len(loads) == 2
 
 
 def test_open_tabs_do_not_start_concurrent_inference(browser_page, workspace):

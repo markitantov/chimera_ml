@@ -6,6 +6,10 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
+### Added
+
+- Studio reuses lazily loaded inference models for example configurations that opt in, with a single active pipeline per app and fresh inputs and results on every run.
+
 ### Fixed
 
 - Studio aligns the visible-range navigator with the mini waveform across the full video duration.

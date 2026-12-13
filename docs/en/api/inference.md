@@ -37,6 +37,15 @@ caller's artifacts unchanged. It raises `InferenceCancelledError` on
 cancellation. If an active step fails while the pipeline is draining, its
 exception takes precedence. Calls without `cancel_event` behave as before.
 
+By default, `run()` releases resources exposed by a step's optional
+`release_resources()` hook after that step finishes. Use
+`run(context, retain_resources=True)` with a fresh context for each sequential
+run to reuse resources on the same device. Call `pipeline.close()` after the
+last run and after a failed or cancelled retained run. The hook must release
+only step-owned resources, leave returned artifacts usable, and be safe to
+call more than once. `XAIStep` forwards cleanup to its wrapped step and
+restores the original prediction callback after each run.
+
 ::: chimera_ml.inference.pipeline.InferencePipeline
 
 ::: chimera_ml.inference.pipeline.InferenceProgress

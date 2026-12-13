@@ -61,8 +61,9 @@ class TranscribeAudioStep:
                     transcription = ""
                 else:
                     transcription = self._transcribe(waveform, int(ctx.get_artifact("audio_sample_rate")), ctx.device)
-        finally:
-            self._pipeline = None
+        except BaseException:
+            self.release_resources()
+            raise
 
         ctx.set_artifact("transcription", transcription.strip())
         ctx.set_artifact("ambivalence_recognition_transcription_timings", timings.steps)
@@ -100,6 +101,9 @@ class TranscribeAudioStep:
             generate_kwargs={"task": "transcribe"},
         )
         return str(result.get("text", "") if isinstance(result, dict) else result)
+
+    def release_resources(self) -> None:
+        self._pipeline = None
 
 
 @INFERENCE_STEPS.register("ambivalence_recognition_transcribe_audio_step")

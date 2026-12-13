@@ -205,7 +205,13 @@ class FaceFeatureExtractor:
 
     @torch.inference_mode()
     def __call__(self, frames: Iterable[np.ndarray]) -> tuple[torch.Tensor, torch.Tensor] | None:
-        sequence = self.extract_sequence(frames)
+        try:
+            sequence = self.extract_sequence(frames)
+        finally:
+            predictor = self.detector.predictor
+            if predictor is not None:
+                predictor.batch = predictor.results = predictor.dataset = predictor.plotted_img = None
+
         if sequence is None:
             return None
 

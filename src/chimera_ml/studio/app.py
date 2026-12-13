@@ -4,6 +4,7 @@ import json
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from importlib.resources import as_file
+from logging import getLogger
 from pathlib import Path
 from queue import Empty, SimpleQueue
 from shutil import which
@@ -16,7 +17,7 @@ from chimera_ml.inference.utils import MPSUnavailableError
 
 from .discovery import discover_tasks
 from .gallery import render_gallery
-from .inference import run_inference
+from .inference import StudioPipeline, run_inference
 from .predictions import render_prediction_overview
 from .timeline import (
     load_studio_css,
@@ -95,6 +96,23 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
 
     initial_phase = "waiting" if choices else "error" if diagnostics else "unavailable"
     inference_slot = Lock()
+    pipeline_cache = StudioPipeline()
+    closing = Event()
+
+    def release_closed_pipeline() -> None:
+        if closing.is_set() and inference_slot.acquire(blocking=False):
+            try:
+                pipeline_cache.close()
+            except Exception:
+                getLogger(__name__).exception("Failed to release Studio inference resources")
+            finally:
+                inference_slot.release()
+
+    class StudioBlocks(gr.Blocks):
+        def close(self, verbose: bool = True) -> None:
+            closing.set()
+            release_closed_pipeline()
+            super().close(verbose=verbose)
 
     def selection_phase(session: dict[str, Any], busy: bool) -> str:
         if busy:
@@ -161,12 +179,18 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         session: dict[str, Any],
     ) -> Iterator[tuple[Any, ...]]:
         revision = session["revision"]
-        if (input_path, config_path) != session["selection"] or not can_run(session):
+        if closing.is_set() or (input_path, config_path) != session["selection"] or not can_run(session):
             yield (gr.skip(),) * 5
             return
 
         if not inference_slot.acquire(blocking=False):
             yield gr.skip(), gr.skip(), *run_controls(session)
+            return
+
+        if closing.is_set():
+            inference_slot.release()
+            release_closed_pipeline()
+            yield (gr.skip(),) * 5
             return
 
         cancel_event = Event()
@@ -179,6 +203,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
 
             def inference_finished(_: Any) -> None:
                 inference_slot.release()
+                release_closed_pipeline()
                 events.put(None)
 
             executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="studio-inference")
@@ -192,6 +217,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
                     modalities=display_metadata.get("modalities", ()),
                     progress_callback=events.put,
                     cancel_event=cancel_event,
+                    pipeline_cache=pipeline_cache,
                 )
                 task.add_done_callback(inference_finished)
             finally:
@@ -265,6 +291,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         finally:
             if task is None:
                 inference_slot.release()
+                release_closed_pipeline()
 
         # A reset can replace the selection while inference runs.
         status, button, timer = run_controls(session)
@@ -327,7 +354,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
 
         return (*updates, galleries.get(config_path, ""), "")
 
-    with gr.Blocks(title="Chimera ML Studio", fill_width=True) as demo:
+    with StudioBlocks(title="Chimera ML Studio", fill_width=True) as demo:
         session = gr.State(
             {
                 "revision": 0,
@@ -521,4 +548,7 @@ def launch_studio(
     if port is not None:
         kwargs["server_port"] = port
 
-    demo.launch(**kwargs)
+    try:
+        demo.launch(**kwargs)
+    finally:
+        demo.close(verbose=False)

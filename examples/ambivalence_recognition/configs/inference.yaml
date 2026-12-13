@@ -1,6 +1,7 @@
 pipeline:
   name: "ambivalence_recognition"
   parallel: true
+  reuse_pipeline: true
 
 steps:
   - name: "ambivalence_recognition_extract_audio_step"

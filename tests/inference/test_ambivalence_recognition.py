@@ -74,10 +74,11 @@ def test_rejects_invalid_face_sampling(modules):
         modules.ExtractFaceFeaturesStep(frame_limit=0)
 
 
-def test_configuration_uses_names_without_ids_or_runtime(modules):
+def test_configuration_uses_names_and_opts_into_device_neutral_reuse(modules):
     config = InferenceConfig.from_yaml(str(EXAMPLE / "configs/inference.yaml"))
     assert config.parallel
-    assert "runtime" not in config.raw
+    assert config.reuse_pipeline
+    assert config.runtime_device() == "auto"
     assert all("id" not in step for step in config.steps)
     names = {step["name"] for step in config.steps}
     assert all(set(step.get("after", [])) <= names for step in config.steps)

@@ -125,6 +125,7 @@ class InferencePipeline:
         *,
         progress_callback: Callable[[InferenceProgress], None] | None = None,
         cancel_event: Event | None = None,
+        retain_resources: bool = False,
     ) -> InferenceContext:
         """Run all nodes and update the supplied context's artifacts.
 
@@ -134,6 +135,8 @@ class InferencePipeline:
             progress_callback: Optional serialized observer invoked from scheduler
                 and worker threads. Keep it brief. Observer exceptions are logged.
             cancel_event: Optional signal to stop scheduling and let active steps finish.
+            retain_resources: Keep opt-in step resources for another run. The caller
+                must serialize runs and call close() before discarding the pipeline.
         Returns:
             The same context object with merged artifacts.
         Raises:
@@ -189,7 +192,7 @@ class InferencePipeline:
                 raise InferenceCancelledError("Inference was cancelled.")
 
             if progress_callback is None:
-                return self._run_step(node.step, step_ctx)
+                return self._run_step(node.step, step_ctx, retain_resources)
 
             with progress_lock:
                 active.add(node.node_id)
@@ -199,7 +202,7 @@ class InferencePipeline:
                 if cancel_event is not None and cancel_event.is_set():
                     raise InferenceCancelledError("Inference was cancelled.")
 
-                return self._run_step(node.step, step_ctx)
+                return self._run_step(node.step, step_ctx, retain_resources)
             finally:
                 with progress_lock:
                     active.remove(node.node_id)
@@ -264,8 +267,37 @@ class InferencePipeline:
         return ctx
 
     @staticmethod
-    def _run_step(step: BaseInferenceStep, ctx: InferenceContext) -> InferenceContext:
-        return step.run(ctx)
+    def _run_step(step: BaseInferenceStep, ctx: InferenceContext, retain_resources: bool) -> InferenceContext:
+        release = None if retain_resources else getattr(step, "release_resources", None)
+        try:
+            result = step.run(ctx)
+        except BaseException:
+            if release is not None:
+                try:
+                    release()
+                except Exception:
+                    getLogger(__name__).exception("Inference resource cleanup failed after step error")
+
+            raise
+
+        if release is not None:
+            release()
+
+        return result
+
+    def close(self) -> None:
+        """Release retained resources once all runs have finished."""
+        errors: list[Exception] = []
+        for node in reversed(self.nodes):
+            release = getattr(node.step, "release_resources", None)
+            if release is not None:
+                try:
+                    release()
+                except Exception as exc:
+                    errors.append(exc)
+
+        if errors:
+            raise ExceptionGroup("Inference resource cleanup failed", errors)
 
     def _merge_step_result(
         self,
