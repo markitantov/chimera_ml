@@ -1,8 +1,8 @@
+import sys
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from copy import deepcopy
 from dataclasses import dataclass
-from logging import getLogger
 from threading import Event, Lock
 
 from chimera_ml.inference.context import InferenceContext
@@ -133,7 +133,7 @@ class InferencePipeline:
             ctx: Initial context containing input, runtime, config, and seed
                 artifacts.
             progress_callback: Optional serialized observer invoked from scheduler
-                and worker threads. Keep it brief. Observer exceptions are logged.
+                and worker threads. Keep it brief. Observer exceptions are reported to stderr.
             cancel_event: Optional signal to stop scheduling and let active steps finish.
             retain_resources: Keep opt-in step resources for another run. The caller
                 must serialize runs and call close() before discarding the pipeline.
@@ -182,8 +182,8 @@ class InferencePipeline:
                 )
                 try:
                     progress_callback(snapshot)
-                except Exception:
-                    getLogger(__name__).exception("Inference progress observer failed")
+                except Exception as exc:
+                    print(f"[inference] Inference progress observer failed: {exc!r}", file=sys.stderr)
 
             publish()
 
@@ -275,8 +275,8 @@ class InferencePipeline:
             if release is not None:
                 try:
                     release()
-                except Exception:
-                    getLogger(__name__).exception("Inference resource cleanup failed after step error")
+                except Exception as exc:
+                    print(f"[inference] Inference resource cleanup failed after step error: {exc!r}", file=sys.stderr)
 
             raise
 

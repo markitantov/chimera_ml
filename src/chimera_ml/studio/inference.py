@@ -1,9 +1,9 @@
 """Inference execution and result serialization for Studio."""
 
 import gc
+import sys
 import tempfile
 from collections.abc import Callable
-from logging import getLogger
 from pathlib import Path
 from threading import Event
 from typing import Any
@@ -120,8 +120,8 @@ def run_inference(
             if pipeline_cache is not None and retained:
                 try:
                     pipeline_cache.close()
-                except Exception:
-                    getLogger(__name__).exception("Failed to release Studio inference resources")
+                except Exception as exc:
+                    print(f"[inference] Failed to release Studio inference resources: {exc!r}", file=sys.stderr)
 
             raise
 

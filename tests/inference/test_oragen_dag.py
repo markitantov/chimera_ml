@@ -1,11 +1,19 @@
 """Regression tests for the ORAGEN native inference DAG."""
 
 from pathlib import Path
+from threading import Event
 
 import pytest
 import torch
 
-from chimera_ml.inference import InferenceConfig, InferenceContext, build_inference_pipeline
+from chimera_ml.inference import (
+    InferenceCancelledError,
+    InferenceConfig,
+    InferenceContext,
+    InferencePipeline,
+    build_inference_pipeline,
+)
+from chimera_ml.inference.pipeline import InferenceGraphNode
 
 pytest.importorskip("transformers", reason="ORAGEN regression tests require the optional Transformers dependency")
 
@@ -108,36 +116,58 @@ def test_merge_rejects_invalid_feature_contract(oragen_modules, tmp_path, mutate
         oragen_modules()._merge_features(make_context(tmp_path, artifacts=artifacts))
 
 
-def test_feature_steps_release_extractors_on_success(oragen_modules, tmp_path, monkeypatch):
-    from oragen.inference.extract_features import ExtractAudioFeaturesStep, ExtractImageFeaturesStep
+def test_pipeline_controls_extractor_lifetime(oragen_modules, tmp_path, monkeypatch):
+    from oragen.inference import extract_features
 
-    audio = ExtractAudioFeaturesStep()
-    image = ExtractImageFeaturesStep()
-    monkeypatch.setattr(audio, "_init_extractor", lambda _: setattr(audio, "_audio_extractor", object()))
-    monkeypatch.setattr(image, "_init_extractor", lambda _: setattr(image, "_image_extractor", object()))
-    audio._zero_audio_features = torch.zeros(2)
-    image._zero_image_features = torch.zeros(2)
-    context = make_context(
-        tmp_path,
-        artifacts={
-            "audio_sample_rate": 1,
-            "win_max_length": 1,
-            "audio_waveform": torch.ones(2),
-            "windows": [
-                {
-                    "index": 0,
-                    "start": 0,
-                    "end": 2,
-                    "start_sec": 0.0,
-                    "end_sec": 2.0,
-                    "has_speech": False,
-                    "face_slots": [],
-                }
-            ],
-        },
-    )
+    loads = []
+    monkeypatch.setattr(extract_features, "resolve_checkpoint_path", lambda ctx, checkpoint_key: checkpoint_key)
 
-    audio.run(context)
+    def load(checkpoint_path, **kwargs):
+        loads.append(checkpoint_path)
+        return lambda _: torch.zeros(2)
+
+    monkeypatch.setattr(extract_features, "AudioFeatureExtractor", load)
+    monkeypatch.setattr(extract_features, "ImageFeatureExtractor", load)
+    audio = extract_features.ExtractAudioFeaturesStep()
+    image = extract_features.ExtractImageFeaturesStep()
+    pipeline = InferencePipeline([InferenceGraphNode("audio", audio), InferenceGraphNode("image", image, ("audio",))])
+    artifacts = {"audio_sample_rate": 1, "win_max_length": 1, "audio_waveform": torch.ones(2)}
+
+    pipeline.run(make_context(tmp_path, artifacts=artifacts.copy()))
     assert audio._audio_extractor is None
-    image.run(context)
     assert image._image_extractor is None
+    for _ in range(2):
+        pipeline.run(make_context(tmp_path, artifacts=artifacts.copy()), retain_resources=True)
+        assert audio._audio_extractor is not None
+        assert image._image_extractor is not None
+
+    assert loads == ["audio", "image", "audio", "image"]
+    pipeline.close()
+    assert audio._audio_extractor is None
+    assert image._image_extractor is None
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+def test_one_shot_pipeline_releases_extractor_on_error_or_cancellation(oragen_modules, tmp_path, monkeypatch, cancel):
+    from oragen.inference import extract_features
+
+    event = Event()
+    audio = extract_features.ExtractAudioFeaturesStep()
+    monkeypatch.setattr(extract_features, "resolve_checkpoint_path", lambda *args, **kwargs: "audio.pt")
+
+    def extract(_):
+        if not cancel:
+            raise RuntimeError("Extractor failed")
+
+        event.set()
+        return torch.zeros(2)
+
+    monkeypatch.setattr(extract_features, "AudioFeatureExtractor", lambda **kwargs: extract)
+    pipeline = InferencePipeline([InferenceGraphNode("audio", audio)])
+    artifacts = {"audio_sample_rate": 1, "win_max_length": 1, "audio_waveform": torch.ones(2)}
+    context = make_context(tmp_path, artifacts=artifacts.copy())
+    with pytest.raises(InferenceCancelledError if cancel else RuntimeError):
+        pipeline.run(context, cancel_event=event)
+
+    assert audio._audio_extractor is None
+    assert "audio_features" not in context.artifacts

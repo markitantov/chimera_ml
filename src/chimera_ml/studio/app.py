@@ -1,10 +1,10 @@
 """Gradio application for Chimera ML Studio."""
 
 import json
+import sys
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from importlib.resources import as_file
-from logging import getLogger
 from pathlib import Path
 from queue import Empty, SimpleQueue
 from shutil import which
@@ -103,8 +103,8 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         if closing.is_set() and inference_slot.acquire(blocking=False):
             try:
                 pipeline_cache.close()
-            except Exception:
-                getLogger(__name__).exception("Failed to release Studio inference resources")
+            except Exception as exc:
+                print(f"[inference] Failed to release Studio inference resources: {exc!r}", file=sys.stderr)
             finally:
                 inference_slot.release()
 

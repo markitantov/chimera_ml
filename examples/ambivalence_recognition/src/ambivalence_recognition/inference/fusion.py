@@ -36,7 +36,9 @@ class FusionStep:
         duration = ctx.get_artifact("ambivalence_recognition_duration")
         try:
             with timings.measure("Fusion and XAI" if self.on_prediction else "Fusion"):
-                self._model = self._load_model(ctx)
+                if self._model is None:
+                    self._model = self._load_model(ctx)
+
                 inputs, masks, availability, shapes = {}, {}, {}, {}
                 for modality in MODALITIES:
                     signal = ctx.get_artifact(f"ambivalence_recognition_{modality}")

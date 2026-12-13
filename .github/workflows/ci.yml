@@ -246,7 +246,7 @@ jobs:
           python -m pip check
           chimera-ml plugins list
           chimera-ml registry list --type inference_steps
-          python -m pytest tests/inference/test_oragen_dag.py tests/inference/test_ambivalence_dag.py tests/studio/test_inference.py -q
+          python -m pytest tests/inference/test_oragen_dag.py tests/inference/test_ambivalence_dag.py tests/inference/test_example_fusion_cache.py tests/studio/test_inference.py -q
       - name: Verify packaged configurations and demos outside checkout
         shell: bash
         working-directory: ${{ runner.temp }}
