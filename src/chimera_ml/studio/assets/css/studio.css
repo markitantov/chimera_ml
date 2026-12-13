@@ -389,11 +389,9 @@ body { margin: 0; background: var(--body-background-fill, #f5f7fa); }
 }
 .studio-frame canvas { width: 100%; height: 100%; object-fit: contain; }
 .studio-frame output { position: absolute; right: 4px; bottom: 4px; font-size: 10px; font-weight: 600; color: white; background: #171919d1; padding: 1px 5px; border-radius: 4px; }
-.studio-navigation-track { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-[data-studio-waveform] { display: block; height: 30px; width: 100%; background: var(--studio-inset); border: 1px solid var(--studio-border); border-radius: 6px; cursor: pointer; touch-action: none; }
-.studio-range-navigation { display: flex; gap: 10px; align-items: center; height: 14px; }
-.studio-range-navigation output { font-size: 12px; font-weight: 500; color: var(--studio-muted); white-space: nowrap; width: 190px; text-align: right; }
-.studio-range-track { flex: 1; min-width: 0; height: 14px; position: relative; }
+.studio-navigation-track { --waveform-border-width: 1px; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+[data-studio-waveform] { display: block; box-sizing: border-box; height: 30px; width: 100%; background: var(--studio-inset); border: var(--waveform-border-width) solid var(--studio-border); border-radius: 6px; cursor: pointer; touch-action: none; }
+.studio-range-track { margin-inline: var(--waveform-border-width); height: 14px; position: relative; }
 .studio-range-track::before { content: ''; position: absolute; top: 5px; height: 4px; width: 100%; border-radius: 2px; background: var(--dock-empty); }
 [data-studio-range-window] { position: absolute; top: 5px; height: 4px; left: 0; width: 100%; border-radius: 2px; background: var(--studio-accent); opacity: .45; pointer-events: none; }
 .studio-range-track input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: grab; touch-action: none; }

@@ -357,7 +357,6 @@
       cursor.style.height = chart.plot._fullLayout.yaxis._length + 'px';
     });
     query('current-time').textContent = number(state.time) + ' ' + t('unit.s');
-    query('range').textContent = number(range[0]) + '–' + number(range[1]) + ' ' + t('unit.s') + ', ' + number(state.duration / (range[1] - range[0])) + '×';
     query('pan').value = state.duration > range[1] - range[0] ? range[0] / (state.duration - (range[1] - range[0])) : 0;
     query('pan').disabled = range[1] - range[0] >= state.duration;
     query('range-window').style.left = (state.duration ? range[0] / state.duration * 100 : 0) + '%';
@@ -573,7 +572,7 @@
     const waveform = query('waveform');
     const scrub = event => {
       const rect = waveform.getBoundingClientRect();
-      seek((event.clientX - rect.left) / rect.width * state.duration);
+      seek((event.clientX - rect.left - waveform.clientLeft) / waveform.clientWidth * state.duration);
     };
     waveform.onpointerdown = event => {
       if (!event.isPrimary || event.button !== 0) return;

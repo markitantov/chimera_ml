@@ -6,6 +6,10 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
+### Fixed
+
+- Studio aligns the visible-range navigator with the mini waveform across the full video duration.
+
 ## [0.4.0] - 2026-12-10
 
 ### Added

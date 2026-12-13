@@ -2017,7 +2017,78 @@ def test_range_focus_and_navigation_do_not_seek_or_change_playback(browser_page,
     }""")
     page.mouse.click(box["x"] + box["width"] * 0.6, box["y"] + box["height"] / 2)
     assert page.locator("video").evaluate("v => !v.paused && Number(v.dataset.panSeeks) === 0")
-    page.locator("video").evaluate("v => v.pause()")
+    video = page.locator("video")
+    timestamp = video.evaluate("v => {v.pause(); return v.currentTime;}")
+    waveform = page.locator("[data-studio-waveform]")
+    measure = """canvas => {
+      const track = canvas.nextElementSibling;
+      const selection = track.querySelector('[data-studio-range-window]');
+      return {
+        canvas: canvas.getBoundingClientRect().toJSON(),
+        inset: canvas.clientLeft,
+        drawableWidth: canvas.clientWidth,
+        track: track.getBoundingClientRect().toJSON(),
+        selection: selection.getBoundingClientRect().toJSON()
+      };
+    }"""
+    duration = float(waveform.get_attribute("aria-valuemax"))
+    for width, height in ((1440, 900), (800, 700), (390, 844)):
+        page.set_viewport_size({"width": width, "height": height})
+        for language, theme in (("EN", "light"), ("EN", "dark"), ("RU", "dark"), ("RU", "light")):
+            language_button = page.locator("[data-studio-language]")
+            if language_button.inner_text() != language:
+                language_button.click()
+
+            if page.evaluate("document.documentElement.classList.contains('dark')") != (theme == "dark"):
+                page.locator("[data-studio-theme]").click()
+
+            for fraction in (0.25, 0.5):
+                start = duration / 8
+                span = duration * fraction
+                plot.evaluate("(p, range) => Plotly.relayout(p, {'xaxis.range': range})", [start, start + span])
+                page.wait_for_function(
+                    """fraction => {
+                      const {left, width} = document.querySelector('[data-studio-range-window]').style;
+                      return Math.abs(parseFloat(left) - 12.5) < .001
+                        && Math.abs(parseFloat(width) - fraction * 100) < .001;
+                    }""",
+                    arg=fraction,
+                )
+                geometry = waveform.evaluate(measure)
+                outer, bounds, selection = (geometry[key] for key in ("canvas", "track", "selection"))
+                drawable_width = geometry["drawableWidth"]
+                inner_left = outer["left"] + geometry["inset"]
+                assert bounds["left"] == pytest.approx(outer["left"], abs=1)
+                assert bounds["right"] == pytest.approx(outer["right"], abs=1)
+                assert bounds["left"] == pytest.approx(inner_left, abs=1)
+                assert bounds["width"] == pytest.approx(drawable_width, abs=1)
+                assert selection["x"] == pytest.approx(inner_left + drawable_width / 8, abs=1)
+                assert selection["width"] == pytest.approx(drawable_width * fraction, abs=1)
+                x = round(selection["x"] + selection["width"] / 2)
+                y = selection["y"] + selection["height"] / 2
+                delta = round(bounds["width"] / 8)
+                page.mouse.move(x, y)
+                page.mouse.down()
+                page.mouse.move(x + delta, y)
+                page.mouse.up()
+                page.wait_for_function(
+                    """left =>
+                        document.querySelector('[data-studio-range-window]').getBoundingClientRect().left > left""",
+                    arg=selection["x"],
+                )
+                geometry = waveform.evaluate(measure)
+                moved = geometry["selection"]
+                inner_left = geometry["canvas"]["left"] + geometry["inset"]
+                drawable_width = geometry["drawableWidth"]
+                assert moved["x"] == pytest.approx(inner_left + drawable_width / 8 + delta, abs=1)
+                assert moved["width"] == pytest.approx(drawable_width * fraction, abs=1)
+                assert video.evaluate("v => v.currentTime") == timestamp
+
+            page.locator("[data-studio-reset]").click()
+            page.wait_for_function("document.querySelector('[data-studio-range-window]').style.width === '100%'")
+            geometry = waveform.evaluate(measure)
+            assert geometry["selection"]["width"] == pytest.approx(geometry["drawableWidth"], abs=1)
+            assert video.evaluate("v => v.paused && !v.seeking")
 
 
 def test_waveform_drag_clamps_to_bounds_and_stops_after_capture_loss(browser_page, workspace):
