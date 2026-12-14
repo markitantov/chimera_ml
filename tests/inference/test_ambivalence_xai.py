@@ -191,7 +191,7 @@ def test_explain_batch_rejects_training_models_and_bad_baselines():
         explain_batch(model, batch, baseline_output=ModelOutput(preds=torch.tensor(1.0)))
 
 
-def test_fusion_step_exposes_one_full_video_task(fusion_module, checkpoint, monkeypatch, tmp_path):
+def test_single_segment_fusion_exposes_one_timeline_task(fusion_module, checkpoint, monkeypatch, tmp_path):
     from ambivalence_recognition.inference.fusion import FusionStep
     from ambivalence_recognition.plugin import get_studio_config
 
@@ -203,11 +203,20 @@ def test_fusion_step_exposes_one_full_video_task(fusion_module, checkpoint, monk
     xai_step = build_inference_step(next(step for step in config.raw["steps"] if step["name"] == "xai_step"))
     monkeypatch.setattr(FusionStep, "_load_model", lambda self, ctx: fusion_module.FusionModel(checkpoint).eval())
     context = InferenceContext(input_path=tmp_path / "video.mp4", work_dir=tmp_path, device="cpu", config={})
-    context.set_artifact("ambivalence_recognition_duration", 5.92)
+    from ambivalence_recognition.inference.segments import SEGMENTS, Segment
+
+    context.artifacts.update(
+        {
+            SEGMENTS: (Segment("video-0", 0, 3, 0, 75),),
+            "ambivalence_recognition_duration": 3,
+            "transcription": "",
+            "ambivalence_recognition_segment_text": {"video-0": ""},
+        }
+    )
     for position, modality in enumerate(MODALITIES):
         context.set_artifact(
             f"ambivalence_recognition_{modality}",
-            (torch.full((1, 3, 3), 0.1 * (position + 1)), torch.tensor([[0.2, -0.3]])),
+            {"video-0": (torch.full((1, 3, 3), 0.1 * (position + 1)), torch.tensor([[0.2, -0.3]]))},
         )
 
     result = xai_step.run(context)
@@ -221,7 +230,7 @@ def test_fusion_step_exposes_one_full_video_task(fusion_module, checkpoint, monk
     (record,) = task["raw"]
     assert task["task"] == "ambivalence"
     assert task["classes"] == {"ambivalence.Absence": "absence", "ambivalence.Presence": "presence"}
-    assert (record["sample_id"], record["start"], record["end"]) == ("video-0", 0.0, 5.92)
+    assert (record["sample_id"], record["start"], record["end"]) == ("video-0", 0.0, 3.0)
     assert "prediction_scope" not in result.predictions
     probabilities = result.predictions["ambivalence"]["probabilities"]
     assert sum(probabilities.values()) == pytest.approx(1.0)
@@ -233,7 +242,7 @@ def test_fusion_step_exposes_one_full_video_task(fusion_module, checkpoint, monk
         assert set(output["modalities"]) == set(MODALITIES)
         for modality in output["modalities"].values():
             (sample,) = modality["raw"]
-            assert (sample["sample_id"], sample["start"], sample["end"]) == ("video-0", 0.0, 5.92)
+            assert (sample["sample_id"], sample["start"], sample["end"]) == ("video-0", 0.0, 3.0)
 
 
 def test_segment_fusion_averages_probabilities_and_links_xai(fusion_module, monkeypatch, tmp_path):
@@ -257,6 +266,11 @@ def test_segment_fusion_averages_probabilities_and_links_xai(fusion_module, monk
             SEGMENTS: segments,
             "ambivalence_recognition_duration": 7,
             "transcription": "whole transcript",
+            "ambivalence_recognition_segment_text": {segment.sample_id: "" for segment in segments},
+            **{
+                f"ambivalence_recognition_{modality}": dict.fromkeys(segment.sample_id for segment in segments)
+                for modality in ("audio", "face", "text")
+            },
             "ambivalence_recognition_scene": {
                 segment.sample_id: (torch.zeros(1, 3, 3), row.unsqueeze(0))
                 for segment, row in zip(segments, scores, strict=True)

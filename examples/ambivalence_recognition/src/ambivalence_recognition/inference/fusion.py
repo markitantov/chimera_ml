@@ -44,23 +44,21 @@ class FusionStep:
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
         timings = StageTimings(ctx.device)
-        duration = ctx.get_artifact("ambivalence_recognition_duration")
+        duration = ctx.artifacts["ambivalence_recognition_duration"]
         try:
             with timings.measure("Fusion and XAI" if self.on_prediction else "Fusion"):
                 if self._model is None:
                     self._model = self._load_model(ctx)
 
-                segments = ctx.get_artifact(SEGMENTS)
-                segment_text = ctx.get_artifact("ambivalence_recognition_segment_text", {})
-                signals = {modality: ctx.get_artifact(f"ambivalence_recognition_{modality}") for modality in MODALITIES}
-                results, probabilities, logits, segment_shapes = [], [], [], {}
-                for segment in segments or (None,):
-                    sample_id = segment.sample_id if segment else "video-0"
+                segments = ctx.artifacts[SEGMENTS]
+                segment_text = ctx.artifacts["ambivalence_recognition_segment_text"]
+                signals = {modality: ctx.artifacts[f"ambivalence_recognition_{modality}"] for modality in MODALITIES}
+                results, probabilities, logits, segment_shapes = [], [], {}, {}
+                for segment in segments:
+                    sample_id = segment.sample_id
                     inputs, masks, availability, shapes = {}, {}, {}, {}
-                    for modality, signal in signals.items():
-                        if isinstance(signal, dict):
-                            signal = signal.get(sample_id)
-
+                    for modality, segment_signals in signals.items():
+                        signal = segment_signals[sample_id]
                         available = False
                         if signal is not None:
                             temporal, scores = signal
@@ -89,16 +87,16 @@ class FusionStep:
 
                     segment_probabilities = output.preds.softmax(dim=-1)[0].cpu()
                     probabilities.append(segment_probabilities)
-                    logits.append(output.preds[0].cpu().tolist())
+                    logits[sample_id] = output.preds[0].cpu().tolist()
                     segment_shapes[sample_id] = shapes
                     results.append(
                         {
                             "sample_id": sample_id,
-                            "start_sec": segment.start_sec if segment else 0.0,
-                            "end_sec": segment.end_sec if segment else duration,
+                            "start_sec": segment.start_sec,
+                            "end_sec": segment.end_sec,
                             "ambivalence": format_prediction(segment_probabilities),
                             "modalities": availability,
-                            "transcript": segment_text.get(sample_id, ctx.get_artifact("transcription")),
+                            "transcript": segment_text[sample_id],
                         }
                     )
 
@@ -111,28 +109,18 @@ class FusionStep:
                     "modalities": {
                         modality: any(result["modalities"][modality] for result in results) for modality in MODALITIES
                     },
-                    "transcript": ctx.get_artifact("transcription"),
+                    "transcript": ctx.artifacts["transcription"],
+                    "segments": results,
                 }
                 if len(results) == 1:
                     ctx.predictions["sample_id"] = results[0]["sample_id"]
 
-                if segments is not None:
-                    ctx.predictions["segments"] = results
-                elif duration is not None:
-                    ctx.set_artifact(
-                        "fusion_predictions",
-                        [{key: results[0][key] for key in ("sample_id", "start_sec", "end_sec", "ambivalence")}],
-                    )
-
                 ctx.set_artifact("ambivalence_recognition_logits", logits)
-                ctx.set_artifact(
-                    "ambivalence_recognition_shapes",
-                    next(iter(segment_shapes.values())) if len(results) == 1 else segment_shapes,
-                )
+                ctx.set_artifact("ambivalence_recognition_shapes", segment_shapes)
 
             timings.steps = [
                 item
-                for name in ("audio_extraction", "transcription", "face", "scene", "audio", "text")
+                for name in ("audio_extraction", "transcription", "face", "audio", "text")
                 for item in ctx.get_artifact(f"ambivalence_recognition_{name}_timings", [])
             ] + timings.steps
             timings.started_at = ctx.get_artifact("ambivalence_recognition_started_at", timings.started_at)

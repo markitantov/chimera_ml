@@ -14,6 +14,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Fixed
 
+- Ambivalence Recognition uses the segment DAG for single-segment inputs and bounds audio features and segment transcription to the video interval.
 - Affective States Recognition predicts emotion, sentiment, and XAI per overlapping segment, uses averaged audio and video features plus the full transcript for video-level predictions, and transcribes the full audio independently of segment overlap.
 - Affective States Recognition retains face crops without accumulating full-size video frames in inference artifacts.
 - Affective States Recognition releases face crops after successful feature extraction, reducing artifact copies in later inference steps.

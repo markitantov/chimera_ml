@@ -69,8 +69,21 @@ def test_fusion_loads_checkpoint_once_until_released(tmp_path, monkeypatch, pack
                 }
             ],
         },
-        "ambivalence_recognition": {"ambivalence_recognition_audio": (torch.ones(1, 2, 2), torch.ones(1, 2))},
     }
+    if package == "ambivalence_recognition":
+        from ambivalence_recognition.inference.segments import SEGMENTS, Segment
+
+        features[package] = {
+            SEGMENTS: (Segment("video-0", 0, 1, 0, 10),),
+            "ambivalence_recognition_duration": 1,
+            "ambivalence_recognition_audio": {"video-0": (torch.ones(1, 2, 2), torch.ones(1, 2))},
+            "ambivalence_recognition_face": {"video-0": None},
+            "ambivalence_recognition_scene": {"video-0": None},
+            "ambivalence_recognition_text": {"video-0": None},
+            "ambivalence_recognition_segment_text": {"video-0": ""},
+            "transcription": "",
+        }
+
     step = fusion.FusionStep()
     pipeline = InferencePipeline([InferenceGraphNode("fusion", step)])
     assert loads == builds == []

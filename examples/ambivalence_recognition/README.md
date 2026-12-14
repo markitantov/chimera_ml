@@ -134,9 +134,10 @@ configuration copy for a sequential comparison. To disable XAI, replace the
 `params`, retain its `after` dependencies and update the output step's `after` to
 `["ambivalence_recognition_fusion_step"]`.
 
-The steps live in `inference/preprocessing.py`, `inference/extract_features.py`
-and `inference/fusion.py`. `utils.py` retains the reference's shared decoding
-and `StageTimings`. Transformers and Ultralytics initialization is guarded by a
+The steps live in `inference/segments.py`, `inference/preprocessing.py`,
+`inference/extract_features.py` and `inference/fusion.py`. The segment plan
+is required. `inference/visual_segments.py` supplies the shared decoder for
+one or several segments. Transformers and Ultralytics initialization is guarded by a
 process-wide lock because both can mutate global PyTorch state; ordinary feature
 inference remains parallel. Chimera remains the only DAG scheduler. There is no
 profiling step; fusion reports the reference RTF summary after all branches
@@ -144,8 +145,10 @@ finish. In parallel mode branch timings overlap, so their sum is not wall time.
 
 Chimera deep-copies artifacts for each scheduled step. The visual step retains
 sampled RGB Scene frames and prepared face tensors only for active windows.
-Only the CPU feature sequences and logits are published for fusion. FFmpeg
-decodes audio once; the full waveform feeds the audio and Whisper contexts. Concurrent backbones increase
+The modality feature sequences, logits and shapes are keyed by `sample_id`.
+FFmpeg decodes audio once. Audio features and segment transcription always
+use the segment's audio slice. The full audio track provides the video
+transcript, which Whisper reuses for a segment that covers the entire waveform. Concurrent backbones increase
 peak memory and may compete for the same GPU. Thread limits such as
 `OMP_NUM_THREADS=4 MKL_NUM_THREADS=4` can help avoid CPU oversubscription; benchmark
 rather than assuming parallel execution is faster.

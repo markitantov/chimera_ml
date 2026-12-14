@@ -101,10 +101,9 @@ def test_scene_model_uses_batch_contract_and_strict_checkpoint(visual_modules):
     assert output.aux["temporal_features"].shape == (1, 8, 8)
 
 
-def test_visual_steps_keep_sampling_controls_and_extractor_fields(visual_modules):
+def test_visual_step_keeps_sampling_controls_and_extractor_fields(visual_modules):
     extract_features = importlib.import_module("ambivalence_recognition.inference.extract_features")
     face_step = extract_features.ExtractFaceFeaturesStep(frame_limit=4, seed=7)
-    scene_step = extract_features.ExtractSceneFeaturesStep()
     assert (face_step.frame_limit, face_step.seed) == (4, 7)
     assert face_step._face_extractor is None
-    assert scene_step._scene_extractor is None
+    assert face_step._scene_extractor is None

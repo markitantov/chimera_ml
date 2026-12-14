@@ -74,20 +74,27 @@ def test_whisper_rejects_mismatched_known_revision(ambivalence_modules):
 
 def test_transcribe_step_handles_empty_audio_without_loading_whisper(ambivalence_modules, tmp_path):
     preprocessing = ambivalence_modules[2]
+    from ambivalence_recognition.inference.segments import SEGMENTS, Segment
+
     from chimera_ml.inference import InferenceContext
 
     step = preprocessing.TranscribeAudioStep()
     context = InferenceContext(tmp_path / "video.mp4", tmp_path, "cpu", {})
     context.set_artifact("audio_waveform", torch.empty(0))
     context.set_artifact("audio_sample_rate", 16000)
+    context.set_artifact(SEGMENTS, (Segment("video-0", 0, 1, 0, 10),))
     step.run(context)
     assert context.get_artifact("transcription") == ""
-    assert "ambivalence_recognition_transcript" not in context.artifacts
+    assert context.get_artifact("ambivalence_recognition_segment_text") == {
+        "video-0": context.get_artifact("transcription")
+    }
     assert step._pipeline is None
 
 
-def test_transcribe_step_publishes_only_standard_transcription(ambivalence_modules, tmp_path):
+def test_transcribe_step_publishes_video_and_segment_transcription(ambivalence_modules, tmp_path):
     preprocessing = ambivalence_modules[2]
+    from ambivalence_recognition.inference.segments import SEGMENTS, Segment
+
     from chimera_ml.inference import InferenceContext
 
     step = preprocessing.TranscribeAudioStep()
@@ -95,6 +102,9 @@ def test_transcribe_step_publishes_only_standard_transcription(ambivalence_modul
     context = InferenceContext(tmp_path / "video.mp4", tmp_path, "cpu", {})
     context.set_artifact("audio_waveform", torch.ones(8))
     context.set_artifact("audio_sample_rate", 16000)
+    context.set_artifact(SEGMENTS, (Segment("video-0", 0, 1, 0, 10),))
     step.run(context)
     assert context.get_artifact("transcription") == "hello"
-    assert "ambivalence_recognition_transcript" not in context.artifacts
+    assert context.get_artifact("ambivalence_recognition_segment_text") == {
+        "video-0": context.get_artifact("transcription")
+    }

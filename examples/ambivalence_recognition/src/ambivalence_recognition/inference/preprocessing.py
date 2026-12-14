@@ -58,21 +58,20 @@ class TranscribeAudioStep:
         timings = StageTimings(ctx.device)
         try:
             with timings.measure("Whisper"):
-                segments = ctx.get_artifact(SEGMENTS)
+                segments = ctx.artifacts[SEGMENTS]
                 sample_rate = int(ctx.get_artifact("audio_sample_rate", 16000))
                 transcription = self.transcribe_waveform(waveform, sample_rate, ctx.device)
-                if segments:
-                    segment_text = {
-                        segment.sample_id: self.transcribe_waveform(
-                            segment.audio(waveform, sample_rate) if waveform is not None else None,
-                            sample_rate,
-                            ctx.device,
-                        )
-                        if len(segments) > 1
-                        else transcription
-                        for segment in segments
-                    }
-                    ctx.set_artifact("ambivalence_recognition_segment_text", segment_text)
+                segment_text = {}
+                for segment in segments:
+                    text = transcription
+                    if waveform is not None:
+                        audio = segment.audio(waveform, sample_rate)
+                        if audio.numel() != waveform.numel():
+                            text = self.transcribe_waveform(audio, sample_rate, ctx.device)
+
+                    segment_text[segment.sample_id] = text
+
+                ctx.set_artifact("ambivalence_recognition_segment_text", segment_text)
 
         except BaseException:
             self.release_resources()

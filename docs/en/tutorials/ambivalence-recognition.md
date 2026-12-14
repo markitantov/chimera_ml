@@ -40,14 +40,18 @@ chimera-ml studio
 The `ambivalence_recognition_build_segments_step` uses video duration,
 including for videos without audio. Its default parameters are
 `seg_max_length: 4`, `seg_shift: 2` and `seg_min_length: 1` in seconds.
-Each segment has a shared `sample_id` and time bounds for all four modalities.
+The build step is required. Each segment has a shared `sample_id` and time
+bounds for all four modalities.
 Face and Scene share one video decoding pass. Scene samples 16 frames per
 segment, repeating indices when needed. The visual step retains only the scene
-frames and prepared face tensors for active windows.
+frames and prepared face tensors for active windows, using the same stream
+for one or several segments.
 
 Each segment gets a TOMAR prediction and its own signed XAI deltas.
 `predictions.segments` supplies the Raw timeline in Studio. Aggregated mode
 combines overlaps on that timeline. The video summary reports the arithmetic
 mean of all segment probabilities and assigns the class with the highest mean.
-The full transcript comes from continuous audio. Text features come from each
-segment's transcript.
+The video transcript comes from the full audio track. Audio features and
+segment transcripts use the bounded audio slice even for a single segment.
+Whisper reuses the full transcript when that slice covers the complete
+waveform. RoBERTa uses the transcript for the segment.
