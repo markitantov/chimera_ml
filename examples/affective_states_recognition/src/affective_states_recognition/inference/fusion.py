@@ -26,13 +26,14 @@ class FusionStep:
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
         features = list(ctx.get_artifact("features", []))
+        transcription = str(ctx.get_artifact("transcription", ""))
         if not features:
             ctx.set_artifact(
                 "predictions",
                 {
                     "emotion": None,
                     "sentiment": None,
-                    "text": "",
+                    "text": transcription,
                     "segments": [],
                     "status": "no_predictions",
                 },
@@ -44,7 +45,6 @@ class FusionStep:
         segment_predictions: list[dict[str, Any]] = []
         emotion_probs_list: list[torch.Tensor] = []
         sentiment_probs_list: list[torch.Tensor] = []
-        weights: list[float] = []
 
         for offset in range(0, len(features), self.batch_size):
             batch_items = features[offset : offset + self.batch_size]
@@ -82,11 +82,9 @@ class FusionStep:
                 sentiment_probs = torch.softmax(sentiment_logits, dim=-1)
                 emotion_index = int(torch.argmax(emotion_probs).item())
                 sentiment_index = int(torch.argmax(sentiment_probs).item())
-                weight = max(float(item["weight"]), 1e-6)
 
                 emotion_probs_list.append(emotion_probs)
                 sentiment_probs_list.append(sentiment_probs)
-                weights.append(weight)
                 segment_predictions.append(
                     {
                         "index": int(item["index"]),
@@ -95,7 +93,7 @@ class FusionStep:
                         "end_sec": round(float(item["end_sec"]), 6),
                         "duration_sec": round(float(item["duration_sec"]), 6),
                         "speech_duration_sec": round(float(item["speech_duration_sec"]), 6),
-                        "weight": round(weight, 6),
+                        "weight": round(float(item["weight"]), 6),
                         "text": str(item["text"]),
                         "has_text": bool(item["has_text"]),
                         "has_speech": bool(item["has_speech"]),
@@ -120,13 +118,8 @@ class FusionStep:
                     }
                 )
 
-        weights_tensor = torch.as_tensor(weights, dtype=torch.float32)
-        emotion_mean_probs = (torch.stack(emotion_probs_list, dim=0) * weights_tensor[:, None]).sum(
-            dim=0
-        ) / weights_tensor.sum()
-        sentiment_mean_probs = (torch.stack(sentiment_probs_list, dim=0) * weights_tensor[:, None]).sum(
-            dim=0
-        ) / weights_tensor.sum()
+        emotion_mean_probs = torch.stack(emotion_probs_list).mean(dim=0)
+        sentiment_mean_probs = torch.stack(sentiment_probs_list).mean(dim=0)
         emotion_index = int(torch.argmax(emotion_mean_probs).item())
         sentiment_index = int(torch.argmax(sentiment_mean_probs).item())
 
@@ -149,7 +142,7 @@ class FusionStep:
                         for index, name in enumerate(self.sentiment_class_names)
                     },
                 },
-                "text": " ".join(item["text"] for item in segment_predictions if item["text"]).strip(),
+                "text": transcription,
                 "segments": segment_predictions,
             },
         )

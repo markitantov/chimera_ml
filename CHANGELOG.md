@@ -13,6 +13,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Fixed
 
+- Affective States Recognition predicts emotion, sentiment, and XAI per overlapping segment, averages segment probabilities for video-level predictions, and transcribes the full audio independently of segment overlap.
 - Affective States Recognition retains face crops without accumulating full-size video frames in inference artifacts.
 - Affective States Recognition releases face crops after successful feature extraction, reducing artifact copies in later inference steps.
 

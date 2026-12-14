@@ -61,7 +61,7 @@ affective_states_recognition_transcribe_segments_step    resolve_checkpoints_ste
              affective_states_recognition_extract_features_step
                      |
                      v
-                 affective_states_recognition_fusion_step
+                 xai_step (affective_states_recognition_fusion_step)
                      |
                      v
          write_json_predictions_step
@@ -79,6 +79,21 @@ writer. The implemented stages are audio
 decoding, Silero VAD, fixed segment construction, Whisper transcription, YOLO
 face detection, audio/video/text feature extraction, checkpoint-backed fusion,
 and JSON output.
+
+The build-segments step takes `seg_max_length: 3`, `seg_shift: 2`,
+and `seg_min_length: 2` in seconds. It slices the audio into overlapping
+segments and uses VAD intersections to mark speech. A clip of up to three
+seconds forms one segment. On longer clips, a final partial segment is
+included if it meets the minimum duration. Put the three segmentation settings
+under the build-segments step when migrating a custom YAML. Remove
+`use_vad_boundaries`, `max_segment_length`, `max_pause_length`,
+`min_segment_length`, and the feature step's `win_*` settings.
+
+Whisper supplies text for each segment. The video transcript comes from
+the whole waveform, so overlapping segment texts are never concatenated
+into it. Feature extraction produces one audio, video, and text input per
+segment using the trained LEFSA input sizes, with 10 fps video and up to
+48 text tokens.
 
 Face detection passes cropped faces with timestamps and sampled-frame indices
 to feature extraction. Full-size frames are processed one at a time.
@@ -115,6 +130,7 @@ Fusion writes this artifact to InferenceContext.predictions:
   "segments": [
     {
       "index": 0,
+      "sample_id": "0",
       "start_sec": 0.0,
       "end_sec": 3.0,
       "duration_sec": 3.0,
@@ -132,15 +148,12 @@ Fusion writes this artifact to InferenceContext.predictions:
 }
 ~~~
 
-Each segment contains timing, duration, speech duration, the aggregation
-weight, transcription, modality-availability flags, window count, and
-segment-level emotion/sentiment objects. The weight is constructed as
-max(speech duration, segment duration) in seconds by the implementation; since
-speech intersections are bounded by the segment, it is normally the segment
-duration. Feature extraction averages the audio and video window features
-within each segment and uses zero feature tensors when a modality is absent.
-The final emotion and sentiment probabilities are weighted averages of segment
-probabilities. They are softmax probabilities, not calibrated confidence.
+Each segment contains its identifier, time bounds, duration, speech duration,
+transcription, modality flags, and emotion and sentiment probabilities. The
+legacy `weight` field reports the segment duration, and `num_windows` is one
+per segment. The video-level probabilities are the arithmetic mean of the
+segment softmax probabilities for each class. The class with the highest mean
+is the video-level prediction.
 
 The JSON writer adds an outer envelope:
 
@@ -162,7 +175,7 @@ object. Training outputs and inference output are separate workflows.
 The FusionStep exposes `on_prediction`, and the inference configuration wraps
 it with the existing `xai_step` using mask interventions for audio/video/text
 features. The `xai` artifact contains baseline scores and signed modality
-deltas; this is sensitivity analysis, not causal importance. See the generic
+deltas for each segment, linked by `sample_id`; this is sensitivity analysis, not causal importance. See the generic
 XAI guide for the artifact contract. External data, model weights, media
 decoding, network access, and writable cache space remain prerequisites.
 

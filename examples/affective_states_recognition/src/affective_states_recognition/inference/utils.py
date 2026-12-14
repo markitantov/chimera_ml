@@ -5,6 +5,9 @@ if TYPE_CHECKING:
     from chimera_ml.inference import InferenceContext
 
 
+LEFSA_INPUT_SECONDS = 3
+
+
 def resolve_checkpoint_path(ctx: "InferenceContext", checkpoint_key: str) -> str:
     checkpoints = ctx.get_artifact("checkpoints", {})
     if not isinstance(checkpoints, dict):

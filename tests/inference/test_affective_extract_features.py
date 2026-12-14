@@ -18,7 +18,7 @@ def test_successful_feature_extraction_releases_face_crops(tmp_path, monkeypatch
     monkeypatch.syspath_prepend(str(example))
     module = importlib.import_module("affective_states_recognition.inference.extract_features")
 
-    step = module.ExtractFeaturesStep(win_max_length=1, video_target_fps=2)
+    step = module.ExtractFeaturesStep(video_target_fps=2)
     step._resource_key = ("cpu", 2)
     step._zero_audio_features = torch.zeros(1, 1)
     step._zero_text_features = torch.zeros(1, 1)
@@ -49,6 +49,7 @@ def test_successful_feature_extraction_releases_face_crops(tmp_path, monkeypatch
         config={},
         artifacts={
             "audio_sample_rate": 2,
+            "audio_waveform": torch.zeros(4),
             "faces": [{"timestamp": 1.5, "crop_image": crop}],
             "segments": [segment],
             "fps": 2.0,
