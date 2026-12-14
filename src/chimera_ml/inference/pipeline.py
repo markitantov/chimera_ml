@@ -118,6 +118,8 @@ class InferencePipeline:
         self.name = name
         self.parallel_mode = parallel_mode
         self._dependency_cache: dict[tuple[str, str], bool] = {}
+        self._executor: ThreadPoolExecutor | None = None
+        self._executor_lock = Lock()
 
     def run(
         self,
@@ -208,7 +210,18 @@ class InferencePipeline:
                     active.remove(node.node_id)
                     publish()
 
-        with ThreadPoolExecutor(max_workers=max(len(self.nodes), 1)) as executor:
+        with self._executor_lock:
+            if retain_resources:
+                if self._executor is None:
+                    self._executor = ThreadPoolExecutor(max_workers=max(len(self.nodes), 1))
+
+                executor = self._executor
+                owns_executor = False
+            else:
+                executor = ThreadPoolExecutor(max_workers=max(len(self.nodes), 1))
+                owns_executor = True
+
+        try:
             while pending or running:
                 check_cancelled()
                 ready_ids = [
@@ -261,6 +274,13 @@ class InferencePipeline:
                             completed.add(node.node_id)
                             publish()
 
+        finally:
+            if running:
+                wait(running)
+
+            if owns_executor:
+                executor.shutdown(wait=True)
+
         check_cancelled()
 
         ctx.artifacts = working_ctx.artifacts
@@ -287,6 +307,13 @@ class InferencePipeline:
 
     def close(self) -> None:
         """Release retained resources once all runs have finished."""
+        with self._executor_lock:
+            executor = self._executor
+            self._executor = None
+
+        if executor is not None:
+            executor.shutdown(wait=True)
+
         errors: list[Exception] = []
         for node in reversed(self.nodes):
             release = getattr(node.step, "release_resources", None)

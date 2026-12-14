@@ -40,7 +40,9 @@ exception takes precedence. Calls without `cancel_event` behave as before.
 By default, `run()` releases resources exposed by a step's optional
 `release_resources()` hook after that step finishes. Use
 `run(context, retain_resources=True)` with a fresh context for each sequential
-run to reuse resources on the same device. Call `pipeline.close()` after the
+run to reuse resources on the same device. The retained pipeline lazily creates
+one executor and reuses its workers across these runs. Calls without retention
+use a temporary executor that is shut down before `run()` returns. Call `pipeline.close()` after the
 last run and after a failed or cancelled retained run. The hook must release
 only step-owned resources, leave returned artifacts usable, and be safe to
 call more than once. `XAIStep` forwards cleanup to its wrapped step and

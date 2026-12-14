@@ -823,6 +823,51 @@ def test_pipeline_cancellation_during_last_step_preserves_seed_artifacts(tmp_pat
     assert ctx.artifacts == {"existing": 42}
 
 
+def test_pipeline_reuses_retained_executor_and_recreates_it_after_close(tmp_path, monkeypatch):
+    created = []
+    shutdown = []
+    original_executor = ThreadPoolExecutor
+
+    class SpyExecutor(original_executor):
+        def __init__(self, *, max_workers):
+            super().__init__(max_workers=max_workers)
+            created.append(self)
+
+        def shutdown(self, wait=True, *, cancel_futures=False):
+            shutdown.append(self)
+            return super().shutdown(wait=wait, cancel_futures=cancel_futures)
+
+    monkeypatch.setattr("chimera_ml.inference.pipeline.ThreadPoolExecutor", SpyExecutor)
+    pipeline = InferencePipeline([InferenceGraphNode("step", _OrderStep("done"))])
+    pipeline.run(_make_ctx(tmp_path), retain_resources=True)
+    assert created == [pipeline._executor]
+    pipeline.run(_make_ctx(tmp_path), retain_resources=True)
+    assert len(created) == 1
+    pipeline.close()
+    assert shutdown == created
+    pipeline.close()
+    pipeline.run(_make_ctx(tmp_path), retain_resources=True)
+    assert len(created) == 2
+    pipeline.close()
+
+
+def test_pipeline_nonretained_executor_is_shutdown_after_each_run(tmp_path, monkeypatch):
+    shutdown = []
+    original_executor = ThreadPoolExecutor
+
+    class SpyExecutor(original_executor):
+        def shutdown(self, wait=True, *, cancel_futures=False):
+            shutdown.append(self)
+            return super().shutdown(wait=wait, cancel_futures=cancel_futures)
+
+    monkeypatch.setattr("chimera_ml.inference.pipeline.ThreadPoolExecutor", SpyExecutor)
+    pipeline = InferencePipeline([InferenceGraphNode("step", _OrderStep("done"))])
+    pipeline.run(_make_ctx(tmp_path))
+    pipeline.run(_make_ctx(tmp_path))
+    assert len(shutdown) == 2
+    assert pipeline._executor is None
+
+
 def test_build_inference_pipeline_requires_explicit_id_for_duplicate_step_names(tmp_path):
     step_name = f"test_inference_duplicate_name_{uuid4().hex}"
     join_name = f"test_inference_duplicate_name_join_{uuid4().hex}"
