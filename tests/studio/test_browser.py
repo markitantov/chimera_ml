@@ -2828,3 +2828,42 @@ def test_discovered_task_labels_and_empty_state(tmp_path, monkeypatch, discovery
             browser.close()
     finally:
         demo.close()
+
+
+def test_ambivalence_overlapping_segments_offer_raw_and_aggregated(browser_page, workspace, monkeypatch):
+    from playwright.sync_api import expect
+
+    result = copy.deepcopy(workspace[1]["ambivalence"])
+    prediction = result["predictions"]
+    prediction.pop("sample_id")
+    prediction["segments"] = [
+        {
+            "sample_id": sample_id,
+            "start_sec": start,
+            "end_sec": end,
+            "ambivalence": {
+                "label": "Presence" if score > 0.5 else "Absence",
+                "probabilities": {"Absence": 1 - score, "Presence": score},
+            },
+        }
+        for sample_id, start, end, score in (("video-0", 0, 4, 0.25), ("video-1", 2, 5, 0.75))
+    ]
+    baseline = result["xai"]["samples"][0]
+    result["xai"]["samples"] = [{**baseline, "sample_id": sample_id} for sample_id in ("video-0", "video-1")]
+    result["xai_sample_ranges"] = {"video-0": [[0, 4]], "video-1": [[2, 5]]}
+    result.pop("artifacts")
+    monkeypatch.setitem(workspace[1], "ambivalence", result)
+
+    page = browser_page
+    replay_result(page, workspace, "ambivalence")
+    mode = page.locator("[data-studio-mode]")
+    expect(mode).to_be_visible()
+    expect(mode).to_have_value("aggregated")
+    task = page.locator("[data-studio-workspace]").evaluate("e => JSON.parse(e.dataset.studioWorkspace).predictions[0]")
+    assert [(row["start"], row["end"]) for row in task["aggregated"]] == [(0, 2), (2, 4), (4, 5)]
+    assert [row["values"]["ambivalence.Presence"] for row in task["aggregated"]] == [0.25, 0.5, 0.75]
+    mode.select_option("raw")
+    expect(mode).to_have_value("raw")
+    assert [row["sample_id"] for row in task["raw"]] == ["video-0", "video-1"]
+    page.locator('[data-studio-tab="segments"]').click()
+    expect(page.locator("[data-studio-segments]")).to_contain_text("0.00")

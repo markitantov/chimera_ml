@@ -35,11 +35,12 @@ def test_canonical_yaml_builds_sequential_and_parallel_graph(modules):
         assert fusion.step.modalities == ["face", "scene", "audio", "text"]
         if parallel:
             assert set(fusion.after) == {
-                f"ambivalence_recognition_extract_{name}_features_step" for name in ("face", "scene", "audio", "text")
+                f"ambivalence_recognition_extract_{name}_features_step" for name in ("face", "audio", "text")
             }
-            assert next(
-                node for node in pipeline.nodes if node.node_id == "ambivalence_recognition_extract_scene_features_step"
-            ).after == ("ambivalence_recognition_extract_face_features_step",)
+            visual = next(
+                node for node in pipeline.nodes if node.node_id == "ambivalence_recognition_extract_face_features_step"
+            )
+            assert "ambivalence_recognition_build_segments_step" in visual.after
 
 
 def test_canonical_yaml_uses_builtin_checkpoint_resolver(modules):
@@ -93,3 +94,34 @@ def test_parallel_feature_step_handles_missing_audio_without_worker_files(module
     assert result.get_artifact("ambivalence_recognition_audio") is None
     assert "ambivalence_recognition_audio_timings" in result.written_artifact_keys
     assert not list(context.work_dir.glob("ambivalence_recognition_*/input.pkl"))
+
+
+def test_audio_and_transcript_use_same_segment_bounds(modules, context, monkeypatch):
+    from ambivalence_recognition.inference.preprocessing import TranscribeAudioStep
+    from ambivalence_recognition.inference.segments import SEGMENTS, Segment
+
+    segments = (Segment("video-0", 0, 4, 0, 40), Segment("video-1", 2, 6, 20, 60))
+    context.artifacts.update({SEGMENTS: segments, "audio_waveform": torch.arange(12), "audio_sample_rate": 2})
+    transcriber = TranscribeAudioStep()
+    speech_inputs = []
+
+    def transcribe(waveform, sample_rate, device):
+        ends = waveform[[0, -1]].tolist()
+        speech_inputs.append(ends)
+        return f"{ends[0]}-{ends[1]}"
+
+    monkeypatch.setattr(transcriber, "_transcribe", transcribe)
+    transcriber.run(context)
+
+    assert speech_inputs == [[0, 11], [0, 7], [4, 11]]
+    assert context.get_artifact("transcription") == "0-11"
+    assert context.get_artifact("ambivalence_recognition_segment_text") == {"video-0": "0-7", "video-1": "4-11"}
+
+    audio = modules.ExtractAudioFeaturesStep()
+    audio._audio_extractor = lambda wave: (wave, torch.zeros(1, 2))
+    audio.run(context)
+    signals = context.get_artifact("ambivalence_recognition_audio")
+    assert {key: value[0][[0, -1]].tolist() for key, value in signals.items()} == {
+        "video-0": [0, 7],
+        "video-1": [4, 11],
+    }

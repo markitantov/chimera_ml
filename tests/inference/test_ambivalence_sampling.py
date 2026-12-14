@@ -7,6 +7,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from chimera_ml.inference import InferenceContext
+
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples/ambivalence_recognition"
 
 
@@ -105,4 +107,49 @@ def test_sampler_releases_capture_when_decoding_fails(sampler):
     fake = FakeCV2(5, fail_at=2)
     with pytest.raises(RuntimeError, match="decode failed"):
         collect_frames(sampler, fake)
+    assert fake.capture.released
+
+
+@pytest.mark.parametrize(
+    ("frames", "bounds"),
+    [(5, [(0, 0.5)]), (49, [(0, 4), (2, 4.9)]), (61, [(0, 4), (2, 6), (4, 6.1)]), (80, [(0, 4), (2, 6), (4, 8)])],
+)
+def test_build_segments_from_video_without_audio(sampler, monkeypatch, tmp_path, frames, bounds):
+    from ambivalence_recognition.inference.segments import SEGMENTS, BuildSegmentsStep
+
+    fake = FakeCV2(frames)
+    monkeypatch.setitem(sys.modules, "cv2", fake)
+    context = InferenceContext(tmp_path / "input.mp4", tmp_path, "cpu", {})
+    BuildSegmentsStep().run(context)
+
+    segments = context.get_artifact(SEGMENTS)
+    assert [(segment.start_sec, segment.end_sec) for segment in segments] == bounds
+    assert [segment.sample_id for segment in segments] == [f"video-{index}" for index in range(len(bounds))]
+    assert fake.capture.released
+
+
+def test_segments_share_decoded_frames_and_sample_sixteen_per_scene(sampler, monkeypatch, tmp_path):
+    from ambivalence_recognition.inference.segments import Segment
+    from ambivalence_recognition.inference.visual_segments import VisualSegmentStream
+
+    fake = FakeCV2(6)
+    monkeypatch.setitem(sys.modules, "cv2", fake)
+    segments = (Segment("video-0", 0.0, 0.4, 0, 4), Segment("video-1", 0.2, 0.6, 2, 6))
+    face_indices = {segment.sample_id: [] for segment in segments}
+    completed = []
+    stream = VisualSegmentStream(tmp_path / "input.mp4", segments, None, 42, completed.append)
+    decoded = []
+    for frame in stream:
+        index = int(frame[0, 0, 0])
+        decoded.append(index)
+        for window in stream.face_targets:
+            face_indices[window.segment.sample_id].append(index)
+
+    assert decoded == list(range(6))
+    assert face_indices == {"video-0": [0, 1, 2, 3], "video-1": [2, 3, 4, 5]}
+    assert [len(window.scenes) for window in completed] == [16, 16]
+    assert [{int(frame[0, 0, 0]) for frame in window.scenes} for window in completed] == [
+        {100, 101, 102, 103},
+        {102, 103, 104, 105},
+    ]
     assert fake.capture.released

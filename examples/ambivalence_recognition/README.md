@@ -97,38 +97,38 @@ For a local configuration, launch Studio with `--config-path` and the absolute
 path to that YAML.
 
 The result contains the final `Absence`/`Presence` probabilities (class indices
-0/1), modality availability and transcript. Studio shows the original input and
-one `ambivalence` segment spanning the full video, with
-`sample_id=video-0` shared by prediction and XAI. No frame-level or unimodal
-predictions are published. Missing files and dependencies raise normal pipeline
-errors visible in CLI/Studio diagnostics.
+0/1), modality availability and the full transcript. It also includes
+`predictions.segments` with independent predictions and XAI linked by
+`sample_id`. Studio shows the raw segments and an aggregated view of their
+overlaps. The video summary averages the segment probabilities.
 
 ## DAG and parallel execution
 
 ```mermaid
 flowchart LR
+    segments[build_segments_step]
     extract[extract_audio_step]
     weights[resolve_checkpoints_step]
     extract --> transcribe[transcribe_audio_step]
-    weights --> face[extract_face_features_step]
-    face --> scene[extract_scene_features_step]
+    segments --> transcribe
+    weights --> visual[extract_face_features_step: Face and Scene]
+    segments --> visual
     extract --> audio[extract_audio_features_step]
+    segments --> audio
     weights --> audio
     transcribe --> text[extract_text_features_step]
     weights --> text
-    face --> xai[xai_step wrapping fusion_step]
-    scene --> xai
+    visual --> xai[xai_step wrapping fusion_step]
     audio --> xai
     text --> xai
     xai --> output[print_json_predictions_step]
 ```
 
-The canonical YAML uses `pipeline.parallel: true`. Dependencies refer directly to
-step names; there are no `id` fields or separate runtime section. Audio extraction
-and checkpoint resolution are independent roots. Whisper depends on extracted
-audio, text features depend on Whisper and resolved checkpoints, and audio
-features depend on both extracted audio and resolved checkpoints.
-Scene waits for face's shared video decode. Set `pipeline.parallel: false` in a
+The canonical YAML uses `pipeline.parallel: true`. The build step takes
+`seg_max_length: 4`, `seg_shift: 2` and `seg_min_length: 1` in seconds and
+uses the video timeline even when no audio is present. The visual step
+feeds both models from one decode. Whisper, the audio extractor and the visual
+step all read the same segment plan. Set `pipeline.parallel: false` in a
 configuration copy for a sequential comparison. To disable XAI, replace the
 `xai_step` node with `name: "ambivalence_recognition_fusion_step"`, remove its
 `params`, retain its `after` dependencies and update the output step's `after` to
@@ -142,10 +142,10 @@ inference remains parallel. Chimera remains the only DAG scheduler. There is no
 profiling step; fusion reports the reference RTF summary after all branches
 finish. In parallel mode branch timings overlap, so their sum is not wall time.
 
-Chimera deep-copies artifacts for each scheduled step. Face processing therefore
-streams video rather than retaining every frame; only sixteen scene frames and
-CPU feature sequences/logits are passed downstream. Audio is decoded once, but
-its full waveform is copied into branch contexts. Concurrent backbones increase
+Chimera deep-copies artifacts for each scheduled step. The visual step retains
+sampled RGB Scene frames and prepared face tensors only for active windows.
+Only the CPU feature sequences and logits are published for fusion. FFmpeg
+decodes audio once; the full waveform feeds the audio and Whisper contexts. Concurrent backbones increase
 peak memory and may compete for the same GPU. Thread limits such as
 `OMP_NUM_THREADS=4 MKL_NUM_THREADS=4` can help avoid CPU oversubscription; benchmark
 rather than assuming parallel execution is faster.
@@ -158,7 +158,7 @@ rather than assuming parallel execution is faster.
 | Checkpoint downloads and JSON output | Built-in `resolve_checkpoints_step`, `print_json_predictions_step`; `write_json_predictions_step` can be appended with `after: ["xai_step"]` |
 | `ambivalence_recognition_extract_face_features_step` | ORAGEN/ASR detection uses different sampling, tracking and preprocessing; this checkpoint needs largest-face detection, an in-memory JPEG round trip, nearest resize and BGR mean subtraction; shared scene sampling uses the same decode pass |
 | `ambivalence_recognition_extract_audio_step` | ORAGEN/ASR extraction/VAD/windowing does not preserve the reference's full-track FFmpeg float32 decode and absent-track behavior; one array feeds both audio and Whisper |
-| `ambivalence_recognition_extract_scene_features_step` | Existing image/scene extractors do not implement this VideoMAEv2 token path, sixteen frames, 14×14 spatial pooling and checkpoint-specific Mamba head |
+| `ambivalence_recognition_build_segments_step` | Builds the shared window plan from the video frame count and rate, including videos without audio |
 | `ambivalence_recognition_extract_audio_features_step` | Existing emotion/audio extractors differ in PCM16 round trip, full-track sample-standard-deviation normalization, layer 10 selection, pair pooling and BiMamba/head logits |
 | `ambivalence_recognition_extract_text_features_step` | Must preserve Whisper revision/settings, silence behavior and RoBERTa hidden states for valid tokens plus classifier logits |
 | `ambivalence_recognition_fusion_step` | Built-in `tomar_fusion_model` uses different projection, residual/gate activations and head; this example-specific step loads the actual checkpoint strictly and preserves its parameter keys |
@@ -196,8 +196,9 @@ classification-quality claim: no labelled TOMAR development or validation
 split was available, so WER, CER, accuracy and F1 are not reported.
 
 The canonical face branch uses deterministic stratified `frame_limit: 500`
-with seed 42. Scene extraction still receives 16 evenly distributed frames
-independently, while audio and text use the complete audio track. Set
+per segment with seed 42. Scene receives 16 uniformly sampled frames per
+segment, while audio and text features use the corresponding waveform slice.
+The full transcript is generated separately from the continuous audio track. Set
 `frame_limit: null` to process all decoded face frames.
 
 For local Studio browser acceptance in an environment with an HTTP proxy,

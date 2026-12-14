@@ -7,6 +7,7 @@ import torch
 from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.inference import InferenceContext
 
+from ambivalence_recognition.inference.segments import SEGMENTS
 from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK, StageTimings, read_audio
 
 
@@ -57,10 +58,22 @@ class TranscribeAudioStep:
         timings = StageTimings(ctx.device)
         try:
             with timings.measure("Whisper"):
-                if waveform is None or waveform.numel() == 0 or not torch.any(waveform):
-                    transcription = ""
-                else:
-                    transcription = self._transcribe(waveform, int(ctx.get_artifact("audio_sample_rate")), ctx.device)
+                segments = ctx.get_artifact(SEGMENTS)
+                sample_rate = int(ctx.get_artifact("audio_sample_rate", 16000))
+                transcription = self.transcribe_waveform(waveform, sample_rate, ctx.device)
+                if segments:
+                    segment_text = {
+                        segment.sample_id: self.transcribe_waveform(
+                            segment.audio(waveform, sample_rate) if waveform is not None else None,
+                            sample_rate,
+                            ctx.device,
+                        )
+                        if len(segments) > 1
+                        else transcription
+                        for segment in segments
+                    }
+                    ctx.set_artifact("ambivalence_recognition_segment_text", segment_text)
+
         except BaseException:
             self.release_resources()
             raise
@@ -68,6 +81,12 @@ class TranscribeAudioStep:
         ctx.set_artifact("transcription", transcription.strip())
         ctx.set_artifact("ambivalence_recognition_transcription_timings", timings.steps)
         return ctx
+
+    def transcribe_waveform(self, waveform: torch.Tensor | None, sample_rate: int, device: str) -> str:
+        if waveform is None or waveform.numel() == 0 or not torch.any(waveform):
+            return ""
+
+        return self._transcribe(waveform, sample_rate, device).strip()
 
     def _load_pipeline(self, device: str | torch.device) -> Any:
         if self._pipeline is not None:

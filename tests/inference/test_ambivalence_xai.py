@@ -9,7 +9,8 @@ from torch import nn
 from chimera_ml.core.batch import Batch
 from chimera_ml.core.registry import MODELS
 from chimera_ml.core.types import ModelOutput
-from chimera_ml.inference.steps.xai_steps import explain_batch, intervene_batch, json_value, score_mask
+from chimera_ml.inference import InferenceContext
+from chimera_ml.inference.steps.xai_steps import XAIStep, explain_batch, intervene_batch, json_value, score_mask
 from chimera_ml.models.base import BaseModel
 
 MODALITIES = ("audio", "text", "face", "scene")
@@ -233,3 +234,55 @@ def test_fusion_step_exposes_one_full_video_task(fusion_module, checkpoint, monk
         for modality in output["modalities"].values():
             (sample,) = modality["raw"]
             assert (sample["sample_id"], sample["start"], sample["end"]) == ("video-0", 0.0, 5.92)
+
+
+def test_segment_fusion_averages_probabilities_and_links_xai(fusion_module, monkeypatch, tmp_path):
+    from ambivalence_recognition.inference.fusion import FusionStep
+    from ambivalence_recognition.inference.segments import SEGMENTS, Segment
+
+    from chimera_ml.studio.xai import extract_xai_sample_ranges
+
+    class TestFusion(nn.Module):
+        emb_dims = dict.fromkeys(MODALITIES, 12)
+
+        def forward(self, batch):
+            scores = batch.inputs["scene"][:, -2:] * batch.masks["scene_mask"].unsqueeze(-1)
+            return ModelOutput(preds=scores)
+
+    segments = (Segment("video-0", 0, 4, 0, 40), Segment("video-1", 2, 6, 20, 60), Segment("video-2", 4, 7, 40, 70))
+    ctx = InferenceContext(tmp_path / "video.mp4", tmp_path, "cpu", {})
+    scores = torch.tensor([[10.0, 0.0], [0.0, 2.0], [0.0, 2.0]])
+    ctx.artifacts.update(
+        {
+            SEGMENTS: segments,
+            "ambivalence_recognition_duration": 7,
+            "transcription": "whole transcript",
+            "ambivalence_recognition_scene": {
+                segment.sample_id: (torch.zeros(1, 3, 3), row.unsqueeze(0))
+                for segment, row in zip(segments, scores, strict=True)
+            },
+        }
+    )
+    step = FusionStep()
+    monkeypatch.setattr(step, "_load_model", lambda _: TestFusion().eval())
+    wrapped = XAIStep(step=step, modalities=MODALITIES, ablation_policy="mask")
+    wrapped.run(ctx)
+
+    prediction = ctx.predictions
+    expected = scores.softmax(dim=-1).mean(dim=0)
+    assert prediction["ambivalence"]["probabilities"] == dict(
+        zip(("Absence", "Presence"), expected.tolist(), strict=True)
+    )
+    assert prediction["ambivalence"]["label"] == "Presence"
+    assert scores.mean(dim=0).argmax().item() == 0
+    assert prediction["transcript"] == "whole transcript"
+    assert [segment["sample_id"] for segment in prediction["segments"]] == ["video-0", "video-1", "video-2"]
+    assert prediction["segments"][0]["modalities"] == {"audio": False, "text": False, "face": False, "scene": True}
+    xai = ctx.get_artifact("xai")
+    assert [sample["sample_id"] for sample in xai["samples"]] == ["video-0", "video-1", "video-2"]
+    assert xai["samples"][0]["modalities"]["audio"]["status"] == "already_missing"
+    assert extract_xai_sample_ranges(xai, ctx.artifacts, prediction) == {
+        "video-0": [(0, 4)],
+        "video-1": [(2, 6)],
+        "video-2": [(4, 7)],
+    }
