@@ -32,7 +32,6 @@ class FaceDetectionStep:
             source_fps = max(float(self.fps), 1.0)
 
         frame_interval = max(round(source_fps / max(float(self.fps), 1e-6)), 1)
-        frames: list[dict[str, Any]] = []
         faces: list[dict[str, Any]] = []
         frame_index = 0
         sampled_index = 0
@@ -50,14 +49,6 @@ class FaceDetectionStep:
                 timestamp = float(frame_index) / source_fps
                 frame_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
                 frame_image = Image.fromarray(frame_rgb)
-                frames.append(
-                    {
-                        "index": sampled_index,
-                        "timestamp": timestamp,
-                        "image": frame_image,
-                        "source_frame_index": frame_index,
-                    }
-                )
 
                 best_face = self._detect_best_face(
                     detector=detector,
@@ -79,7 +70,6 @@ class FaceDetectionStep:
             if predictor is not None:
                 predictor.batch = predictor.results = predictor.dataset = predictor.plotted_img = None
 
-        ctx.set_artifact("frames", frames)
         ctx.set_artifact("faces", faces)
         ctx.set_artifact(
             "selected_face_track",

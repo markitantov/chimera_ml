@@ -80,6 +80,9 @@ decoding, Silero VAD, fixed segment construction, Whisper transcription, YOLO
 face detection, audio/video/text feature extraction, checkpoint-backed fusion,
 and JSON output.
 
+Face detection passes cropped faces with timestamps and sampled-frame indices
+to feature extraction. Full-size frames are processed one at a time.
+
 ~~~bash
 chimera-ml inference   --input examples/affective_states_recognition/samples/demo/07_neutral_neutral_cmumosei.mp4   --output prediction.json   --config-path examples/affective_states_recognition/configs/inference.yaml   --work-dir runs/affective
 ~~~

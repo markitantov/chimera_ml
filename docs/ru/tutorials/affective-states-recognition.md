@@ -80,6 +80,9 @@ affective_states_recognition_transcribe_segments_step    resolve_checkpoints_ste
 видео- и текстовых признаков, слияние с использованием контрольной точки и
 вывод JSON.
 
+Шаг обнаружения лиц передаёт на извлечение признаков кропы лиц с временными
+метками и индексами выбранных кадров. Полноразмерные кадры обрабатываются по одному.
+
 ~~~bash
 chimera-ml inference   --input examples/affective_states_recognition/samples/demo/07_neutral_neutral_cmumosei.mp4   --output prediction.json   --config-path examples/affective_states_recognition/configs/inference.yaml   --work-dir runs/affective
 ~~~
