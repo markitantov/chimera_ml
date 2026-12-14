@@ -82,6 +82,10 @@ affective_states_recognition_transcribe_segments_step    resolve_checkpoints_ste
 
 Шаг обнаружения лиц передаёт на извлечение признаков кропы лиц с временными
 метками и индексами выбранных кадров. Полноразмерные кадры обрабатываются по одному.
+После успешного извлечения признаков шаг очищает промежуточный артефакт
+`faces`. Сводка обнаружения (`selected_face_track`) и частота выборки кадров
+(`fps`) остаются доступны. Слияние и XAI используют подготовленные признаки,
+включая временные границы сегментов и флаг `has_faces`.
 
 ~~~bash
 chimera-ml inference   --input examples/affective_states_recognition/samples/demo/07_neutral_neutral_cmumosei.mp4   --output prediction.json   --config-path examples/affective_states_recognition/configs/inference.yaml   --work-dir runs/affective

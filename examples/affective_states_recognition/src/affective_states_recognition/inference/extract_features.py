@@ -156,6 +156,7 @@ class ExtractFeaturesStep:
             )
 
         ctx.set_artifact("features", prepared_features)
+        ctx.set_artifact("faces", [])
         return ctx
 
     def _init_extractors(self, ctx: InferenceContext) -> None:

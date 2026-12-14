@@ -82,6 +82,10 @@ and JSON output.
 
 Face detection passes cropped faces with timestamps and sampled-frame indices
 to feature extraction. Full-size frames are processed one at a time.
+After feature extraction succeeds, the step clears the intermediate `faces`
+artifact. The detection summary (`selected_face_track`) and sampling rate
+(`fps`) remain available. Fusion and XAI use the prepared features, which
+include segment timings and the `has_faces` flag.
 
 ~~~bash
 chimera-ml inference   --input examples/affective_states_recognition/samples/demo/07_neutral_neutral_cmumosei.mp4   --output prediction.json   --config-path examples/affective_states_recognition/configs/inference.yaml   --work-dir runs/affective
