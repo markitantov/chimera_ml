@@ -28,12 +28,15 @@ def register() -> None:
 
 def get_studio_config() -> StudioConfig:
     """Build the Studio declaration without importing model modules."""
-    from chimera_ml.studio import ModalitySpec, StudioConfig, TaskSpec, TaskType
+    from chimera_ml.studio import ModalitySpec, SampleSpec, StudioConfig, TaskSpec, TaskType
 
     try:
         inference_config = files("ambivalence_recognition.configs").joinpath("inference.yaml")
     except ModuleNotFoundError:
         inference_config = Path(__file__).resolve().parents[2] / "configs" / "inference.yaml"
+
+    sample_dir = Path(__file__).resolve().parents[2] / "samples" / "demo"
+    sample_files = sorted(sample_dir.iterdir(), key=lambda resource: resource.name) if sample_dir.is_dir() else []
 
     return StudioConfig(
         inference_config=inference_config,
@@ -84,4 +87,13 @@ def get_studio_config() -> StudioConfig:
                 "steps.ambivalence_recognition_extract_text_features_step": "Извлечение текстовых признаков",
             },
         },
+        samples=[
+            SampleSpec(
+                Path(video.name).stem,
+                video,
+                sample_dir.joinpath(Path(video.name).with_suffix(".jpg").name),
+            )
+            for video in sample_files
+            if Path(video.name).suffix == ".mp4" and video.is_file()
+        ],
     )

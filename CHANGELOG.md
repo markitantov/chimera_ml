@@ -8,6 +8,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ### Added
 
+- Added five local Ambivalence Recognition Studio demonstration clips and JPEG previews; the BAH-derived media is for the local working copy only and requires licensor approval before redistribution.
 - Ambivalence Recognition publishes overlapping TOMAR segment predictions and XAI in Studio and averages segment probabilities for the video summary.
 - Studio reuses lazily loaded inference models for example configurations that opt in, with a single active pipeline per app and fresh inputs and results on every run.
 - Retained inference pipelines lazily reuse their executor workers across sequential runs and shut them down during `close()`.

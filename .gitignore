@@ -124,3 +124,6 @@ temp/
 
 # Documentation build output
 site/
+
+# Locally licensed BAH demonstration media (never package or publish)
+examples/ambivalence_recognition/samples/demo/
