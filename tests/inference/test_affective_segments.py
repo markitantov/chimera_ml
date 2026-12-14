@@ -70,18 +70,26 @@ def test_video_transcript_uses_original_audio_once(affective, monkeypatch, sampl
     assert all(not item["has_speech"] for item in ctx.get_artifact("segments"))
 
 
-def test_fusion_averages_segment_probabilities_and_links_xai(affective, monkeypatch):
+def test_video_fusion_averages_features_and_keeps_segment_xai(affective, monkeypatch):
     _, _, ctx = affective
     module = importlib.import_module("affective_states_recognition.inference.fusion")
 
+    video_batches = []
+
     class FusionModel(torch.nn.Module):
         def forward(self, batch):
-            return ModelOutput(preds=batch.inputs["a_features"])
+            if batch.meta is None:
+                video_batches.append(batch)
+
+            inputs = batch.inputs
+            return ModelOutput(preds=inputs["a_features"] + inputs["v_features"] + inputs["t_features"])
 
     fusion = module.FusionStep(batch_size=1, emotion_class_names=["first", "second"], sentiment_class_names=["a", "b"])
-    monkeypatch.setattr(fusion, "_load_model", lambda ctx, features: FusionModel().eval())
+    load_model = Mock(return_value=FusionModel().eval())
+    monkeypatch.setattr(fusion, "_load_model", load_model)
     ctx.artifacts.update(
         transcription="continuous transcript",
+        video_text_features=torch.tensor([2.0, 0.0, 0.0, 0.0]),
         features=[
             {
                 "index": index,
@@ -95,12 +103,15 @@ def test_fusion_averages_segment_probabilities_and_links_xai(affective, monkeypa
                 "has_speech": True,
                 "has_faces": True,
                 "num_windows": 1,
-                "a_features": torch.tensor(probabilities).log(),
-                "v_features": torch.ones(1),
-                "t_features": torch.ones(1),
+                "a_features": torch.tensor(audio),
+                "v_features": torch.tensor(video),
+                "t_features": torch.zeros(4),
             }
-            for index, (duration, probabilities) in enumerate(
-                [(3.0, [0.7, 0.3, 0.1, 0.9]), (2.0, [0.25, 0.75, 0.8, 0.2])]
+            for index, (duration, audio, video) in enumerate(
+                [
+                    (3.0, [2.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 0.0]),
+                    (2.0, [0.0, 0.0, 2.0, 0.0], [0.0, 3.0, 0.0, 0.0]),
+                ]
             )
         ],
     )
@@ -110,11 +121,18 @@ def test_fusion_averages_segment_probabilities_and_links_xai(affective, monkeypa
     predictions = ctx.predictions
     assert predictions["text"] == "continuous transcript"
     assert predictions["emotion"] == {
-        "label": "second",
-        "class_index": 1,
-        "probabilities": {"first": 0.475, "second": 0.525},
+        "label": "first",
+        "class_index": 0,
+        "probabilities": {"first": 0.731059, "second": 0.268941},
     }
-    assert predictions["sentiment"]["probabilities"] == {"a": 0.45, "b": 0.55}
+    assert predictions["sentiment"]["probabilities"] == {"a": 0.622459, "b": 0.377541}
+    probability_mean = sum(segment["emotion"]["probabilities"]["first"] for segment in predictions["segments"]) / 2
+    assert probability_mean < 0.5
+    load_model.assert_called_once()
+    (video_batch,) = video_batches
+    torch.testing.assert_close(video_batch.inputs["a_features"], torch.tensor([[1.0, 0.0, 1.0, 0.5]]))
+    torch.testing.assert_close(video_batch.inputs["v_features"], torch.tensor([[0.0, 2.0, 0.0, 0.0]]))
+    torch.testing.assert_close(video_batch.inputs["t_features"], torch.tensor([[2.0, 0.0, 0.0, 0.0]]))
     assert [(s["sample_id"], s["start_sec"], s["end_sec"]) for s in predictions["segments"]] == [
         ("0", 0.0, 3.0),
         ("1", 2.0, 4.0),

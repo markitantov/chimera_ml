@@ -51,6 +51,7 @@ def test_fusion_loads_checkpoint_once_until_released(tmp_path, monkeypatch, pack
             "image_features": [{**interval, "image": torch.ones(2), "num_faces": 1, "num_frames": 1}],
         },
         "affective_states_recognition": {
+            "video_text_features": torch.ones(2),
             "features": [
                 {
                     **interval,
@@ -66,7 +67,7 @@ def test_fusion_loads_checkpoint_once_until_released(tmp_path, monkeypatch, pack
                     "has_faces": True,
                     "num_windows": 1,
                 }
-            ]
+            ],
         },
         "ambivalence_recognition": {"ambivalence_recognition_audio": (torch.ones(1, 2, 2), torch.ones(1, 2))},
     }

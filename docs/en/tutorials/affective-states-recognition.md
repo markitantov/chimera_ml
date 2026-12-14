@@ -151,9 +151,13 @@ Fusion writes this artifact to InferenceContext.predictions:
 Each segment contains its identifier, time bounds, duration, speech duration,
 transcription, modality flags, and emotion and sentiment probabilities. The
 legacy `weight` field reports the segment duration, and `num_windows` is one
-per segment. The video-level probabilities are the arithmetic mean of the
-segment softmax probabilities for each class. The class with the highest mean
-is the video-level prediction.
+per segment. For the video-level prediction, fusion averages the audio and
+video feature tensors across segments separately and uses text features from
+the complete transcript. One additional LEFSA forward produces video-level
+emotion and sentiment logits. Each task applies softmax and selects the
+class with the highest probability. The additional forward contributes
+only to the video-level result. Segment predictions and XAI remain linked
+by `sample_id`.
 
 The JSON writer adds an outer envelope:
 

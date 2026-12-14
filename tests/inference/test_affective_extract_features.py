@@ -3,6 +3,7 @@
 import importlib
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 from weakref import ref
 
 import pytest
@@ -22,6 +23,7 @@ def test_successful_feature_extraction_releases_face_crops(tmp_path, monkeypatch
     step._resource_key = ("cpu", 2)
     step._zero_audio_features = torch.zeros(1, 1)
     step._zero_text_features = torch.zeros(1, 1)
+    step._text_extractor = Mock(side_effect=[torch.tensor([[2.0]]), torch.tensor([[3.0]])])
     step._zero_video_features = torch.zeros(2, 1)
     step._video_extractor = SimpleNamespace(
         device="cpu",
@@ -41,6 +43,7 @@ def test_successful_feature_extraction_releases_face_crops(tmp_path, monkeypatch
         "duration_sec": 1.0,
         "speech_duration_sec": 0.0,
         "weight": 1.0,
+        "text": "segment",
     }
     ctx = InferenceContext(
         input_path=tmp_path / "input.mp4",
@@ -52,6 +55,7 @@ def test_successful_feature_extraction_releases_face_crops(tmp_path, monkeypatch
             "audio_waveform": torch.zeros(4),
             "faces": [{"timestamp": 1.5, "crop_image": crop}],
             "segments": [segment],
+            "transcription": "complete video",
             "fps": 2.0,
             "selected_face_track": track,
         },
@@ -62,7 +66,7 @@ def test_successful_feature_extraction_releases_face_crops(tmp_path, monkeypatch
 
     assert ctx.artifacts["faces"] == []
     assert crop_ref() is None
-    assert ctx.written_artifact_keys == {"features", "faces"}
+    assert ctx.written_artifact_keys == {"features", "faces", "video_text_features"}
     assert ctx.artifacts["selected_face_track"] == track
     assert ctx.artifacts["fps"] == 2.0
     assert ctx.artifacts["segments"] == [segment]
@@ -70,3 +74,6 @@ def test_successful_feature_extraction_releases_face_crops(tmp_path, monkeypatch
     assert feature["has_faces"] is True
     assert (feature["start_sec"], feature["end_sec"]) == (1.0, 2.0)
     torch.testing.assert_close(feature["v_features"], torch.tensor([[0.0], [7.0]]))
+    assert [entry.args for entry in step._text_extractor.call_args_list] == [("segment",), ("complete video",)]
+    torch.testing.assert_close(feature["t_features"], torch.tensor([[2.0]]))
+    torch.testing.assert_close(ctx.artifacts["video_text_features"], torch.tensor([[3.0]]))

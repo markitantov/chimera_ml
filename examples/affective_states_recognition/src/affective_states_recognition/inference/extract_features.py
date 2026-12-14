@@ -106,6 +106,15 @@ class ExtractFeaturesStep:
                 }
             )
 
+        if prepared_features:
+            transcription = str(ctx.get_artifact("transcription", ""))
+            video_text_features = (
+                torch.as_tensor(self._text_extractor(transcription), dtype=torch.float32)
+                if transcription
+                else self._zero_text_features.clone()
+            )
+            ctx.set_artifact("video_text_features", video_text_features)
+
         ctx.set_artifact("features", prepared_features)
         ctx.set_artifact("faces", [])
         return ctx
