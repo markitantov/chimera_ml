@@ -98,15 +98,21 @@ class TranscribeAudioStep:
                 kwargs["return_attention_mask"] = True
                 return super().__call__(*args, **kwargs)
 
+        runtime_device = torch.device(device)
+        model_kwargs: dict[str, Any] = {"use_safetensors": True}
+        # Whisper SDPA on MPS can produce NaN logits.
+        if runtime_device.type == "mps":
+            model_kwargs["attn_implementation"] = "eager"
+
         with MODEL_INITIALIZATION_LOCK:
             self._pipeline = pipeline(
                 "automatic-speech-recognition",
                 model=self.model_name,
                 revision=self.revision,
-                device=torch.device(device),
+                device=runtime_device,
                 feature_extractor=MaskedWhisperFeatures.from_pretrained(self.model_name, revision=self.revision),
                 chunk_length_s=self.chunk_length_s,
-                model_kwargs={"use_safetensors": True},
+                model_kwargs=model_kwargs,
             )
 
         self._pipeline.model.config.forced_decoder_ids = None

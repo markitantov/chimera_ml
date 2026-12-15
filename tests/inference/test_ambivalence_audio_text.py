@@ -1,7 +1,9 @@
 """Contracts for the isolated Ambivalence audio and text components."""
 
 import importlib
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import torch
@@ -46,6 +48,34 @@ def test_text_model_is_base_model_and_steps_are_registered(ambivalence_modules):
     assert hasattr(preprocessing, "TranscribeAudioStep")
     assert hasattr(extract_features, "ExtractAudioFeaturesStep")
     assert hasattr(extract_features, "ExtractTextFeaturesStep")
+
+
+@pytest.mark.parametrize("device", ["cpu", "cuda:1", "mps"])
+def test_whisper_uses_eager_attention_only_on_mps_and_caches_pipeline(ambivalence_modules, monkeypatch, device):
+    preprocessing = ambivalence_modules[2]
+    calls = []
+    loaded = SimpleNamespace(model=SimpleNamespace(config=SimpleNamespace()), generation_config=SimpleNamespace())
+
+    def pipeline(task, **options):
+        assert task == "automatic-speech-recognition"
+        calls.append((options["device"], options["model_kwargs"]))
+        return loaded
+
+    class FeatureExtractor:
+        @classmethod
+        def from_pretrained(cls, *_args, **_kwargs):
+            return cls()
+
+    monkeypatch.setitem(
+        sys.modules, "transformers", SimpleNamespace(pipeline=pipeline, WhisperFeatureExtractor=FeatureExtractor)
+    )
+    step = preprocessing.TranscribeAudioStep()
+    assert step._load_pipeline(device) is step._load_pipeline(device) is loaded
+    expected = {"use_safetensors": True}
+    if device == "mps":
+        expected["attn_implementation"] = "eager"
+
+    assert calls == [(torch.device(device), expected)]
 
 
 def test_whisper_defaults_to_turbo_and_preserves_large_v3_override(ambivalence_modules):

@@ -16,14 +16,15 @@ def test_affective_asr_forwards_requested_device(step_name, device, monkeypatch)
     example = Path(__file__).resolve().parents[2] / "examples/affective_states_recognition/src"
     monkeypatch.syspath_prepend(str(example))
     preprocessing = importlib.import_module("affective_states_recognition.inference.preprocessing")
-    devices = []
+    calls = []
 
-    def pipeline(task, *, model, device):
+    def pipeline(task, *, model, device, **options):
         assert task == "automatic-speech-recognition"
-        devices.append(device)
+        calls.append((device, options))
         return object()
 
     monkeypatch.setitem(sys.modules, "transformers", SimpleNamespace(pipeline=pipeline))
     step = getattr(preprocessing, step_name)()
     assert step._load_pipeline(device) is step._load_pipeline(device)
-    assert devices == [torch.device(device)]
+    expected = {"model_kwargs": {"attn_implementation": "eager"}} if device == "mps" else {}
+    assert calls == [(torch.device(device), expected)]

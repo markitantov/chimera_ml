@@ -270,10 +270,14 @@ class TranscribeAudioStep:
 
         from transformers import pipeline
 
+        runtime_device = torch.device(device)
+        # Whisper SDPA on MPS can produce NaN logits.
+        options = {"model_kwargs": {"attn_implementation": "eager"}} if runtime_device.type == "mps" else {}
         self._pipeline = pipeline(
             "automatic-speech-recognition",
             model=self.model_name,
-            device=torch.device(device),
+            device=runtime_device,
+            **options,
         )
         return self._pipeline
 
@@ -352,10 +356,14 @@ class TranscribeSegmentsStep:
 
         from transformers import pipeline
 
+        runtime_device = torch.device(device)
+        # Whisper SDPA on MPS can produce NaN logits.
+        options = {"model_kwargs": {"attn_implementation": "eager"}} if runtime_device.type == "mps" else {}
         self._pipeline = pipeline(
             "automatic-speech-recognition",
             model=self.model_name,
-            device=torch.device(device),
+            device=runtime_device,
+            **options,
         )
         return self._pipeline
 
