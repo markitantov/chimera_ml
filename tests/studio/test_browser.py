@@ -1656,7 +1656,16 @@ def test_gallery_motion_reverses_and_resizes_without_remounting_video(browser_pa
     expect(video).to_be_visible()
     video.evaluate("element => { window.galleryVideo = element; }")
     initial_height = content.bounding_box()["height"]
-    summary.press("Enter")
+    closing = summary.evaluate(
+        """element => {
+            element.click();
+            const [animation] = element.nextElementSibling.getAnimations();
+            const frames = animation.effect.getKeyframes();
+            const {duration, easing} = animation.effect.getTiming();
+            return [frames.map(frame => Number(frame.opacity)), animation.playbackRate, duration, easing];
+        }"""
+    )
+    assert closing == [[1, 0], 1, 640, "cubic-bezier(0.22, 1, 0.36, 1)"]
     page.wait_for_function(
         """height => {
             const reveal = document.querySelector('.studio-gallery-motion');
