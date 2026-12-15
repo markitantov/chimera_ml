@@ -1,11 +1,8 @@
 import os
 import subprocess
 import sys
-from collections import Counter
 from contextlib import contextmanager
-from math import isfinite
 from pathlib import Path
-from random import Random
 from threading import Lock
 from time import perf_counter
 
@@ -61,57 +58,6 @@ class StageTimings:
 
         total_rtf = f"{total / duration:.4f}x" if duration else "n/a"
         report(f"  Total | {total:.3f} s | RTF {total_rtf}")
-
-
-def video_frames(video, frame_limit, seed, scene_frames, scene_count, metadata: dict[str, float | None]):
-    """Yield face frames and collect scene frames in the same decode pass."""
-    import cv2
-
-    capture = cv2.VideoCapture(str(video))
-    try:
-        if not capture.isOpened():
-            raise ValueError(f"Could not open video: {video}")
-
-        frame_count = capture.get(cv2.CAP_PROP_FRAME_COUNT)
-        total = int(frame_count) if isfinite(frame_count) and frame_count > 0 else 0
-        fps = capture.get(cv2.CAP_PROP_FPS)
-        if total <= 0 and (frame_limit is not None or scene_count):
-            report("  Counting frames before sampling")
-            total = 0
-            while capture.grab():
-                total += 1
-
-            if not capture.open(str(video)):
-                raise ValueError(f"Could not reopen video: {video}")
-
-        scene_indices = Counter(np.linspace(0, total - 1, scene_count).round().astype(int)) if total > 0 else Counter()
-        face_indices = None
-        if frame_limit is not None and frame_limit < total:
-            rng = Random(seed)
-            face_indices = {
-                rng.randrange(i * total // frame_limit, (i + 1) * total // frame_limit) for i in range(frame_limit)
-            }
-
-        last_index = None if face_indices is None else max(face_indices.union(scene_indices))
-        index = 0
-        while (last_index is None or index <= last_index) and capture.grab():
-            use_face = face_indices is None or index in face_indices
-            repeats = scene_indices[index]
-            if use_face or repeats:
-                ok, frame = capture.retrieve()
-                if ok:
-                    if repeats:
-                        scene_frames.extend([cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)] * repeats)
-
-                    if use_face:
-                        yield frame
-
-            index += 1
-
-        if isfinite(fps) and fps > 0 and (total or index):
-            metadata["duration"] = (total or index) / fps
-    finally:
-        capture.release()
 
 
 def read_audio(video: Path) -> np.ndarray:

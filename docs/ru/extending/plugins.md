@@ -89,7 +89,7 @@ build-backend = "setuptools.build_meta"
 name = "weather-example"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["chimera-ml>=0.4.0"]
+dependencies = ["chimera-ml>=0.4.1"]
 
 [project.entry-points."chimera_ml.plugins"]
 weather_example = "weather_example.plugin:register"
@@ -162,7 +162,7 @@ steps:
   - name: print_json_predictions_step
 ```
 
-Установите пакет из родительского каталога в окружение с Chimera ML 0.4.0 и дополнением Studio. Запустите Studio из любого каталога. Выберите **Метеостанция**, загрузите видео и запустите инференс. Для демонстрации интеграции пример возвращает фиксированную температуру.
+Установите пакет из родительского каталога в окружение с Chimera ML 0.4.1 и дополнением Studio. Запустите Studio из любого каталога. Выберите **Метеостанция**, загрузите видео и запустите инференс. Для демонстрации интеграции пример возвращает фиксированную температуру.
 
 ```bash
 python -m pip install ./weather-example
@@ -171,7 +171,7 @@ chimera-ml registry list --type inference_steps
 chimera-ml studio
 ```
 
-Группа `chimera_ml.plugins` загружает функции регистрации. Группа `chimera_ml.inference_configs` принимает фабрику `StudioConfig`, готовый объект `STUDIO_CONFIG` или прежнюю пару `INFERENCE_CONFIG = (display_name, yaml_resource)`. Имена объектов в точках входа условны. Регистрацию и конфигурацию можно разместить в разных модулях. Создавайте модели при запуске инференса.
+Группа `chimera_ml.plugins` загружает функции регистрации. Группа `chimera_ml.inference_configs` принимает фабрику `StudioConfig` или готовый объект `StudioConfig`. Имена объектов в точках входа условны. Регистрацию и конфигурацию можно разместить в разных модулях. Создавайте модели при запуске инференса.
 
 | Объявление | Параметры |
 | --- | --- |

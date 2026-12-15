@@ -1,6 +1,6 @@
 # Распознавание аффективных состояний
 
-Для этого примера требуется Chimera ML 0.4.0 или новее.
+Для этого примера требуется Chimera ML 0.4.1 или новее.
 
 ## Задача и проект
 
@@ -61,7 +61,7 @@ affective_states_recognition_transcribe_segments_step    resolve_checkpoints_ste
              affective_states_recognition_extract_features_step
                      |
                      v
-                 affective_states_recognition_fusion_step
+                 xai_step (affective_states_recognition_fusion_step)
                      |
                      v
          write_json_predictions_step
@@ -79,6 +79,28 @@ affective_states_recognition_transcribe_segments_step    resolve_checkpoints_ste
 сегментов, транскрибация Whisper, обнаружение лиц YOLO, извлечение аудио-,
 видео- и текстовых признаков, слияние с использованием контрольной точки и
 вывод JSON.
+
+Шаг построения сегментов принимает `seg_max_length: 3`, `seg_shift: 2`
+и `seg_min_length: 2` в секундах. Он делит аудио на перекрывающиеся сегменты
+и отмечает речь по пересечениям с интервалами VAD. Ролик длительностью до
+трёх секунд образует один сегмент. Для более длинного ролика последний
+неполный сегмент включается, если достигает минимальной длительности.
+При обновлении пользовательского YAML перенесите эти три настройки в шаг
+построения сегментов и удалите `use_vad_boundaries`, `max_segment_length`,
+`max_pause_length`, `min_segment_length` и настройки `win_*` из шага
+извлечения признаков.
+
+Whisper транскрибирует каждый сегмент. Общая транскрипция строится по
+исходной аудиодорожке целиком, без склейки текстов перекрывающихся сегментов.
+Для каждого сегмента извлекается один набор входов LEFSA прежней размерности.
+Для видео используются 10 кадров/с, для текста — до 48 токенов.
+
+Шаг обнаружения лиц передаёт на извлечение признаков кропы лиц с временными
+метками и индексами выбранных кадров. Полноразмерные кадры обрабатываются по одному.
+После успешного извлечения признаков шаг очищает промежуточный артефакт
+`faces`. Сводка обнаружения (`selected_face_track`) и частота выборки кадров
+(`fps`) остаются доступны. Слияние и XAI используют подготовленные признаки,
+включая временные границы сегментов и флаг `has_faces`.
 
 ~~~bash
 chimera-ml inference   --input examples/affective_states_recognition/samples/demo/07_neutral_neutral_cmumosei.mp4   --output prediction.json   --config-path examples/affective_states_recognition/configs/inference.yaml   --work-dir runs/affective
@@ -108,6 +130,7 @@ chimera-ml inference   --input examples/affective_states_recognition/samples/dem
   "segments": [
     {
       "index": 0,
+      "sample_id": "0",
       "start_sec": 0.0,
       "end_sec": 3.0,
       "duration_sec": 3.0,
@@ -125,15 +148,16 @@ chimera-ml inference   --input examples/affective_states_recognition/samples/dem
 }
 ~~~
 
-Каждый сегмент содержит временные границы, длительность, длительность речи,
-вес для агрегации, транскрипцию, флаги наличия модальностей, число окон и
-эмоцию/тональность на уровне сегмента. Реализация вычисляет `weight` как
-максимум `speech_duration` и длительности сегмента в секундах; поскольку
-пересечение речи ограничено сегментом, обычно это длительность сегмента.
-Извлечение признаков усредняет аудио- и видеоокна внутри сегмента и использует
-нулевой тензор признаков, если модальность отсутствует. Итоговые вероятности —
-взвешенное среднее вероятностей сегментов; это вероятности softmax, а не
-калиброванная уверенность.
+Каждый сегмент содержит идентификатор, временные границы, длительность,
+длительность речи, транскрипцию, флаги модальностей и вероятности эмоций
+и тональности. Поле `weight` содержит длительность сегмента, а
+`num_windows` равно единице для каждого сегмента. Для итогового прогноза
+видео шаг слияния отдельно усредняет аудио- и видеопризнаки по сегментам
+и использует текстовые признаки полной транскрипции. Один дополнительный
+проход LEFSA выдаёт общие логиты эмоций и тональности. Для каждой задачи
+применяется softmax и выбирается класс с наибольшей вероятностью.
+Дополнительный проход формирует только результат для видео целиком.
+Предсказания и XAI сегментов по-прежнему связаны через `sample_id`.
 
 Средство записи JSON добавляет внешнюю оболочку:
 
@@ -153,7 +177,7 @@ chimera-ml inference   --input examples/affective_states_recognition/samples/dem
 
 ## XAI и ограничения
 
-`FusionStep` предоставляет `on_prediction`, а конфигурация инференса оборачивает его существующим `xai_step` с mask-интервенциями для audio/video/text features. В артефакте `xai` доступны baseline и signed delta по модальностям; это sensitivity analysis, а не причинная важность. Внешние данные и веса модели, декодирование медиа, сетевой доступ и доступный для записи кэш остаются обязательными предварительными условиями.
+`FusionStep` предоставляет `on_prediction`, а конфигурация инференса оборачивает его существующим `xai_step` с mask-интервенциями для audio/video/text features. В артефакте `xai` доступны baseline и signed delta по модальностям для каждого сегмента с тем же `sample_id`; это sensitivity analysis, а не причинная важность. Внешние данные и веса модели, декодирование медиа, сетевой доступ и доступный для записи кэш остаются обязательными предварительными условиями.
 
 ## Studio
 
@@ -166,6 +190,6 @@ chimera-ml inference   --input examples/affective_states_recognition/samples/dem
 Установленный пакет поставляет inference YAML и автоматически добавляет задачу в `chimera-ml studio` из любого каталога. Установка по Git URL требует Git и доступного релизного тега. Python 3.12 рекомендуется для готовых примеров. Каждый inference Studio создаёт новый временный `work_dir`; checkpoints в постоянном кэше повторно используются между запусками, если URL и путь кэша не изменились.
 
 ```bash
-python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/affective_states_recognition"
+python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.1#subdirectory=examples/affective_states_recognition"
 chimera-ml studio
 ```

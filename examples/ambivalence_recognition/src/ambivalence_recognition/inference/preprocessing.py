@@ -7,6 +7,7 @@ import torch
 from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.inference import InferenceContext
 
+from ambivalence_recognition.inference.segments import SEGMENTS
 from ambivalence_recognition.inference.utils import MODEL_INITIALIZATION_LOCK, StageTimings, read_audio
 
 
@@ -57,16 +58,34 @@ class TranscribeAudioStep:
         timings = StageTimings(ctx.device)
         try:
             with timings.measure("Whisper"):
-                if waveform is None or waveform.numel() == 0 or not torch.any(waveform):
-                    transcription = ""
-                else:
-                    transcription = self._transcribe(waveform, int(ctx.get_artifact("audio_sample_rate")), ctx.device)
-        finally:
-            self._pipeline = None
+                segments = ctx.artifacts[SEGMENTS]
+                sample_rate = int(ctx.get_artifact("audio_sample_rate", 16000))
+                transcription = self.transcribe_waveform(waveform, sample_rate, ctx.device)
+                segment_text = {}
+                for segment in segments:
+                    text = transcription
+                    if waveform is not None:
+                        audio = segment.audio(waveform, sample_rate)
+                        if audio.numel() != waveform.numel():
+                            text = self.transcribe_waveform(audio, sample_rate, ctx.device)
+
+                    segment_text[segment.sample_id] = text
+
+                ctx.set_artifact("ambivalence_recognition_segment_text", segment_text)
+
+        except BaseException:
+            self.release_resources()
+            raise
 
         ctx.set_artifact("transcription", transcription.strip())
         ctx.set_artifact("ambivalence_recognition_transcription_timings", timings.steps)
         return ctx
+
+    def transcribe_waveform(self, waveform: torch.Tensor | None, sample_rate: int, device: str) -> str:
+        if waveform is None or waveform.numel() == 0 or not torch.any(waveform):
+            return ""
+
+        return self._transcribe(waveform, sample_rate, device).strip()
 
     def _load_pipeline(self, device: str | torch.device) -> Any:
         if self._pipeline is not None:
@@ -79,15 +98,21 @@ class TranscribeAudioStep:
                 kwargs["return_attention_mask"] = True
                 return super().__call__(*args, **kwargs)
 
+        runtime_device = torch.device(device)
+        model_kwargs: dict[str, Any] = {"use_safetensors": True}
+        # Whisper SDPA on MPS can produce NaN logits.
+        if runtime_device.type == "mps":
+            model_kwargs["attn_implementation"] = "eager"
+
         with MODEL_INITIALIZATION_LOCK:
             self._pipeline = pipeline(
                 "automatic-speech-recognition",
                 model=self.model_name,
                 revision=self.revision,
-                device=torch.device(device),
+                device=runtime_device,
                 feature_extractor=MaskedWhisperFeatures.from_pretrained(self.model_name, revision=self.revision),
                 chunk_length_s=self.chunk_length_s,
-                model_kwargs={"use_safetensors": True},
+                model_kwargs=model_kwargs,
             )
 
         self._pipeline.model.config.forced_decoder_ids = None
@@ -100,6 +125,9 @@ class TranscribeAudioStep:
             generate_kwargs={"task": "transcribe"},
         )
         return str(result.get("text", "") if isinstance(result, dict) else result)
+
+    def release_resources(self) -> None:
+        self._pipeline = None
 
 
 @INFERENCE_STEPS.register("ambivalence_recognition_transcribe_audio_step")

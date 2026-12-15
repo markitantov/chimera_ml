@@ -15,7 +15,7 @@ import pytest
 
 pytestmark = pytest.mark.skipif(os.environ.get("STUDIO_BROWSER_TESTS") != "1", reason="Opt-in browser acceptance")
 TASK_LABELS = {
-    "oragen": "ORAGEN — Age & Gender",
+    "oragen": "Gender recognition and age estimation",
     "affective_states": "Affective States Recognition",
     "ambivalence": "Ambivalence Recognition",
 }
@@ -50,6 +50,8 @@ def workspace(tmp_path_factory):
     station_mixed = results["station_mixed"]
     extra_observation = copy.deepcopy(station_mixed["xai"]["samples"][0])
     extra_observation["sample_id"] = "station-2"
+    extra_observation["modalities"]["barometer"]["delta"]["weather.Ready"] = -0.3
+    extra_observation["modalities"]["antenna"]["delta"]["weather.Ready"] = -0.4
     station_mixed["xai"]["samples"].append(extra_observation)
     station_mixed["xai_sample_ranges"] = {"station-1": [(0, 4)], "station-2": [(1, 3)]}
     results["station_global"] = copy.deepcopy(results["station"])
@@ -69,6 +71,7 @@ def workspace(tmp_path_factory):
             {"sample_id": "0", "start": 0, "end": 1, "temperature": -4},
             {"sample_id": "1", "start": 2, "end": 3, "temperature": None},
             {"sample_id": "point", "start": 3.5, "end": 3.5, "temperature": 12},
+            {"sample_id": "after_gap", "start": 3.75, "end": 4, "temperature": 8},
         ],
         "output_metadata": {
             "temperature": {"task": "Temperature", "label": "Temperature", "unit": "°C", "semantics": "regression"}
@@ -212,9 +215,59 @@ def workspace(tmp_path_factory):
     results["failure"] = results["oragen"]
 
     cancel_signals = []
+    model_loads = []
+    cache_gate = Event()
+    cache_gate.set()
+    cache_signals = []
+    from chimera_ml.core.registry import INFERENCE_STEPS
 
-    def replay(input_path, config_path, *, device, tasks=(), modalities=(), progress_callback=None, cancel_event=None):
+    cache_config = temp / "cache.yaml"
+    step_id = f"browser_cached_{temp.name}"
+    cache_config.write_text(f"pipeline: {{reuse_pipeline: true}}\nsteps: [{{name: {step_id}}}]\n")
+    results[str(cache_config)] = results["oragen"]
+
+    class CachedStep:
+        model = None
+
+        def run(self, ctx):
+            if self.model is None:
+                self.model = object()
+                model_loads.append(self.model)
+
+            if not cache_gate.wait(timeout=15):
+                raise RuntimeError("Cached test step was not released.")
+
+            ctx.set_artifact("predictions", {"score": 42})
+            return ctx
+
+        def release_resources(self):
+            self.model = None
+
+    INFERENCE_STEPS.register(step_id)(CachedStep)
+
+    def replay(
+        input_path,
+        config_path,
+        *,
+        device,
+        tasks=(),
+        modalities=(),
+        progress_callback=None,
+        cancel_event=None,
+        pipeline_cache=None,
+    ):
         calls.append(config_path)
+        if config_path == str(cache_config):
+            cache_signals.append(cancel_event)
+            return previous(
+                input_path,
+                config_path,
+                device=device,
+                progress_callback=progress_callback,
+                cancel_event=cancel_event,
+                pipeline_cache=pipeline_cache,
+            )
+
         if config_path == "failure" and calls.count("failure") == 1:
             raise ValueError("Checkpoint is unavailable. " + "Technical detail. " * 200)
 
@@ -336,13 +389,13 @@ def workspace(tmp_path_factory):
         "translations": {"ru": {"name": "Другая станция", "tasks.weather": "Прогноз погоды"}},
     }
 
-    def discover(*args, metadata, **kwargs):
+    def discover(*, metadata):
         metadata.update(plugin_metadata)
-        return [(TASK_LABELS.get(key, key), key) for key in results], []
+        return [("Cached task" if key == str(cache_config) else TASK_LABELS.get(key, key), key) for key in results], []
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(app, "discover_tasks", discover)
-        demo = app.create_demo(list(results))
+        demo = app.create_demo()
     try:
         _, url, _ = demo.launch(
             server_name="127.0.0.1",
@@ -351,7 +404,7 @@ def workspace(tmp_path_factory):
             css=load_studio_css(),
             head=load_studio_head(),
         )
-        yield url, results, calls, delayed, progress_gates, cancel_signals
+        yield url, results, calls, delayed, progress_gates, cancel_signals, model_loads, cache_gate, cache_signals
     finally:
         demo.close()
         app.run_inference = previous
@@ -885,23 +938,60 @@ def test_single_prediction_interval_with_multiple_xai_intervals_exposes_modes(br
 
     page = browser_page
     replay_result(page, workspace, "station_mixed")
+    theme = page.locator("[data-studio-theme]")
+    if page.evaluate("document.documentElement.classList.contains('dark')"):
+        theme.click()
+
     mode = page.locator("[data-studio-mode]")
     expect(mode).to_be_visible()
     expect(mode).to_have_accessible_name("Segments")
+    expect(mode).to_have_value("aggregated")
+    page.wait_for_function(
+        """() => {
+            const prediction = document.querySelector('[data-studio-plot=prediction]').data[0];
+            const xai = document.querySelector('[data-studio-plot=xai]').data[0];
+            return prediction.mode === 'lines' && xai.mode === 'lines'
+                && JSON.stringify(xai.x) === '[0,1,1,3,3,4]'
+                && xai.y[0] === xai.y[1] && xai.y[2] === xai.y[3] && xai.y[4] === xai.y[5]
+                && xai.y[1] !== xai.y[2];
+        }"""
+    )
+    capture(page, "studio-aggregated-light")
     mode.select_option("raw")
     page.wait_for_function(
         """() => {
             const prediction = document.querySelector('[data-studio-plot=prediction]').data[0];
             const xai = document.querySelector('[data-studio-plot=xai]').data[0];
-            return prediction.x.filter(x => x !== null).join(',') === '0,4'
-                && xai.x.filter(x => x !== null).join(',') === '0,4,1,3';
+            return prediction.mode === 'lines+markers' && xai.mode === 'lines+markers'
+                && JSON.stringify(prediction.x) === '[0,4,null]'
+                && JSON.stringify(xai.x) === '[0,4,null,1,3,null]';
         }"""
     )
+    capture(page, "studio-raw-light")
+    page.locator("[data-studio-language]").focus()
+    page.keyboard.press("Shift+Tab")
+    expect(theme).to_be_focused()
+    expect(theme).to_have_css("outline-color", "rgb(100, 100, 100)")
+    expect(theme).to_have_css("outline-style", "solid")
+    theme.click()
+    page.wait_for_function("document.documentElement.classList.contains('dark')")
+    assert theme.evaluate("e => getComputedStyle(e).outlineStyle") == "none"
+    page.locator("[data-studio-language]").focus()
+    page.keyboard.press("Shift+Tab")
+    expect(theme).to_be_focused()
+    expect(theme).to_have_css("outline-color", "rgb(186, 186, 186)")
+    config = page.locator("#studio-config input")
+    config.click()
+    assert config.evaluate("e => getComputedStyle(e).outlineStyle") == "none"
+    assert config.locator("..").evaluate("e => getComputedStyle(e).boxShadow") == "none"
+    config.press("Escape")
+    capture(page, "studio-raw-dark")
     mode.select_option("aggregated")
     page.wait_for_function(
         """() => document.querySelector('[data-studio-plot=xai]').data[0].x
             .filter(x => x !== null).join(',') === '0,1,1,3,3,4'"""
     )
+    capture(page, "studio-aggregated-dark")
 
 
 def test_global_plugin_predictions_do_not_create_temporal_segments(browser_page, workspace):
@@ -1606,7 +1696,17 @@ def test_gallery_motion_reverses_and_resizes_without_remounting_video(browser_pa
     expect(video).to_be_visible()
     video.evaluate("element => { window.galleryVideo = element; }")
     initial_height = content.bounding_box()["height"]
-    summary.press("Enter")
+    closing = summary.evaluate(
+        """element => {
+            element.click();
+            const [animation] = element.nextElementSibling.getAnimations();
+            const frames = animation.effect.getKeyframes();
+            const {duration, easing} = animation.effect.getTiming();
+            return [frames.map(frame => Number(frame.opacity)), animation.playbackRate, duration, easing,
+                element.parentElement.open, getComputedStyle(element, '::before').transform];
+        }"""
+    )
+    assert closing == [[1, 0], 1, 640, "cubic-bezier(0.22, 1, 0.36, 1)", True, "none"]
     page.wait_for_function(
         """height => {
             const reveal = document.querySelector('.studio-gallery-motion');
@@ -1616,6 +1716,7 @@ def test_gallery_motion_reverses_and_resizes_without_remounting_video(browser_pa
         arg=initial_height,
     )
     summary.press("Enter")
+    assert summary.evaluate("e => getComputedStyle(e, '::before').transform") != "none"
     page.set_viewport_size({"width": 390, "height": 844})
     page.wait_for_function("document.querySelector('.studio-gallery-motion').getAnimations().length === 0")
     expect(gallery).to_have_js_property("open", True)
@@ -2017,7 +2118,78 @@ def test_range_focus_and_navigation_do_not_seek_or_change_playback(browser_page,
     }""")
     page.mouse.click(box["x"] + box["width"] * 0.6, box["y"] + box["height"] / 2)
     assert page.locator("video").evaluate("v => !v.paused && Number(v.dataset.panSeeks) === 0")
-    page.locator("video").evaluate("v => v.pause()")
+    video = page.locator("video")
+    timestamp = video.evaluate("v => {v.pause(); return v.currentTime;}")
+    waveform = page.locator("[data-studio-waveform]")
+    measure = """canvas => {
+      const track = canvas.nextElementSibling;
+      const selection = track.querySelector('[data-studio-range-window]');
+      return {
+        canvas: canvas.getBoundingClientRect().toJSON(),
+        inset: canvas.clientLeft,
+        drawableWidth: canvas.clientWidth,
+        track: track.getBoundingClientRect().toJSON(),
+        selection: selection.getBoundingClientRect().toJSON()
+      };
+    }"""
+    duration = float(waveform.get_attribute("aria-valuemax"))
+    for width, height in ((1440, 900), (800, 700), (390, 844)):
+        page.set_viewport_size({"width": width, "height": height})
+        for language, theme in (("EN", "light"), ("EN", "dark"), ("RU", "dark"), ("RU", "light")):
+            language_button = page.locator("[data-studio-language]")
+            if language_button.inner_text() != language:
+                language_button.click()
+
+            if page.evaluate("document.documentElement.classList.contains('dark')") != (theme == "dark"):
+                page.locator("[data-studio-theme]").click()
+
+            for fraction in (0.25, 0.5):
+                start = duration / 8
+                span = duration * fraction
+                plot.evaluate("(p, range) => Plotly.relayout(p, {'xaxis.range': range})", [start, start + span])
+                page.wait_for_function(
+                    """fraction => {
+                      const {left, width} = document.querySelector('[data-studio-range-window]').style;
+                      return Math.abs(parseFloat(left) - 12.5) < .001
+                        && Math.abs(parseFloat(width) - fraction * 100) < .001;
+                    }""",
+                    arg=fraction,
+                )
+                geometry = waveform.evaluate(measure)
+                outer, bounds, selection = (geometry[key] for key in ("canvas", "track", "selection"))
+                drawable_width = geometry["drawableWidth"]
+                inner_left = outer["left"] + geometry["inset"]
+                assert bounds["left"] == pytest.approx(outer["left"], abs=1)
+                assert bounds["right"] == pytest.approx(outer["right"], abs=1)
+                assert bounds["left"] == pytest.approx(inner_left, abs=1)
+                assert bounds["width"] == pytest.approx(drawable_width, abs=1)
+                assert selection["x"] == pytest.approx(inner_left + drawable_width / 8, abs=1)
+                assert selection["width"] == pytest.approx(drawable_width * fraction, abs=1)
+                x = round(selection["x"] + selection["width"] / 2)
+                y = selection["y"] + selection["height"] / 2
+                delta = round(bounds["width"] / 8)
+                page.mouse.move(x, y)
+                page.mouse.down()
+                page.mouse.move(x + delta, y)
+                page.mouse.up()
+                page.wait_for_function(
+                    """left =>
+                        document.querySelector('[data-studio-range-window]').getBoundingClientRect().left > left""",
+                    arg=selection["x"],
+                )
+                geometry = waveform.evaluate(measure)
+                moved = geometry["selection"]
+                inner_left = geometry["canvas"]["left"] + geometry["inset"]
+                drawable_width = geometry["drawableWidth"]
+                assert moved["x"] == pytest.approx(inner_left + drawable_width / 8 + delta, abs=1)
+                assert moved["width"] == pytest.approx(drawable_width * fraction, abs=1)
+                assert video.evaluate("v => v.currentTime") == timestamp
+
+            page.locator("[data-studio-reset]").click()
+            page.wait_for_function("document.querySelector('[data-studio-range-window]').style.width === '100%'")
+            geometry = waveform.evaluate(measure)
+            assert geometry["selection"]["width"] == pytest.approx(geometry["drawableWidth"], abs=1)
+            assert video.evaluate("v => v.paused && !v.seeking")
 
 
 def test_waveform_drag_clamps_to_bounds_and_stops_after_capture_loss(browser_page, workspace):
@@ -2325,6 +2497,13 @@ def test_missing_points_repeated_inference_and_replaced_media(browser_page, work
     assert "Already missing" in page.locator("[data-studio-current-xai]").inner_text()
     task.select_option(label="Temperature")
     page.wait_for_function(
+        """() => {
+            const trace = document.querySelector('[data-studio-plot=prediction]').data[0];
+            return JSON.stringify(trace.x) === '[0,1,null,3.75,4,null,3.5]'
+                && JSON.stringify(trace.marker.size) === '[0,0,0,0,0,0,6]' && !trace.connectgaps;
+        }"""
+    )
+    page.wait_for_function(
         "document.querySelector('[data-studio-current-predictions]').textContent.includes('Unavailable')"
     )
     page.locator("#studio-video video").evaluate("v => {v.currentTime=3.5}")
@@ -2515,6 +2694,48 @@ def test_reload_during_inference_releases_run_for_new_session(browser_page, work
     expect(run).to_be_enabled()
 
 
+def test_studio_retains_pipeline_across_reload_after_completion(browser_page, workspace):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    status = page.locator("#studio-status")
+    loads, gate, signals = workspace[6:]
+    for iteration in range(2):
+        if iteration:
+            page.reload()
+            expect(status).to_have_attribute("data-phase", "waiting")
+            expect(page.locator("[data-studio-results-ready]")).to_have_count(0)
+
+        page.locator("#studio-config input").click()
+        page.get_by_role("option", name="Cached task", exact=True).click()
+        page.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["oragen"]["input"])
+        page.locator("#studio-run").click()
+        expect(status).to_have_attribute("data-phase", "complete")
+        expect(page.locator("[data-studio-results-ready]")).to_have_count(1)
+        assert len(loads) == 1
+
+    gate.clear()
+    try:
+        page.locator("#studio-run").click()
+        expect(status).to_have_attribute("data-phase", "running")
+        signal = signals[-1]
+        assert not signal.is_set()
+        page.reload()
+        expect(status).to_have_attribute("data-phase", "previous_run")
+        assert signal.wait(timeout=5)
+        assert len(loads) == 1
+    finally:
+        gate.set()
+
+    expect(status).to_have_attribute("data-phase", "waiting")
+    page.locator("#studio-config input").click()
+    page.get_by_role("option", name="Cached task", exact=True).click()
+    page.locator('#studio-video input[type="file"]').set_input_files(workspace[1]["oragen"]["input"])
+    page.locator("#studio-run").click()
+    expect(status).to_have_attribute("data-phase", "complete")
+    assert len(loads) == 2
+
+
 def test_open_tabs_do_not_start_concurrent_inference(browser_page, workspace):
     from playwright.sync_api import expect
 
@@ -2601,19 +2822,23 @@ def test_discovered_task_labels_and_empty_state(tmp_path, monkeypatch, discovery
 
     from playwright.sync_api import expect, sync_playwright
 
-    from chimera_ml.studio import app, discovery
+    from chimera_ml.studio import StudioConfig, app, discovery
     from chimera_ml.studio.timeline import load_studio_css, load_studio_head
 
     resource = tmp_path / "task.yaml"
     resource.write_text("steps: [{name: print_json_predictions_step}]")
     installed = discovery_case in {"installed", "partial"}
     broken = discovery_case in {"broken", "partial"}
-    entries = [SimpleNamespace(name="example", load=lambda: ("Readable installed task", resource))] if installed else []
+    entries = []
+    if installed:
+        spec = StudioConfig(resource, [], [], {"en": {"name": "Readable installed task"}})
+        entries.append(SimpleNamespace(name="example", load=lambda: spec))
+
     if broken:
-        entries.append(SimpleNamespace(name="broken", load=lambda: ("Unavailable task", tmp_path / "missing.yaml")))
+        entries.append(SimpleNamespace(name="broken", load=lambda: StudioConfig(tmp_path / "missing.yaml", [], [])))
 
     monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: entries)
-    demo = app.create_demo(search_root=tmp_path)
+    demo = app.create_demo()
     try:
         _, url, _ = demo.launch(
             server_name="127.0.0.1",
@@ -2665,3 +2890,42 @@ def test_discovered_task_labels_and_empty_state(tmp_path, monkeypatch, discovery
             browser.close()
     finally:
         demo.close()
+
+
+def test_ambivalence_overlapping_segments_offer_raw_and_aggregated(browser_page, workspace, monkeypatch):
+    from playwright.sync_api import expect
+
+    result = copy.deepcopy(workspace[1]["ambivalence"])
+    prediction = result["predictions"]
+    prediction.pop("sample_id")
+    prediction["segments"] = [
+        {
+            "sample_id": sample_id,
+            "start_sec": start,
+            "end_sec": end,
+            "ambivalence": {
+                "label": "Presence" if score > 0.5 else "Absence",
+                "probabilities": {"Absence": 1 - score, "Presence": score},
+            },
+        }
+        for sample_id, start, end, score in (("video-0", 0, 4, 0.25), ("video-1", 2, 5, 0.75))
+    ]
+    baseline = result["xai"]["samples"][0]
+    result["xai"]["samples"] = [{**baseline, "sample_id": sample_id} for sample_id in ("video-0", "video-1")]
+    result["xai_sample_ranges"] = {"video-0": [[0, 4]], "video-1": [[2, 5]]}
+    result.pop("artifacts")
+    monkeypatch.setitem(workspace[1], "ambivalence", result)
+
+    page = browser_page
+    replay_result(page, workspace, "ambivalence")
+    mode = page.locator("[data-studio-mode]")
+    expect(mode).to_be_visible()
+    expect(mode).to_have_value("aggregated")
+    task = page.locator("[data-studio-workspace]").evaluate("e => JSON.parse(e.dataset.studioWorkspace).predictions[0]")
+    assert [(row["start"], row["end"]) for row in task["aggregated"]] == [(0, 2), (2, 4), (4, 5)]
+    assert [row["values"]["ambivalence.Presence"] for row in task["aggregated"]] == [0.25, 0.5, 0.75]
+    mode.select_option("raw")
+    expect(mode).to_have_value("raw")
+    assert [row["sample_id"] for row in task["raw"]] == ["video-0", "video-1"]
+    page.locator('[data-studio-tab="segments"]').click()
+    expect(page.locator("[data-studio-segments]")).to_contain_text("0.00")

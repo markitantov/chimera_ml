@@ -1,12 +1,19 @@
 pipeline:
   name: "ambivalence_recognition"
   parallel: true
+  reuse_pipeline: true
 
 steps:
+  - name: "ambivalence_recognition_build_segments_step"
+    params:
+      seg_max_length: 4
+      seg_shift: 2
+      seg_min_length: 1
+
   - name: "ambivalence_recognition_extract_audio_step"
 
   - name: "ambivalence_recognition_transcribe_audio_step"
-    after: ["ambivalence_recognition_extract_audio_step"]
+    after: ["ambivalence_recognition_extract_audio_step", "ambivalence_recognition_build_segments_step"]
 
   - name: "resolve_checkpoints_step"
     params:
@@ -24,15 +31,12 @@ steps:
         text_tokenizer_config: "https://huggingface.co/markitantov/TOMAR/resolve/587a5795b8381eaa496ea06aaeb5c51bb8844690/text/roberta_bah/tokenizer_config.json"
 
   - name: "ambivalence_recognition_extract_face_features_step"
-    after: ["resolve_checkpoints_step"]
+    after: ["resolve_checkpoints_step", "ambivalence_recognition_build_segments_step"]
     params:
       frame_limit: 500
 
-  - name: "ambivalence_recognition_extract_scene_features_step"
-    after: ["ambivalence_recognition_extract_face_features_step"]
-
   - name: "ambivalence_recognition_extract_audio_features_step"
-    after: ["ambivalence_recognition_extract_audio_step", "resolve_checkpoints_step"]
+    after: ["ambivalence_recognition_extract_audio_step", "resolve_checkpoints_step", "ambivalence_recognition_build_segments_step"]
 
   - name: "ambivalence_recognition_extract_text_features_step"
     after: ["ambivalence_recognition_transcribe_audio_step", "resolve_checkpoints_step"]
@@ -40,7 +44,6 @@ steps:
   - name: "xai_step"
     after:
       - "ambivalence_recognition_extract_face_features_step"
-      - "ambivalence_recognition_extract_scene_features_step"
       - "ambivalence_recognition_extract_audio_features_step"
       - "ambivalence_recognition_extract_text_features_step"
     params:

@@ -78,8 +78,9 @@ class FusionStep:
 
             ctx.set_artifact("window_predictions", predictions)
             return ctx
-        finally:
-            self._model = None
+        except BaseException:
+            self.release_resources()
+            raise
 
     def _merge_features(self, ctx: InferenceContext) -> list[dict[str, Any]]:
         audio_features = list(ctx.get_artifact("audio_features", []))
@@ -161,6 +162,9 @@ class FusionStep:
         self._model = model
 
         return model
+
+    def release_resources(self) -> None:
+        self._model = None
 
 
 @dataclass

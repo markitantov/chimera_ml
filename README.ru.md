@@ -19,7 +19,7 @@ chimera-ml studio
 
 См. [установку](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/getting-started/installation.md) и [руководство Studio](https://github.com/markitantov/chimera_ml/blob/main/docs/ru/inference/studio.md).
 
-Готовые задачи inference требуют отдельной установки example plugins (ORAGEN, Affective States Recognition или Ambivalence Recognition). Команда `chimera-ml studio` автоматически обнаруживает их конфигурации; см. быстрый старт Studio в документации.
+Готовые задачи inference требуют отдельной установки example plugins (ORAGEN, Affective States Recognition или Ambivalence Recognition). Studio обнаруживает задачи только через точки входа `chimera_ml.inference_configs` установленных пакетов. Для текущих пакетов примеров требуется Chimera ML 0.4.1 или новее. Используйте `chimera-ml doctor`, чтобы проверить доступность CUDA и Apple MPS.
 
 ## Документация
 

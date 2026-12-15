@@ -246,11 +246,11 @@ jobs:
           python -m pip check
           chimera-ml plugins list
           chimera-ml registry list --type inference_steps
-          python -m pytest tests/inference/test_oragen_dag.py tests/inference/test_ambivalence_dag.py tests/studio/test_inference.py -q
+          python -m pytest tests/inference/test_oragen_dag.py tests/inference/test_ambivalence_dag.py tests/inference/test_example_fusion_cache.py tests/studio/test_inference.py -q
       - name: Verify packaged configurations and demos outside checkout
         shell: bash
         working-directory: ${{ runner.temp }}
-        run: python "$GITHUB_WORKSPACE/scripts/platform_examples_smoke.py"
+        run: python "$GITHUB_WORKSPACE/tests/platform/platform_examples_smoke.py"
       - name: Install Chromium smoke tooling
         if: runner.os != 'Linux'
         run: |
@@ -258,6 +258,6 @@ jobs:
           playwright install chromium
       - name: Open Studio in Chromium
         if: runner.os != 'Linux'
-        run: python scripts/platform_studio_browser_smoke.py
+        run: python tests/platform/platform_studio_browser_smoke.py
       - name: Report platform
         run: python -c "import platform,sys; print(platform.platform()); print(platform.machine()); print(sys.version)"

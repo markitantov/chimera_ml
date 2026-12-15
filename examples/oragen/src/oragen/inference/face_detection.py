@@ -75,6 +75,9 @@ class FaceDetectionStep:
                 frame_index += 1
         finally:
             capture.release()
+            predictor = getattr(detector, "predictor", None)
+            if predictor is not None:
+                predictor.batch = predictor.results = predictor.dataset = predictor.plotted_img = None
 
         ctx.set_artifact("frames", frames)
         ctx.set_artifact("faces", faces)
@@ -83,6 +86,9 @@ class FaceDetectionStep:
             {"mode": "best_face_per_frame", "num_faces": len(faces)},
         )
         return ctx
+
+    def release_resources(self) -> None:
+        self._detector = None
 
     def _detect_best_face(
         self,

@@ -11,15 +11,26 @@ from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.core.types import ModelOutput
 from chimera_ml.inference import InferenceContext
 
+from ambivalence_recognition.inference.segments import SEGMENTS
 from ambivalence_recognition.inference.utils import StageTimings, resolve_checkpoint_path
 from ambivalence_recognition.models.fusion_model import MODALITIES, FusionModel, summarize_temporal
 
 CLASS_NAMES = ("Absence", "Presence")
 
 
+def format_prediction(probabilities: torch.Tensor) -> dict[str, Any]:
+    """Serialize a binary probability vector without rounding."""
+    label = int(probabilities.argmax())
+    return {
+        "label": CLASS_NAMES[label],
+        "class_index": label,
+        "probabilities": dict(zip(CLASS_NAMES, probabilities.tolist(), strict=True)),
+    }
+
+
 @dataclass
 class FusionStep:
-    """Publish one video prediction and expose the standard XAI callback."""
+    """Publish segment predictions and aggregate their probabilities for the video."""
 
     on_prediction: Callable[[FusionModel, Batch, ModelOutput], None] | None = field(
         default=None, init=False, repr=False
@@ -33,74 +44,83 @@ class FusionStep:
     @torch.inference_mode()
     def run(self, ctx: InferenceContext) -> InferenceContext:
         timings = StageTimings(ctx.device)
-        duration = ctx.get_artifact("ambivalence_recognition_duration")
+        duration = ctx.artifacts["ambivalence_recognition_duration"]
         try:
             with timings.measure("Fusion and XAI" if self.on_prediction else "Fusion"):
-                self._model = self._load_model(ctx)
-                inputs, masks, availability, shapes = {}, {}, {}, {}
-                for modality in MODALITIES:
-                    signal = ctx.get_artifact(f"ambivalence_recognition_{modality}")
-                    available = False
-                    if signal is not None:
-                        temporal, scores = signal
-                        if temporal.ndim != 3 or temporal.shape[0] != 1 or scores.shape != (1, 2):
-                            raise ValueError(f"Invalid {modality} signal: expected [1, T, D] and [1, 2].")
+                if self._model is None:
+                    self._model = self._load_model(ctx)
 
-                        available = temporal.shape[1] > 0
+                segments = ctx.artifacts[SEGMENTS]
+                segment_text = ctx.artifacts["ambivalence_recognition_segment_text"]
+                signals = {modality: ctx.artifacts[f"ambivalence_recognition_{modality}"] for modality in MODALITIES}
+                results, probabilities, logits, segment_shapes = [], [], {}, {}
+                for segment in segments:
+                    sample_id = segment.sample_id
+                    inputs, masks, availability, shapes = {}, {}, {}, {}
+                    for modality, segment_signals in signals.items():
+                        signal = segment_signals[sample_id]
+                        available = False
+                        if signal is not None:
+                            temporal, scores = signal
+                            if temporal.ndim != 3 or temporal.shape[0] != 1 or scores.shape != (1, 2):
+                                raise ValueError(f"Invalid {modality} signal: expected [1, T, D] and [1, 2].")
 
-                    availability[modality] = available
-                    if available:
-                        inputs[modality] = torch.cat((summarize_temporal(temporal), scores), dim=-1).to(ctx.device)
-                        shapes[modality] = {"temporal": list(temporal.shape), "logits": list(scores.shape)}
-                    else:
-                        inputs[modality] = torch.zeros(1, self._model.emb_dims[modality] + 2, device=ctx.device)
-                        shapes[modality] = None
+                            available = temporal.shape[1] > 0
 
-                    masks[f"{modality}_mask"] = torch.tensor([available], device=ctx.device)
+                        availability[modality] = available
+                        if available:
+                            inputs[modality] = torch.cat((summarize_temporal(temporal), scores), dim=-1).to(ctx.device)
+                            shapes[modality] = {"temporal": list(temporal.shape), "logits": list(scores.shape)}
+                        else:
+                            inputs[modality] = torch.zeros(1, self._model.emb_dims[modality] + 2, device=ctx.device)
+                            shapes[modality] = None
 
-                if not any(availability.values()):
-                    raise ValueError("Fusion requires at least one available modality signal.")
+                        masks[f"{modality}_mask"] = torch.tensor([available], device=ctx.device)
 
-                batch = Batch(inputs=inputs, targets=None, masks=masks, meta={"sample_ids": ["video-0"]})
-                output = self._model(batch)
-                if self.on_prediction is not None:
-                    self.on_prediction(self._model, batch, output)
+                    if not any(availability.values()):
+                        raise ValueError(f"Fusion requires at least one available modality signal for {sample_id}.")
 
-                probabilities = output.preds.softmax(dim=-1)[0].cpu().tolist()
-                label = int(output.preds[0].argmax())
-                prediction = {
-                    "label": CLASS_NAMES[label],
-                    "class_index": label,
-                    "probabilities": dict(zip(CLASS_NAMES, probabilities, strict=True)),
-                }
+                    batch = Batch(inputs=inputs, targets=None, masks=masks, meta={"sample_ids": [sample_id]})
+                    output = self._model(batch)
+                    if self.on_prediction is not None:
+                        self.on_prediction(self._model, batch, output)
+
+                    segment_probabilities = output.preds.softmax(dim=-1)[0].cpu()
+                    probabilities.append(segment_probabilities)
+                    logits[sample_id] = output.preds[0].cpu().tolist()
+                    segment_shapes[sample_id] = shapes
+                    results.append(
+                        {
+                            "sample_id": sample_id,
+                            "start_sec": segment.start_sec,
+                            "end_sec": segment.end_sec,
+                            "ambivalence": format_prediction(segment_probabilities),
+                            "modalities": availability,
+                            "transcript": segment_text[sample_id],
+                        }
+                    )
+
                 ctx.predictions = {
-                    "ambivalence": prediction,
-                    "sample_id": "video-0",
+                    "ambivalence": format_prediction(torch.stack(probabilities).mean(dim=0)),
                     "output_metadata": {
                         f"ambivalence.{label}": {"task": "ambivalence", "class_id": label.lower()}
                         for label in CLASS_NAMES
                     },
-                    "modalities": availability,
-                    "transcript": ctx.get_artifact("transcription"),
+                    "modalities": {
+                        modality: any(result["modalities"][modality] for result in results) for modality in MODALITIES
+                    },
+                    "transcript": ctx.artifacts["transcription"],
+                    "segments": results,
                 }
-                ctx.set_artifact("ambivalence_recognition_logits", output.preds.cpu().tolist())
-                ctx.set_artifact("ambivalence_recognition_shapes", shapes)
-                if duration is not None:
-                    ctx.set_artifact(
-                        "fusion_predictions",
-                        [
-                            {
-                                "sample_id": "video-0",
-                                "start_sec": 0.0,
-                                "end_sec": duration,
-                                "ambivalence": prediction,
-                            }
-                        ],
-                    )
+                if len(results) == 1:
+                    ctx.predictions["sample_id"] = results[0]["sample_id"]
+
+                ctx.set_artifact("ambivalence_recognition_logits", logits)
+                ctx.set_artifact("ambivalence_recognition_shapes", segment_shapes)
 
             timings.steps = [
                 item
-                for name in ("audio_extraction", "transcription", "face", "scene", "audio", "text")
+                for name in ("audio_extraction", "transcription", "face", "audio", "text")
                 for item in ctx.get_artifact(f"ambivalence_recognition_{name}_timings", [])
             ] + timings.steps
             timings.started_at = ctx.get_artifact("ambivalence_recognition_started_at", timings.started_at)
@@ -116,8 +136,12 @@ class FusionStep:
                 },
             )
             return ctx
-        finally:
-            self._model = None
+        except BaseException:
+            self.release_resources()
+            raise
+
+    def release_resources(self) -> None:
+        self._model = None
 
 
 @INFERENCE_STEPS.register("ambivalence_recognition_fusion_step")

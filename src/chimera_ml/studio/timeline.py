@@ -28,7 +28,17 @@ def load_timeline_js() -> str:
     """Assemble Gradio's browser callback from local package resources."""
     directory = resources.files("chimera_ml.studio").joinpath("assets", "js")
     modules = "\n".join(
-        directory.joinpath(name).read_text(encoding="utf-8") for name in ("localization.js", "analysis.js", "charts.js")
+        directory.joinpath(name).read_text(encoding="utf-8")
+        for name in (
+            "localization.js",
+            "analysis.js",
+            "charts.js",
+            "gallery.js",
+            "progress.js",
+            "webcam.js",
+            "navigation.js",
+            "screens.js",
+        )
     )
     source = directory.joinpath("timeline.js").read_text(encoding="utf-8")
     return source.replace("// __STUDIO_MODULES__", modules).replace(

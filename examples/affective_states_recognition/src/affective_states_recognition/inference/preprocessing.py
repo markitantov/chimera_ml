@@ -7,6 +7,7 @@ import soundfile
 import torch
 
 from affective_states_recognition.common.utils import find_intersections, slice_audio
+from affective_states_recognition.inference.utils import LEFSA_INPUT_SECONDS
 from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.inference import InferenceContext
 
@@ -153,6 +154,9 @@ class VadStep:
 
         return [{"start": int(item["start"]), "end": int(item["end"])} for item in timestamps]
 
+    def release_resources(self) -> None:
+        self._model = self._utils = None
+
     def _load_model(self) -> tuple[Any, Any]:
         if self._model is not None and self._utils is not None:
             return self._model, self._utils
@@ -169,105 +173,59 @@ class VadStep:
 
 @dataclass
 class BuildSegmentsStep:
-    use_vad_boundaries: bool = True
-    max_segment_length: float = 12.0
-    max_pause_length: float = 0.75
-    min_segment_length: float = 1.0
+    seg_max_length: float = LEFSA_INPUT_SECONDS
+    seg_shift: float = 2
+    seg_min_length: float = 2
+
+    def __post_init__(self) -> None:
+        if not 0 < self.seg_min_length <= self.seg_max_length <= LEFSA_INPUT_SECONDS:
+            raise ValueError(f"Expected 0 < seg_min_length <= seg_max_length <= {LEFSA_INPUT_SECONDS} seconds.")
+
+        if not 0 < self.seg_shift <= self.seg_max_length:
+            raise ValueError("Expected 0 < seg_shift <= seg_max_length.")
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
-        sample_rate = int(ctx.get_artifact("audio_sample_rate"))
+        sample_rate = int(ctx.get_artifact("audio_sample_rate", 0))
+        if sample_rate <= 0:
+            raise ValueError("audio_sample_rate must be positive to build segments.")
+
         audio_num_samples = int(ctx.get_artifact("audio_num_samples", 0))
         vad_segments = list(ctx.get_artifact("vad_segments", []))
-        segments = self._build_segments(
-            sample_rate=sample_rate,
-            audio_num_samples=audio_num_samples,
-            vad_segments=vad_segments,
-        )
-
-        ctx.set_artifact("segments", segments)
-        return ctx
-
-    def _build_segments(
-        self,
-        *,
-        sample_rate: int,
-        audio_num_samples: int,
-        vad_segments: list[dict[str, int]],
-    ) -> list[dict[str, Any]]:
-        if audio_num_samples <= 0:
-            return []
-
-        max_segment_samples = max(round(self.max_segment_length * sample_rate), 1)
-        min_segment_samples = max(round(self.min_segment_length * sample_rate), 1)
-        max_pause_samples = max(round(self.max_pause_length * sample_rate), 0)
-
-        raw_segments: list[dict[str, int]]
-        if not self.use_vad_boundaries or not vad_segments:
-            raw_segments = slice_audio(
+        raw_segments = (
+            slice_audio(
                 start_time=0,
                 end_time=audio_num_samples,
-                win_max_length=max_segment_samples,
-                win_shift=max_segment_samples,
-                win_min_length=min_segment_samples,
+                win_max_length=max(int(self.seg_max_length * sample_rate), 1),
+                win_shift=max(int(self.seg_shift * sample_rate), 1),
+                win_min_length=max(int(self.seg_min_length * sample_rate), 1),
             )
-        else:
-            raw_segments = []
-            current_start = int(vad_segments[0]["start"])
-            current_end = int(vad_segments[0]["end"])
-
-            for speech_segment in vad_segments[1:]:
-                next_start = int(speech_segment["start"])
-                next_end = int(speech_segment["end"])
-                gap = next_start - current_end
-                merged_length = next_end - current_start
-                if gap <= max_pause_samples and merged_length <= max_segment_samples:
-                    current_end = next_end
-                    continue
-
-                raw_segments.extend(
-                    slice_audio(
-                        start_time=current_start,
-                        end_time=current_end,
-                        win_max_length=max_segment_samples,
-                        win_shift=max_segment_samples,
-                        win_min_length=min_segment_samples,
-                    )
-                )
-                current_start = next_start
-                current_end = next_end
-
-            raw_segments.extend(
-                slice_audio(
-                    start_time=current_start,
-                    end_time=current_end,
-                    win_max_length=max_segment_samples,
-                    win_shift=max_segment_samples,
-                    win_min_length=min_segment_samples,
-                )
-            )
+            if audio_num_samples > 0
+            else []
+        )
 
         prepared_segments: list[dict[str, Any]] = []
         for index, segment in enumerate(raw_segments):
-            speech_segments = find_intersections([segment], vad_segments) if vad_segments else [segment]
-            speech_duration_samples = sum(int(item["end"]) - int(item["start"]) for item in speech_segments)
-            start = int(segment["start"])
-            end = int(segment["end"])
-            duration_samples = max(end - start, 0)
+            start = segment["start"]
+            end = segment["end"]
+            speech_segments = find_intersections([segment], vad_segments, min_length=1)
+            speech_duration = sum(item["end"] - item["start"] for item in speech_segments) / sample_rate
+            duration = (end - start) / sample_rate
             prepared_segments.append(
                 {
                     "index": index,
                     "start": start,
                     "end": end,
-                    "start_sec": float(start) / sample_rate,
-                    "end_sec": float(end) / sample_rate,
-                    "duration_sec": float(duration_samples) / sample_rate,
+                    "start_sec": start / sample_rate,
+                    "end_sec": end / sample_rate,
+                    "duration_sec": duration,
                     "speech_segments": speech_segments,
-                    "speech_duration_sec": float(speech_duration_samples) / sample_rate,
-                    "weight": float(max(speech_duration_samples, duration_samples)) / sample_rate,
+                    "speech_duration_sec": speech_duration,
+                    "weight": duration,
                 }
             )
 
-        return prepared_segments
+        ctx.set_artifact("segments", prepared_segments)
+        return ctx
 
 
 @dataclass
@@ -303,16 +261,23 @@ class TranscribeAudioStep:
         )
         return str(result.get("text", "") if isinstance(result, dict) else result)
 
+    def release_resources(self) -> None:
+        self._pipeline = None
+
     def _load_pipeline(self, device: str) -> Any:
         if self._pipeline is not None:
             return self._pipeline
 
         from transformers import pipeline
 
+        runtime_device = torch.device(device)
+        # Whisper SDPA on MPS can produce NaN logits.
+        options = {"model_kwargs": {"attn_implementation": "eager"}} if runtime_device.type == "mps" else {}
         self._pipeline = pipeline(
             "automatic-speech-recognition",
             model=self.model_name,
-            device=torch.device(device),
+            device=runtime_device,
+            **options,
         )
         return self._pipeline
 
@@ -351,11 +316,18 @@ class TranscribeSegmentsStep:
                 }
             )
 
+        transcription = ""
+        if (
+            len(prepared_segments) == 1
+            and prepared_segments[0]["start"] == 0
+            and prepared_segments[0]["end"] == waveform.numel()
+        ):
+            transcription = prepared_segments[0]["text"]
+        elif waveform.numel() and (not self.respect_vad or ctx.get_artifact("vad_segments", [])):
+            transcription = self._transcribe(waveform, sample_rate, ctx.device).strip()
+
         ctx.set_artifact("segments", prepared_segments)
-        ctx.set_artifact(
-            "transcription",
-            " ".join(segment["text"] for segment in prepared_segments if segment["text"]).strip(),
-        )
+        ctx.set_artifact("transcription", transcription)
         return ctx
 
     def _transcribe(self, waveform: torch.Tensor, sample_rate: int, device: str) -> str:
@@ -375,16 +347,23 @@ class TranscribeSegmentsStep:
         )
         return str(result.get("text", "") if isinstance(result, dict) else result)
 
+    def release_resources(self) -> None:
+        self._pipeline = None
+
     def _load_pipeline(self, device: str) -> Any:
         if self._pipeline is not None:
             return self._pipeline
 
         from transformers import pipeline
 
+        runtime_device = torch.device(device)
+        # Whisper SDPA on MPS can produce NaN logits.
+        options = {"model_kwargs": {"attn_implementation": "eager"}} if runtime_device.type == "mps" else {}
         self._pipeline = pipeline(
             "automatic-speech-recognition",
             model=self.model_name,
-            device=torch.device(device),
+            device=runtime_device,
+            **options,
         )
         return self._pipeline
 

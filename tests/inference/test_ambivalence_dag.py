@@ -17,10 +17,20 @@ def test_inference_yaml_declares_native_dag_dependencies():
     assert config.parallel is True
     assert steps["ambivalence_recognition_extract_audio_step"] == ()
     assert steps["resolve_checkpoints_step"] == ()
-    assert steps["ambivalence_recognition_transcribe_audio_step"] == ("ambivalence_recognition_extract_audio_step",)
+    assert steps["ambivalence_recognition_build_segments_step"] == ()
+    assert steps["ambivalence_recognition_transcribe_audio_step"] == (
+        "ambivalence_recognition_extract_audio_step",
+        "ambivalence_recognition_build_segments_step",
+    )
+    assert steps["ambivalence_recognition_extract_face_features_step"] == (
+        "resolve_checkpoints_step",
+        "ambivalence_recognition_build_segments_step",
+    )
+    assert "ambivalence_recognition_extract_scene_features_step" not in steps
     assert steps["ambivalence_recognition_extract_audio_features_step"] == (
         "ambivalence_recognition_extract_audio_step",
         "resolve_checkpoints_step",
+        "ambivalence_recognition_build_segments_step",
     )
     assert steps["ambivalence_recognition_extract_text_features_step"] == (
         "ambivalence_recognition_transcribe_audio_step",
@@ -43,6 +53,7 @@ def test_native_parallel_pipeline_builds_with_explicit_resource_order(monkeypatc
     assert nodes["ambivalence_recognition_extract_audio_features_step"].after == (
         "ambivalence_recognition_extract_audio_step",
         "resolve_checkpoints_step",
+        "ambivalence_recognition_build_segments_step",
     )
     assert nodes["ambivalence_recognition_extract_text_features_step"].after == (
         "ambivalence_recognition_transcribe_audio_step",
@@ -53,6 +64,7 @@ def test_native_parallel_pipeline_builds_with_explicit_resource_order(monkeypatc
 def test_audio_feature_extractor_is_released_on_error(monkeypatch):
     monkeypatch.syspath_prepend(str(EXAMPLE / "src"))
     from ambivalence_recognition.inference.extract_features import ExtractAudioFeaturesStep
+    from ambivalence_recognition.inference.segments import SEGMENTS, Segment
 
     step = ExtractAudioFeaturesStep()
     step._init_extractors = lambda ctx: setattr(
@@ -63,7 +75,7 @@ def test_audio_feature_extractor_is_released_on_error(monkeypatch):
         work_dir=Path("."),
         device="cpu",
         config={},
-        artifacts={"audio_waveform": torch.ones(4)},
+        artifacts={SEGMENTS: (Segment("video-0", 0, 1, 0, 10),), "audio_waveform": torch.ones(4)},
     )
 
     with pytest.raises(RuntimeError):
@@ -75,6 +87,7 @@ def test_audio_feature_extractor_is_released_on_error(monkeypatch):
 def test_whisper_pipeline_is_released_on_error(monkeypatch):
     monkeypatch.syspath_prepend(str(EXAMPLE / "src"))
     from ambivalence_recognition.inference.preprocessing import TranscribeAudioStep
+    from ambivalence_recognition.inference.segments import SEGMENTS, Segment
 
     step = TranscribeAudioStep()
     step._pipeline = object()
@@ -84,7 +97,7 @@ def test_whisper_pipeline_is_released_on_error(monkeypatch):
         work_dir=Path("."),
         device="cpu",
         config={},
-        artifacts={"audio_waveform": torch.ones(4), "audio_sample_rate": 16000},
+        artifacts={SEGMENTS: (Segment("video-0", 0, 1, 0, 10),), "audio_waveform": torch.ones(4)},
     )
 
     with pytest.raises(RuntimeError):

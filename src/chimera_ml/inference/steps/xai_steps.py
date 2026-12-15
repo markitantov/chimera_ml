@@ -320,6 +320,12 @@ class XAIStep:
     ablation_policy: str = "remove"
     output_metadata: dict[str, dict[str, str]] | None = None
 
+    def release_resources(self) -> None:
+        """Release reusable resources owned by the wrapped prediction step."""
+        release = getattr(self.step, "release_resources", None)
+        if release is not None:
+            release()
+
     def run(self, ctx: InferenceContext) -> InferenceContext:
         callback = getattr(self.step, "on_prediction", None)
         if callback is not None and not callable(callback):

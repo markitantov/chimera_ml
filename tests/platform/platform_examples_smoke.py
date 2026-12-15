@@ -17,7 +17,7 @@ from chimera_ml.studio.discovery import discover_tasks
 
 EXPECTED_TASKS = {
     "Affective States Recognition",
-    "ORAGEN — Age & Gender",
+    "Gender recognition and age estimation",
     "Ambivalence Recognition",
 }
 EXPECTED_PLUGINS = {"affective_states_recognition", "oragen", "ambivalence_recognition", "va_estimation"}
@@ -38,8 +38,7 @@ def check_plugins_and_pipelines() -> None:
     assert INFERENCE_STEPS.keys()
 
     metadata = {}
-    with tempfile.TemporaryDirectory() as empty_search_root:
-        choices, diagnostics = discover_tasks(search_root=empty_search_root, metadata=metadata)
+    choices, diagnostics = discover_tasks(metadata=metadata)
 
     assert not diagnostics, diagnostics
     tasks = {label for label, _ in choices}
@@ -49,10 +48,10 @@ def check_plugins_and_pipelines() -> None:
         build_inference_pipeline(InferenceConfig.from_yaml(path))
 
     paths_by_label = dict(choices)
-    examples = Path(__file__).resolve().parents[1] / "examples"
+    examples = Path(__file__).resolve().parents[2] / "examples"
     for package, label, count in (
         ("affective_states_recognition", "Affective States Recognition", 5),
-        ("oragen", "ORAGEN — Age & Gender", 5),
+        ("oragen", "Gender recognition and age estimation", 5),
         ("ambivalence_recognition", "Ambivalence Recognition", 0),
     ):
         config = Path(paths_by_label[label])

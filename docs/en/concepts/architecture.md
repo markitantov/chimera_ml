@@ -39,3 +39,7 @@ after its model forward pass. Its remove and mask policies alter the selected
 modality for the intervention.
 `ModelOutput.aux` is model-specific, and the JSON writer exports predictions
 rather than every XAI artifact. Held-out evaluation is a separate workflow.
+
+The diagram shows one run. Studio discovers installed `StudioConfig` entry points
+before inference. An opted-in pipeline can retain models and its executor
+across runs, while each run starts with a fresh context and artifacts.

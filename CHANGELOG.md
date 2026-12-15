@@ -6,6 +6,35 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-15
+
+### Added
+
+- Studio supports opt-in inference model reuse with one retained pipeline per app and fresh input, work directory, artifacts, and results for each run. Retained parallel pipelines lazily reuse a `ThreadPoolExecutor` across runs and shut it down when closed.
+- Affective States Recognition and Ambivalence Recognition publish predictions and XAI for overlapping segments. Both transcribe the full audio track independently of the overlapping segment text and reuse that transcript when a single segment covers the track.
+- Ambivalence Recognition supports optional local demo clips and JPEG previews in Studio. BAH media stays outside Git and package distributions. Redistribution requires permission from the dataset licensor.
+
+### Changed
+
+- **Breaking (Studio API and CLI):** Studio discovers tasks exclusively through installed `chimera_ml.inference_configs` entry points that expose `StudioConfig`. Registration of inference components still uses `chimera_ml.plugins`, and `chimera-ml inference --config-path` still accepts standalone YAML.
+- Affective computes video-level emotion and sentiment with a separate LEFSA forward pass using mean audio and video features and the full transcript. Ambivalence averages segment probabilities and selects the class with the highest mean. ORAGEN continues to average window gender probabilities and age estimates.
+- Affective avoids storing full-size frames in inference artifacts and releases face crops after feature extraction, reducing artifact copies. Ambivalence streams Face and Scene from a shared decode across segments.
+- Studio groups gallery, progress, webcam, navigation, and screen behavior into separate JavaScript components. Aggregated remains the default and shows step lines with gaps for missing data. Raw retains interval markers and overlaps.
+
+### Fixed
+
+- Studio aligns the visible-range navigator with the mini waveform across the full video duration.
+- Studio uses neutral keyboard focus indicators and changes the demo gallery arrow as soon as the animation reverses. Closing uses reversed keyframes with the opening easing.
+- Studio passes the display formatter explicitly to the inference progress component for active-step localization.
+- Ambivalence reuses the TOMAR fusion model across retained inference runs and bounds audio features and segment transcription to the video interval, including single-segment inputs.
+- Whisper uses eager attention on Apple MPS to avoid NaN logits observed with SDPA. CPU and CUDA retain their existing attention selection.
+
+### Removed
+
+- **Breaking:** Removed Studio's recursive YAML discovery, explicit local configuration paths, and legacy `(display_name, resource)` entries. The Studio CLI no longer accepts `--search-root` or `--config-path`, and its Python discovery and launch functions no longer accept `search_root` or `config_paths`.
+- Removed the legacy full-video inference path in Ambivalence. Single-segment inputs use the same segment pipeline as longer videos.
+- Removed the root diagnostic scripts directory. The cross-platform package and Chromium smoke checks now live in `tests/platform/`.
+
 ## [0.4.0] - 2026-12-10
 
 ### Added

@@ -6,9 +6,9 @@ Studio is the optional Gradio interface for running installed Chimera ML inferen
 
 If the selected task provides samples, open **Demo videos** below the player and choose a file. Studio loads it into the source player and prepares its waveform. Select **Run inference** to analyze it. The gallery is hidden for tasks without samples. Upload and webcam remain available.
 
-The ORAGEN and Affective States Recognition packages each include five demo clips with frame previews. Install either example to use its gallery. Ambivalence Recognition has no packaged demo clips.
+The ORAGEN and Affective States Recognition packages each include five demo clips with frame previews. Install either example to use its gallery. Ambivalence Recognition can display licensed local video and preview pairs in `examples/ambivalence_recognition/samples/demo/` when running from an editable checkout. The BAH clips and previews are excluded from Git, wheels and source distributions. Redistribution requires approval from the dataset licensor.
 
-To replace a bundled clip in an example checkout, replace its video and JPEG in `samples/demo/` with a new pair sharing the same stem, then rebuild and reinstall the example. MP4, MOV and JPG files in that directory are included by package-data glob patterns. The plugin discovers videos in filename order and locates previews via `importlib.resources` after installation. Cards display only still frames and Studio loads only the selected video. The five-clip selection applies to these examples.
+Only ORAGEN and Affective States Recognition package MP4, MOV and JPG files from `samples/demo/`. To replace one of their bundled clips, add a video and JPEG with the same filename stem, then rebuild and reinstall that package. The plugins discover videos in filename order and locate previews via `importlib.resources` after installation. Ambivalence Recognition uses local demo files only and excludes them from its distributions. Gallery cards show still previews, and Studio loads the selected video.
 
 ## Quick Start
 
@@ -32,12 +32,12 @@ This path is for a new user who wants to run the supplied models in Studio. The 
 
    ```bash
    python -m pip install "chimera-ml[studio]"
-   python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/oragen"
-   python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/affective_states_recognition"
-   python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/ambivalence_recognition"
+   python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.1#subdirectory=examples/oragen"
+   python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.1#subdirectory=examples/affective_states_recognition"
+   python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.1#subdirectory=examples/ambivalence_recognition"
    ```
 
-   Git URL installation requires Git and an available `v0.4.0` release tag. Alternatively, from a local clone, run `python -m pip install -e ./examples/oragen`, `python -m pip install -e ./examples/affective_states_recognition`, and/or `python -m pip install -e "./examples/ambivalence_recognition"`. Editable installation keeps the example plugin synchronized with the checkout. The core wheel contains Studio; each example package supplies its own Python plugin and inference YAML, without model weights.
+   Git URL installation requires Git and an available `v0.4.1` release tag. Alternatively, from a local clone, run `python -m pip install -e ./examples/oragen`, `python -m pip install -e ./examples/affective_states_recognition`, and/or `python -m pip install -e "./examples/ambivalence_recognition"`. Editable installation keeps the example plugin synchronized with the checkout. The core wheel contains Studio; each example package supplies its own Python plugin and inference YAML, without model weights.
 
 3. Install system **FFmpeg** (including **ffprobe**) and put both executables on `PATH`. On Debian/Ubuntu use `sudo apt install ffmpeg`. Confirm with `ffmpeg -version` and `ffprobe -version`.
 
@@ -52,12 +52,7 @@ This path is for a new user who wants to run the supplied models in Studio. The 
 
 ### Custom configurations and development
 
-Explicit `--config-path` options replace automatic discovery and preserve their order. `--search-root` adds recursive local `inference.yaml` discovery to installed tasks. Studio skips local copies that duplicate an installed configuration. Distinct installed packages can expose identical YAML as separate tasks. These options are optional for installed examples:
-
-```bash
-chimera-ml studio --config-path /absolute/path/to/custom.yaml
-chimera-ml studio --search-root /absolute/path/to/pipelines
-```
+To add a custom Studio task, [register a `StudioConfig` entry point](../extending/plugins.md) and install its package. Use `chimera-ml inference --config-path PATH` for a standalone YAML file.
 
 ## Ready-to-run example models
 
@@ -65,7 +60,7 @@ chimera-ml studio --search-root /absolute/path/to/pipelines
 | --- | --- | --- | --- |
 | Affective States Recognition | `python -m pip install -e ./examples/affective_states_recognition`; `examples/affective_states_recognition/configs/inference.yaml` | Downloads `emoaffectnet.pt` and `lefsa.pt` from Hugging Face into `~/.cache/chimera_ml/checkpoints/`; Whisper and Ultralytics YOLO may also download their pretrained files. Provide a readable video; speech and visible faces produce the most useful segments. | Emotion and sentiment labels/probabilities by segment, transcript and modality availability; XAI signed deltas for audio, video, and text logits. |
 | ORAGEN | `python -m pip install -e ./examples/oragen`; `examples/oragen/configs/inference.yaml` | Downloads `audio_model.pt`, `image_model.pt`, and `multimodal_model.pt` from Hugging Face into `~/.cache/chimera_ml/checkpoints/`; Ultralytics YOLO may download `yolo26n.pt`. Provide a readable audio-video file with speech and detectable faces. | Gender probabilities, age prediction, windows and face counts; XAI signed deltas for audio/image gender logits and the pre-sigmoid age score. |
-| Ambivalence Recognition | `python -m pip install -e './examples/ambivalence_recognition'`; `examples/ambivalence_recognition/configs/inference.yaml` | Downloads the published TOMAR checkpoints from [Hugging Face](https://huggingface.co/markitantov/TOMAR) into `~/.cache/chimera_ml/checkpoints/`. Provide a readable video; the pipeline uses audio, face, scene and transcript features. | Video-level Absence/Presence probabilities, transcript and modality availability; XAI signed deltas for all four modalities. |
+| Ambivalence Recognition | `python -m pip install -e './examples/ambivalence_recognition'`; `examples/ambivalence_recognition/configs/inference.yaml` | Downloads the published TOMAR checkpoints from [Hugging Face](https://huggingface.co/markitantov/TOMAR) into `~/.cache/chimera_ml/checkpoints/`. Provide a readable video; the pipeline uses audio, face, scene and transcript features. | Segment-level Absence/Presence probabilities and signed XAI deltas for all four modalities. The video summary averages segment probabilities and shows the full-track transcript. |
 | VA Estimation | `python -m pip install -e ./examples/va_estimation` | No supplied `inference.yaml` or ready pretrained Studio flow. It needs its task data and compatible checkpoints for training/evaluation. | Not available in Studio. |
 
 Studio creates a new temporary `work_dir` for every inference. The canonical
@@ -83,9 +78,18 @@ inference.
 
 ## Interface
 
+Affective and Ambivalence load Whisper with eager attention on Apple MPS to avoid NaN logits observed with SDPA. CPU and CUDA retain their default attention selection.
+
 The compact header contains configuration, device, Run inference, status, and theme/language controls. EN is the default; RU changes interface labels without translating model outputs or transcription. The header shows why inference is unavailable or failed. Open **Details** for the full error or discovery diagnostics. **Run inference** becomes available after a task is selected and the video file is ready.
 
 When Gradio detects that the run's connection has closed, for example after a reload or tab closure, Studio requests cancellation. Active steps finish before another run can start. The new page starts with an empty workspace.
+
+The bundled examples opt in to model reuse with `pipeline.reuse_pipeline: true`.
+Studio loads models on the first run and retains one pipeline per app, across
+browser sessions. Changing the configuration or device releases the previous
+pipeline before loading another. Each run has its own video, temporary directory,
+artifacts, and cancellation signal. Failed or cancelled pipeline runs release
+their retained models. Each third-party configuration must opt in explicitly.
 
 **View analysis** and **Back to overview** animate the transition between the two screens. The header and video navigation stay available. Playback and analysis selections are preserved.
 
@@ -109,6 +113,8 @@ Studio transfers only prediction cards, temporal predictions and XAI, displayed 
 During inference, the header shows an active DAG step and rotates labels when multiple steps run in parallel. The progress bar counts successfully merged nodes and can reach 100% while Studio prepares the display. Switch languages to relabel the active step. If you change the input during a run, Studio discards its stale result and waits for the previous run to finish. Refreshing the page starts a fresh Studio session.
 
 ## Exact temporal aggregation
+
+Aggregated is the default view. Valid adjacent intervals join as steps at their shared time boundary. Gaps remain breaks, and isolated observations remain points. Raw shows the original intervals with endpoint markers, including overlaps.
 
 Studio builds boundaries from the actual starts and ends of prediction and XAI windows. Between adjacent boundaries, it takes the **unweighted arithmetic mean of the valid active windows** within a compatible task/output group. Intervals are half-open `[start, end)`; the final interval includes its right boundary. Zero-duration observations remain points and are not stretched into intervals. No arbitrary time grid or interpolation is introduced.
 

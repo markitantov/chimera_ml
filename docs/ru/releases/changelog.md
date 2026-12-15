@@ -3,6 +3,8 @@
 Каноническая история находится в [CHANGELOG.md](https://github.com/markitantov/chimera_ml/blob/main/CHANGELOG.md)
 репозитория. Она использует форматы Keep a Changelog и Semantic Versioning.
 
+Studio 0.4.1 обнаруживает задачи через точки входа установленных пакетов с `StudioConfig`. Для отдельного YAML используйте `chimera-ml inference --config-path PATH`.
+
 Раздел `0.4.0` описывает Studio, распознавание амбивалентности на основе
 TOMAR, изоляцию пакетов примеров, уникальные ключи шагов инференса и двуязычные
 диаграммы взаимодействия компонентов. При переносе конфигураций ORAGEN и

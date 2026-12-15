@@ -1,7 +1,9 @@
 """Contracts for the isolated Ambivalence audio and text components."""
 
 import importlib
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import torch
@@ -48,6 +50,34 @@ def test_text_model_is_base_model_and_steps_are_registered(ambivalence_modules):
     assert hasattr(extract_features, "ExtractTextFeaturesStep")
 
 
+@pytest.mark.parametrize("device", ["cpu", "cuda:1", "mps"])
+def test_whisper_uses_eager_attention_only_on_mps_and_caches_pipeline(ambivalence_modules, monkeypatch, device):
+    preprocessing = ambivalence_modules[2]
+    calls = []
+    loaded = SimpleNamespace(model=SimpleNamespace(config=SimpleNamespace()), generation_config=SimpleNamespace())
+
+    def pipeline(task, **options):
+        assert task == "automatic-speech-recognition"
+        calls.append((options["device"], options["model_kwargs"]))
+        return loaded
+
+    class FeatureExtractor:
+        @classmethod
+        def from_pretrained(cls, *_args, **_kwargs):
+            return cls()
+
+    monkeypatch.setitem(
+        sys.modules, "transformers", SimpleNamespace(pipeline=pipeline, WhisperFeatureExtractor=FeatureExtractor)
+    )
+    step = preprocessing.TranscribeAudioStep()
+    assert step._load_pipeline(device) is step._load_pipeline(device) is loaded
+    expected = {"use_safetensors": True}
+    if device == "mps":
+        expected["attn_implementation"] = "eager"
+
+    assert calls == [(torch.device(device), expected)]
+
+
 def test_whisper_defaults_to_turbo_and_preserves_large_v3_override(ambivalence_modules):
     preprocessing = ambivalence_modules[2]
 
@@ -74,20 +104,27 @@ def test_whisper_rejects_mismatched_known_revision(ambivalence_modules):
 
 def test_transcribe_step_handles_empty_audio_without_loading_whisper(ambivalence_modules, tmp_path):
     preprocessing = ambivalence_modules[2]
+    from ambivalence_recognition.inference.segments import SEGMENTS, Segment
+
     from chimera_ml.inference import InferenceContext
 
     step = preprocessing.TranscribeAudioStep()
     context = InferenceContext(tmp_path / "video.mp4", tmp_path, "cpu", {})
     context.set_artifact("audio_waveform", torch.empty(0))
     context.set_artifact("audio_sample_rate", 16000)
+    context.set_artifact(SEGMENTS, (Segment("video-0", 0, 1, 0, 10),))
     step.run(context)
     assert context.get_artifact("transcription") == ""
-    assert "ambivalence_recognition_transcript" not in context.artifacts
+    assert context.get_artifact("ambivalence_recognition_segment_text") == {
+        "video-0": context.get_artifact("transcription")
+    }
     assert step._pipeline is None
 
 
-def test_transcribe_step_publishes_only_standard_transcription(ambivalence_modules, tmp_path):
+def test_transcribe_step_publishes_video_and_segment_transcription(ambivalence_modules, tmp_path):
     preprocessing = ambivalence_modules[2]
+    from ambivalence_recognition.inference.segments import SEGMENTS, Segment
+
     from chimera_ml.inference import InferenceContext
 
     step = preprocessing.TranscribeAudioStep()
@@ -95,6 +132,9 @@ def test_transcribe_step_publishes_only_standard_transcription(ambivalence_modul
     context = InferenceContext(tmp_path / "video.mp4", tmp_path, "cpu", {})
     context.set_artifact("audio_waveform", torch.ones(8))
     context.set_artifact("audio_sample_rate", 16000)
+    context.set_artifact(SEGMENTS, (Segment("video-0", 0, 1, 0, 10),))
     step.run(context)
     assert context.get_artifact("transcription") == "hello"
-    assert "ambivalence_recognition_transcript" not in context.artifacts
+    assert context.get_artifact("ambivalence_recognition_segment_text") == {
+        "video-0": context.get_artifact("transcription")
+    }

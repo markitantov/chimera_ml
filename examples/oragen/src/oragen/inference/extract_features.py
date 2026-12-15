@@ -82,11 +82,11 @@ class ExtractAudioFeaturesStep:
 
     _zero_audio_features: torch.Tensor | None = field(default=None, init=False, repr=False)
     _audio_extractor: AudioFeatureExtractor | None = field(default=None, init=False, repr=False)
+    _resource_key: tuple[str, int, int] | None = field(default=None, init=False, repr=False)
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
         self.sample_rate = int(ctx.get_artifact("audio_sample_rate"))
         self.win_max_length = int(ctx.get_artifact("win_max_length"))
-        self.device = ctx.device
         audio_waveform = ctx.get_artifact("audio_waveform")
         if audio_waveform is None:
             raise ValueError("Expected 'audio_waveform' artifact from extract_audio_step.")
@@ -114,14 +114,16 @@ class ExtractAudioFeaturesStep:
 
             ctx.set_artifact("audio_features", features)
             return ctx
-        finally:
-            self._audio_extractor = None
-            self._zero_audio_features = None
+        except BaseException:
+            self.release_resources()
+            raise
 
     def _init_extractor(self, ctx: InferenceContext) -> None:
-        if self._audio_extractor is not None:
+        key = (str(ctx.device), self.sample_rate, self.win_max_length)
+        if self._resource_key == key:
             return
 
+        self.release_resources()
         audio_checkpoint_path = resolve_checkpoint_path(ctx, checkpoint_key="audio")
 
         self._audio_extractor = AudioFeatureExtractor(
@@ -131,11 +133,17 @@ class ExtractAudioFeaturesStep:
             sr=self.sample_rate,
             win_max_length=self.win_max_length,
             gender_num_classes=len(self.gender_class_names),
-            device=self.device,
+            device=ctx.device,
         )
 
         dummy_wave = torch.zeros(self.sample_rate * self.win_max_length, dtype=torch.float32)
         self._zero_audio_features = torch.zeros_like(self._audio_extractor(dummy_wave))
+        self._resource_key = key
+
+    def release_resources(self) -> None:
+        self._audio_extractor = None
+        self._zero_audio_features = None
+        self._resource_key = None
 
 
 @dataclass
@@ -144,6 +152,7 @@ class ExtractImageFeaturesStep:
     features_type: FeaturesType = FeaturesType.INTERMEDIATE
     _image_extractor: ImageFeatureExtractor | None = field(default=None, init=False, repr=False)
     _zero_image_features: torch.Tensor | None = field(default=None, init=False, repr=False)
+    _resource_key: tuple[str, int] | None = field(default=None, init=False, repr=False)
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
         self.win_max_length = int(ctx.get_artifact("win_max_length"))
@@ -176,14 +185,16 @@ class ExtractImageFeaturesStep:
 
             ctx.set_artifact("image_features", features)
             return ctx
-        finally:
-            self._image_extractor = None
-            self._zero_image_features = None
+        except BaseException:
+            self.release_resources()
+            raise
 
     def _init_extractor(self, ctx: InferenceContext) -> None:
-        if self._image_extractor is not None:
+        key = (str(ctx.device), self.win_max_length)
+        if self._resource_key == key:
             return
 
+        self.release_resources()
         image_checkpoint_path = resolve_checkpoint_path(ctx, checkpoint_key="image")
         self._image_extractor = ImageFeatureExtractor(
             hf_model_name="nateraw/vit-age-classifier",
@@ -194,6 +205,12 @@ class ExtractImageFeaturesStep:
         )
         dummy_image = Image.new("RGB", (224, 224), color=0)
         self._zero_image_features = torch.zeros_like(self._image_extractor([dummy_image]))
+        self._resource_key = key
+
+    def release_resources(self) -> None:
+        self._image_extractor = None
+        self._zero_image_features = None
+        self._resource_key = None
 
 
 @INFERENCE_STEPS.register("oragen_build_windows_step")

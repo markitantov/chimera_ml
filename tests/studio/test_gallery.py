@@ -45,7 +45,7 @@ def test_discovery_accepts_callable_and_keeps_missing_sample_metadata(tmp_path, 
         return declaration
 
     metadata = {}
-    choices, diagnostics = discovery.discover_tasks(search_root=tmp_path, metadata=metadata)
+    choices, diagnostics = discovery.discover_tasks(metadata=metadata)
     assert choices == [("inference pipeline", str(cfg))]
     assert not diagnostics
     assert called == [True]
@@ -68,7 +68,7 @@ def gallery_callbacks(tmp_path, monkeypatch):
     with ZipFile(packaged) as archive:
         packaged_sample = SampleSpec("packaged", ZipPath(archive, "asset.mp4"))
 
-        def discover(*args, metadata, **kwargs):
+        def discover(*, metadata):
             metadata.update(
                 first={"samples": (SampleSpec("demo", first), SampleSpec("other", second), packaged_sample)},
                 second={"samples": (SampleSpec("demo", second), SampleSpec("missing", tmp_path / "missing.mp4"))},

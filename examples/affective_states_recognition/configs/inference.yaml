@@ -1,6 +1,7 @@
 pipeline:
   name: "affective_states_recognition_inference"
   parallel: true
+  reuse_pipeline: true
 
 steps:
   - name: "affective_states_recognition_extract_audio_step"
@@ -27,10 +28,9 @@ steps:
   - name: "affective_states_recognition_build_segments_step"
     after: ["affective_states_recognition_vad_step"]
     params:
-      use_vad_boundaries: false
-      max_segment_length: 12.0
-      max_pause_length: 1.5
-      min_segment_length: 1.0
+      seg_max_length: 3
+      seg_shift: 2
+      seg_min_length: 2
 
   - name: "affective_states_recognition_transcribe_segments_step"
     after: ["affective_states_recognition_build_segments_step"]
@@ -47,9 +47,6 @@ steps:
   - name: "affective_states_recognition_extract_features_step"
     after: ["affective_states_recognition_face_detection_step"]
     params:
-      win_max_length: 3
-      win_shift: 2
-      win_min_length: 2
       video_target_fps: 10
       text_max_length: 48
 

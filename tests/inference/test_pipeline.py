@@ -1,8 +1,10 @@
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
-from threading import Event
+from concurrent.futures import TimeoutError as FutureTimeout
+from threading import Event, current_thread
 from uuid import uuid4
+from weakref import ref
 
 import pytest
 
@@ -648,7 +650,8 @@ def test_inference_pipeline_propagates_exception_from_parallel_step(tmp_path):
     assert ctx.artifacts == {}
 
 
-def test_inference_pipeline_rolls_back_merged_artifacts_when_later_step_fails(tmp_path):
+@pytest.mark.parametrize("retain_resources", [False, True])
+def test_inference_pipeline_rolls_back_merged_artifacts_when_later_step_fails(tmp_path, retain_resources):
     first_name = f"test_inference_rollback_first_{uuid4().hex}"
     second_name = f"test_inference_rollback_second_{uuid4().hex}"
 
@@ -682,14 +685,18 @@ def test_inference_pipeline_rolls_back_merged_artifacts_when_later_step_fails(tm
     )
 
     ctx = _make_ctx(tmp_path, artifacts={"existing": 42})
-    with pytest.raises(RuntimeError, match="late failure"):
-        pipeline.run(ctx)
+    try:
+        with pytest.raises(RuntimeError, match="late failure"):
+            pipeline.run(ctx, retain_resources=retain_resources)
+    finally:
+        pipeline.close()
 
     assert ctx.artifacts == {"existing": 42}
 
 
 @pytest.mark.parametrize("parallel", [False, True])
-def test_pipeline_cancellation_waits_for_active_steps_without_committing_results(tmp_path, parallel):
+@pytest.mark.parametrize("retain_resources", [False, True])
+def test_pipeline_cancellation_waits_for_active_steps_without_committing_results(tmp_path, parallel, retain_resources):
     cancel, release = Event(), Event()
     started = [Event() for _ in range(2 if parallel else 1)]
     calls = []
@@ -714,11 +721,12 @@ def test_pipeline_cancellation_waits_for_active_steps_without_committing_results
     pipeline = InferencePipeline(nodes, parallel_mode=parallel)
     ctx = _make_ctx(tmp_path, artifacts={"existing": 42})
     with ThreadPoolExecutor(max_workers=1) as executor:
-        result = executor.submit(pipeline.run, ctx, cancel_event=cancel)
+        result = executor.submit(pipeline.run, ctx, cancel_event=cancel, retain_resources=retain_resources)
         try:
             assert all(event.wait(5) for event in started)
             cancel.set()
-            assert not result.done()
+            with pytest.raises(FutureTimeout):
+                result.result(timeout=0.2)
         finally:
             release.set()
 
@@ -728,8 +736,9 @@ def test_pipeline_cancellation_waits_for_active_steps_without_committing_results
     assert sorted(calls) == list(range(len(started)))
     assert ctx.artifacts == {"existing": 42}
     with pytest.raises(InferenceCancelledError):
-        pipeline.run(ctx, cancel_event=cancel)
+        pipeline.run(ctx, cancel_event=cancel, retain_resources=retain_resources)
 
+    pipeline.close()
     assert len(calls) == len(started)
 
 
@@ -821,6 +830,135 @@ def test_pipeline_cancellation_during_last_step_preserves_seed_artifacts(tmp_pat
         pipeline.run(ctx, cancel_event=cancel)
 
     assert ctx.artifacts == {"existing": 42}
+
+
+def test_pipeline_reuses_retained_executor_and_recreates_it_after_close(tmp_path, monkeypatch):
+    created = []
+    shutdown = []
+    original_executor = ThreadPoolExecutor
+
+    class SpyExecutor(original_executor):
+        def __init__(self, *, max_workers):
+            super().__init__(max_workers=max_workers)
+            created.append(self)
+
+        def shutdown(self, wait=True, *, cancel_futures=False):
+            shutdown.append(self)
+            return super().shutdown(wait=wait, cancel_futures=cancel_futures)
+
+    monkeypatch.setattr("chimera_ml.inference.pipeline.ThreadPoolExecutor", SpyExecutor)
+    pipeline = InferencePipeline([InferenceGraphNode("step", _OrderStep("done"))])
+    pipeline.run(_make_ctx(tmp_path), retain_resources=True)
+    assert created == [pipeline._executor]
+    pipeline.run(_make_ctx(tmp_path), retain_resources=True)
+    assert len(created) == 1
+    pipeline.close()
+    assert shutdown == created
+    pipeline.close()
+    pipeline.run(_make_ctx(tmp_path), retain_resources=True)
+    assert len(created) == 2
+    pipeline.close()
+
+
+def test_pipeline_nonretained_executor_is_shutdown_after_each_run(tmp_path, monkeypatch):
+    shutdown = []
+    original_executor = ThreadPoolExecutor
+
+    class SpyExecutor(original_executor):
+        def shutdown(self, wait=True, *, cancel_futures=False):
+            shutdown.append(self)
+            return super().shutdown(wait=wait, cancel_futures=cancel_futures)
+
+    monkeypatch.setattr("chimera_ml.inference.pipeline.ThreadPoolExecutor", SpyExecutor)
+    pipeline = InferencePipeline([InferenceGraphNode("step", _OrderStep("done"))])
+    pipeline.run(_make_ctx(tmp_path))
+    pipeline.run(_make_ctx(tmp_path))
+    assert len(shutdown) == 2
+    assert pipeline._executor is None
+
+
+@pytest.mark.parametrize("retain_resources", [False, True])
+def test_pipeline_waits_for_parallel_peer_after_step_failure(tmp_path, retain_resources):
+    started, release, finished = Event(), Event(), Event()
+
+    class ActiveStep:
+        def run(self, ctx):
+            started.set()
+            assert release.wait(5)
+            ctx.set_artifact("partial", True)
+            finished.set()
+            return ctx
+
+    class FailingStep:
+        def run(self, ctx):
+            assert started.wait(5)
+            raise RuntimeError("parallel failure")
+
+    pipeline = InferencePipeline(
+        [InferenceGraphNode("active", ActiveStep()), InferenceGraphNode("failed", FailingStep())],
+        parallel_mode=True,
+    )
+    ctx = _make_ctx(tmp_path)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        result = executor.submit(pipeline.run, ctx, retain_resources=retain_resources)
+        try:
+            assert started.wait(5)
+            with pytest.raises(FutureTimeout):
+                result.result(timeout=0.2)
+        finally:
+            release.set()
+
+        with pytest.raises(RuntimeError, match="parallel failure"):
+            result.result(timeout=5)
+
+    assert finished.is_set()
+    assert ctx.artifacts == {}
+    pipeline.close()
+
+
+def test_pipeline_reuses_worker_across_retention_mode_switches(tmp_path):
+    workers = []
+
+    class Step:
+        def run(self, ctx):
+            workers.append(current_thread())
+            return ctx
+
+    pipeline = InferencePipeline([InferenceGraphNode("step", Step())])
+    try:
+        for retain_resources in (True, False, True):
+            pipeline.run(_make_ctx(tmp_path), retain_resources=retain_resources)
+
+        first, temporary, last = workers
+        assert first is last
+        assert first.is_alive()
+        assert temporary is not first
+        assert not temporary.is_alive()
+    finally:
+        pipeline.close()
+
+    assert not first.is_alive()
+
+
+def test_retained_pipeline_releases_completed_run_contexts(tmp_path):
+    contexts = []
+
+    class Step:
+        def run(self, ctx):
+            contexts.append(ref(ctx))
+            return ctx
+
+    pipeline = InferencePipeline([InferenceGraphNode("step", Step())])
+    try:
+        for _ in range(2):
+            ctx = _make_ctx(tmp_path)
+            contexts.append(ref(ctx))
+            pipeline.run(ctx, retain_resources=True)
+            del ctx
+
+        assert all(context() is None for context in contexts)
+    finally:
+        pipeline.close()
 
 
 def test_build_inference_pipeline_requires_explicit_id_for_duplicate_step_names(tmp_path):

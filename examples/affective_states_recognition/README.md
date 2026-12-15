@@ -1,6 +1,6 @@
 # Affective States Recognition Example Plugin
 
-This example requires Chimera ML 0.4.0 or later.
+This example requires Chimera ML 0.4.1 or later.
 
 The inference integration uses `configs/inference.yaml` and `src/affective_states_recognition/plugin.py`. The package exposes `affective_states_recognition.plugin:register` and `affective_states_recognition.plugin:get_studio_config` through the Chimera ML plugin entry points.
 
@@ -93,8 +93,7 @@ The inference config resolves checkpoints into
       lefsa: "https://huggingface.co/markitantov/lefsa/resolve/main/lefsa.pt"
 ```
 
-Pipeline: audio decode, VAD, transcription, face detection, feature extraction,
-fusion, JSON output.
+The pipeline uses VAD and overlapping speech segments (maximum 3 s, shift 2 s, minimum 2 s). Each segment has its own emotion and sentiment predictions and XAI. The video-level LEFSA prediction uses mean audio and video features and the independently transcribed full audio track. Whisper uses eager attention on Apple MPS.
 
 ## 7) Related Publications
 
@@ -156,6 +155,6 @@ When building a wheel from an existing checkout, remove the example’s generate
 The installed package includes its inference YAML and automatically adds its task to `chimera-ml studio` from any directory. Git URL installation requires Git and an available release tag. Python 3.12 is recommended for ready examples. Every Studio inference creates a new temporary `work_dir`; checkpoints in the persistent cache are reused between runs when the URL and cache path are unchanged.
 
 ```bash
-python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/affective_states_recognition"
+python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.1#subdirectory=examples/affective_states_recognition"
 chimera-ml studio
 ```

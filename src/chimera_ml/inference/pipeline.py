@@ -1,8 +1,8 @@
+import sys
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from copy import deepcopy
 from dataclasses import dataclass
-from logging import getLogger
 from threading import Event, Lock
 
 from chimera_ml.inference.context import InferenceContext
@@ -118,6 +118,8 @@ class InferencePipeline:
         self.name = name
         self.parallel_mode = parallel_mode
         self._dependency_cache: dict[tuple[str, str], bool] = {}
+        self._executor: ThreadPoolExecutor | None = None
+        self._executor_lock = Lock()
 
     def run(
         self,
@@ -125,6 +127,7 @@ class InferencePipeline:
         *,
         progress_callback: Callable[[InferenceProgress], None] | None = None,
         cancel_event: Event | None = None,
+        retain_resources: bool = False,
     ) -> InferenceContext:
         """Run all nodes and update the supplied context's artifacts.
 
@@ -132,8 +135,10 @@ class InferencePipeline:
             ctx: Initial context containing input, runtime, config, and seed
                 artifacts.
             progress_callback: Optional serialized observer invoked from scheduler
-                and worker threads. Keep it brief. Observer exceptions are logged.
+                and worker threads. Keep it brief. Observer exceptions are reported to stderr.
             cancel_event: Optional signal to stop scheduling and let active steps finish.
+            retain_resources: Keep opt-in step resources for another run. The caller
+                must serialize runs and call close() before discarding the pipeline.
         Returns:
             The same context object with merged artifacts.
         Raises:
@@ -179,8 +184,8 @@ class InferencePipeline:
                 )
                 try:
                     progress_callback(snapshot)
-                except Exception:
-                    getLogger(__name__).exception("Inference progress observer failed")
+                except Exception as exc:
+                    print(f"[inference] Inference progress observer failed: {exc!r}", file=sys.stderr)
 
             publish()
 
@@ -189,7 +194,7 @@ class InferencePipeline:
                 raise InferenceCancelledError("Inference was cancelled.")
 
             if progress_callback is None:
-                return self._run_step(node.step, step_ctx)
+                return self._run_step(node.step, step_ctx, retain_resources)
 
             with progress_lock:
                 active.add(node.node_id)
@@ -199,13 +204,24 @@ class InferencePipeline:
                 if cancel_event is not None and cancel_event.is_set():
                     raise InferenceCancelledError("Inference was cancelled.")
 
-                return self._run_step(node.step, step_ctx)
+                return self._run_step(node.step, step_ctx, retain_resources)
             finally:
                 with progress_lock:
                     active.remove(node.node_id)
                     publish()
 
-        with ThreadPoolExecutor(max_workers=max(len(self.nodes), 1)) as executor:
+        with self._executor_lock:
+            if retain_resources:
+                if self._executor is None:
+                    self._executor = ThreadPoolExecutor(max_workers=max(len(self.nodes), 1))
+
+                executor = self._executor
+                owns_executor = False
+            else:
+                executor = ThreadPoolExecutor(max_workers=max(len(self.nodes), 1))
+                owns_executor = True
+
+        try:
             while pending or running:
                 check_cancelled()
                 ready_ids = [
@@ -258,14 +274,57 @@ class InferencePipeline:
                             completed.add(node.node_id)
                             publish()
 
+        finally:
+            if running:
+                wait(running)
+
+            if owns_executor:
+                executor.shutdown(wait=True)
+
         check_cancelled()
 
         ctx.artifacts = working_ctx.artifacts
         return ctx
 
     @staticmethod
-    def _run_step(step: BaseInferenceStep, ctx: InferenceContext) -> InferenceContext:
-        return step.run(ctx)
+    def _run_step(step: BaseInferenceStep, ctx: InferenceContext, retain_resources: bool) -> InferenceContext:
+        release = None if retain_resources else getattr(step, "release_resources", None)
+        try:
+            result = step.run(ctx)
+        except BaseException:
+            if release is not None:
+                try:
+                    release()
+                except Exception as exc:
+                    print(f"[inference] Inference resource cleanup failed after step error: {exc!r}", file=sys.stderr)
+
+            raise
+
+        if release is not None:
+            release()
+
+        return result
+
+    def close(self) -> None:
+        """Release retained resources once all runs have finished."""
+        with self._executor_lock:
+            executor = self._executor
+            self._executor = None
+
+        if executor is not None:
+            executor.shutdown(wait=True)
+
+        errors: list[Exception] = []
+        for node in reversed(self.nodes):
+            release = getattr(node.step, "release_resources", None)
+            if release is not None:
+                try:
+                    release()
+                except Exception as exc:
+                    errors.append(exc)
+
+        if errors:
+            raise ExceptionGroup("Inference resource cleanup failed", errors)
 
     def _merge_step_result(
         self,

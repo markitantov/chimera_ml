@@ -134,6 +134,9 @@ class VadStep:
 
         return [{"start": int(item["start"]), "end": int(item["end"])} for item in timestamps]
 
+    def release_resources(self) -> None:
+        self._model = self._utils = None
+
     def _load_model(self) -> tuple[Any, Any]:
         if self._model is not None and self._utils is not None:
             return self._model, self._utils

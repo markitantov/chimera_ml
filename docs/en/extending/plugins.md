@@ -97,7 +97,7 @@ build-backend = "setuptools.build_meta"
 name = "weather-example"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["chimera-ml>=0.4.0"]
+dependencies = ["chimera-ml>=0.4.1"]
 
 [project.entry-points."chimera_ml.plugins"]
 weather_example = "weather_example.plugin:register"
@@ -170,7 +170,7 @@ steps:
   - name: print_json_predictions_step
 ```
 
-Install the package from its parent directory into an environment that already has Chimera ML 0.4.0 with the Studio extra. Start Studio from any directory. Select **Weather station**, upload a video and run inference. The example returns a fixed temperature to demonstrate the integration.
+Install the package from its parent directory into an environment that already has Chimera ML 0.4.1 with the Studio extra. Start Studio from any directory. Select **Weather station**, upload a video and run inference. The example returns a fixed temperature to demonstrate the integration.
 
 ```bash
 python -m pip install ./weather-example
@@ -179,7 +179,7 @@ chimera-ml registry list --type inference_steps
 chimera-ml studio
 ```
 
-The `chimera_ml.plugins` group loads registration callables. The `chimera_ml.inference_configs` group accepts a factory returning `StudioConfig`, a direct `STUDIO_CONFIG` object, or the legacy `INFERENCE_CONFIG = (display_name, yaml_resource)` pair. These names are conventions for entry-point targets. A plugin can put registration and configuration in separate modules. Keep discovery lightweight and construct models during inference.
+The `chimera_ml.plugins` group loads registration callables. The `chimera_ml.inference_configs` group accepts a factory returning `StudioConfig` or a direct `StudioConfig` object. These names are conventions for entry-point targets. A plugin can put registration and configuration in separate modules. Keep discovery lightweight and construct models during inference.
 
 | Declaration | Inputs |
 | --- | --- |

@@ -12,6 +12,18 @@ from chimera_ml.core.types import ModelOutput
 from chimera_ml.inference import InferenceContext
 
 
+def classify_logits(logits: torch.Tensor, class_names: list[str]) -> dict[str, Any]:
+    probabilities = torch.softmax(logits, dim=-1)
+    top_class = int(torch.argmax(probabilities).item())
+    return {
+        "label": class_names[top_class],
+        "class_index": top_class,
+        "probabilities": {
+            name: round(float(probability), 6) for name, probability in zip(class_names, probabilities, strict=True)
+        },
+    }
+
+
 @dataclass
 class FusionStep:
     batch_size: int = 8
@@ -21,17 +33,19 @@ class FusionStep:
 
     sentiment_class_names: list[str] = field(default_factory=lambda: ["negative", "neutral", "positive"])
     _model: Any = field(default=None, init=False, repr=False)
+    _resource_key: tuple[str, tuple[tuple[int, ...], ...]] | None = field(default=None, init=False, repr=False)
     on_prediction: Callable[[Any, Batch, ModelOutput], None] | None = field(default=None, init=False, repr=False)
 
     def run(self, ctx: InferenceContext) -> InferenceContext:
         features = list(ctx.get_artifact("features", []))
+        transcription = str(ctx.get_artifact("transcription", ""))
         if not features:
             ctx.set_artifact(
                 "predictions",
                 {
                     "emotion": None,
                     "sentiment": None,
-                    "text": "",
+                    "text": transcription,
                     "segments": [],
                     "status": "no_predictions",
                 },
@@ -39,11 +53,14 @@ class FusionStep:
 
             return ctx
 
+        video_text_features = ctx.get_artifact("video_text_features")
+        if video_text_features is None:
+            raise ValueError("video_text_features is required for Affective video-level fusion.")
+
         model = self._load_model(ctx, features[0])
         segment_predictions: list[dict[str, Any]] = []
-        emotion_probs_list: list[torch.Tensor] = []
-        sentiment_probs_list: list[torch.Tensor] = []
-        weights: list[float] = []
+        num_emotions = len(self.emotion_class_names)
+        num_logits = num_emotions + len(self.sentiment_class_names)
 
         for offset in range(0, len(features), self.batch_size):
             batch_items = features[offset : offset + self.batch_size]
@@ -73,19 +90,7 @@ class FusionStep:
 
                 logits_batch = model_output.preds.detach().cpu()
 
-            num_emotions = len(self.emotion_class_names)
             for item, logits in zip(batch_items, logits_batch, strict=True):
-                emotion_logits = logits[:num_emotions]
-                sentiment_logits = logits[num_emotions : num_emotions + len(self.sentiment_class_names)]
-                emotion_probs = torch.softmax(emotion_logits, dim=-1)
-                sentiment_probs = torch.softmax(sentiment_logits, dim=-1)
-                emotion_index = int(torch.argmax(emotion_probs).item())
-                sentiment_index = int(torch.argmax(sentiment_probs).item())
-                weight = max(float(item["weight"]), 1e-6)
-
-                emotion_probs_list.append(emotion_probs)
-                sentiment_probs_list.append(sentiment_probs)
-                weights.append(weight)
                 segment_predictions.append(
                     {
                         "index": int(item["index"]),
@@ -94,61 +99,34 @@ class FusionStep:
                         "end_sec": round(float(item["end_sec"]), 6),
                         "duration_sec": round(float(item["duration_sec"]), 6),
                         "speech_duration_sec": round(float(item["speech_duration_sec"]), 6),
-                        "weight": round(weight, 6),
+                        "weight": round(float(item["weight"]), 6),
                         "text": str(item["text"]),
                         "has_text": bool(item["has_text"]),
                         "has_speech": bool(item["has_speech"]),
                         "has_faces": bool(item["has_faces"]),
                         "num_windows": int(item["num_windows"]),
-                        "emotion": {
-                            "label": self.emotion_class_names[emotion_index],
-                            "class_index": emotion_index,
-                            "probabilities": {
-                                name: round(float(emotion_probs[index].item()), 6)
-                                for index, name in enumerate(self.emotion_class_names)
-                            },
-                        },
-                        "sentiment": {
-                            "label": self.sentiment_class_names[sentiment_index],
-                            "class_index": sentiment_index,
-                            "probabilities": {
-                                name: round(float(sentiment_probs[index].item()), 6)
-                                for index, name in enumerate(self.sentiment_class_names)
-                            },
-                        },
+                        "emotion": classify_logits(logits[:num_emotions], self.emotion_class_names),
+                        "sentiment": classify_logits(logits[num_emotions:num_logits], self.sentiment_class_names),
                     }
                 )
 
-        weights_tensor = torch.as_tensor(weights, dtype=torch.float32)
-        emotion_mean_probs = (torch.stack(emotion_probs_list, dim=0) * weights_tensor[:, None]).sum(
-            dim=0
-        ) / weights_tensor.sum()
-        sentiment_mean_probs = (torch.stack(sentiment_probs_list, dim=0) * weights_tensor[:, None]).sum(
-            dim=0
-        ) / weights_tensor.sum()
-        emotion_index = int(torch.argmax(emotion_mean_probs).item())
-        sentiment_index = int(torch.argmax(sentiment_mean_probs).item())
+        video_inputs = {
+            key: torch.stack([torch.as_tensor(item[key], dtype=torch.float32) for item in features]).mean(dim=0)
+            for key in ("a_features", "v_features")
+        }
+        video_inputs["t_features"] = video_text_features
+        video_batch = Batch(
+            inputs={key: value.unsqueeze(0).to(ctx.device) for key, value in video_inputs.items()}, targets=None
+        )
+        with torch.no_grad():
+            (video_logits,) = model(video_batch).preds.detach().cpu()
 
         ctx.set_artifact(
             "predictions",
             {
-                "emotion": {
-                    "label": self.emotion_class_names[emotion_index],
-                    "class_index": emotion_index,
-                    "probabilities": {
-                        name: round(float(emotion_mean_probs[index].item()), 6)
-                        for index, name in enumerate(self.emotion_class_names)
-                    },
-                },
-                "sentiment": {
-                    "label": self.sentiment_class_names[sentiment_index],
-                    "class_index": sentiment_index,
-                    "probabilities": {
-                        name: round(float(sentiment_mean_probs[index].item()), 6)
-                        for index, name in enumerate(self.sentiment_class_names)
-                    },
-                },
-                "text": " ".join(item["text"] for item in segment_predictions if item["text"]).strip(),
+                "emotion": classify_logits(video_logits[:num_emotions], self.emotion_class_names),
+                "sentiment": classify_logits(video_logits[num_emotions:num_logits], self.sentiment_class_names),
+                "text": transcription,
                 "segments": segment_predictions,
             },
         )
@@ -156,16 +134,19 @@ class FusionStep:
         return ctx
 
     def _load_model(self, ctx: InferenceContext, features: dict[str, torch.Tensor]) -> Any:
-        if self._model is not None:
+        shapes = tuple(tuple(features[name].shape) for name in ("a_features", "v_features", "t_features"))
+        key = (str(ctx.device), shapes)
+        if self._resource_key == key:
             return self._model
 
+        self.release_resources()
         checkpoint_path = resolve_checkpoint_path(ctx, "lefsa")
 
         checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
         model = LabelEncoderMeanSimpleFusion(
-            a_size=tuple(int(x) for x in features["a_features"].shape),
-            v_size=tuple(int(x) for x in features["v_features"].shape),
-            t_size=tuple(int(x) for x in features["t_features"].shape),
+            a_size=shapes[0],
+            v_size=shapes[1],
+            t_size=shapes[2],
             out_emo=len(self.emotion_class_names),
             out_sen=len(self.sentiment_class_names),
         )
@@ -175,8 +156,13 @@ class FusionStep:
         model.to(ctx.device)
         model.eval()
         self._model = model
+        self._resource_key = key
 
         return model
+
+    def release_resources(self) -> None:
+        self._model = None
+        self._resource_key = None
 
 
 @INFERENCE_STEPS.register("affective_states_recognition_fusion_step")

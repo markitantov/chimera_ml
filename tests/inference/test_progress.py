@@ -57,7 +57,7 @@ def test_progress_observes_dependencies_and_preserves_results(tmp_path, parallel
 
 
 @pytest.mark.parametrize("fail", [False, True])
-def test_progress_errors_never_report_success(tmp_path, caplog, fail):
+def test_progress_errors_never_report_success(tmp_path, capsys, fail):
     pipeline = InferencePipeline(
         [
             InferenceGraphNode("first", ProgressStep("same")),
@@ -77,4 +77,4 @@ def test_progress_errors_never_report_success(tmp_path, caplog, fail):
 
     assert all(item.completed < item.total for item in snapshots)
     assert snapshots[-1].active_steps == ()
-    assert "Inference progress observer failed" in caplog.text
+    assert "[inference] Inference progress observer failed" in capsys.readouterr().err

@@ -49,3 +49,9 @@ class InferenceConfig(ExperimentConfig):
 
         device = runtime_cfg.get("device", default)
         return str(device)
+
+    @property
+    def reuse_pipeline(self) -> bool:
+        """Whether the configuration opts into persistent Studio inference."""
+        pipeline_cfg = self.raw.get("pipeline", {})
+        return isinstance(pipeline_cfg, dict) and pipeline_cfg.get("reuse_pipeline") is True
