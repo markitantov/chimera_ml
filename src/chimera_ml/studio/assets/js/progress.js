@@ -1,4 +1,4 @@
-function createStudioProgress({shell, stage, reducedMotion, t}) {
+function createStudioProgress({shell, stage, reducedMotion, t, display}) {
   const progressBar = document.createElement('div');
   progressBar.className = 'studio-inference-progress';
   progressBar.hidden = true;

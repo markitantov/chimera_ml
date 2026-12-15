@@ -11,7 +11,7 @@
   const {
     t, display, unitLabel, taskLabel, groupLabel, xaiLabel, predictionLabel, xaiStatus, number, modality, localize, waveformTitle
   } = createStudioLocalization(shell, state, __STUDIO_LOCALES__);
-  const renderProgress = createStudioProgress({shell, stage, reducedMotion, t});
+  const renderProgress = createStudioProgress({shell, stage, reducedMotion, t, display});
   const {updateSummary, updateResults} = createStudioScreens({shell, stage, state, motion, reducedMotion, number, t});
   const token = name => getComputedStyle(shell).getPropertyValue('--studio-' + name).trim();
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]));
