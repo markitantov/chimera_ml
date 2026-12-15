@@ -8,7 +8,7 @@ If the selected task provides samples, open **Demo videos** below the player and
 
 The ORAGEN and Affective States Recognition packages each include five demo clips with frame previews. Install either example to use its gallery. Ambivalence Recognition can display licensed local video and preview pairs in `examples/ambivalence_recognition/samples/demo/` when running from an editable checkout. The BAH clips and previews are excluded from Git, wheels and source distributions. Redistribution requires approval from the dataset licensor.
 
-To replace a bundled clip in an example checkout, replace its video and JPEG in `samples/demo/` with a new pair sharing the same stem, then rebuild and reinstall the example. MP4, MOV and JPG files in that directory are included by package-data glob patterns. The plugin discovers videos in filename order and locates previews via `importlib.resources` after installation. Cards display only still frames and Studio loads only the selected video. The five-clip selection applies to these examples.
+Only ORAGEN and Affective States Recognition package MP4, MOV and JPG files from `samples/demo/`. To replace one of their bundled clips, add a video and JPEG with the same filename stem, then rebuild and reinstall that package. The plugins discover videos in filename order and locate previews via `importlib.resources` after installation. Ambivalence Recognition uses local demo files only and excludes them from its distributions. Gallery cards show still previews, and Studio loads the selected video.
 
 ## Quick Start
 
