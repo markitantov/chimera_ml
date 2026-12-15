@@ -25,55 +25,41 @@ def isolated(monkeypatch):
     return resolved
 
 
-def test_installed_tasks_and_local_copy_deduplicate(tmp_path, monkeypatch, isolated):
+def test_only_registered_tasks_are_discovered(tmp_path, monkeypatch, isolated):
     installed = tmp_path / "packaged.yaml"
     installed.write_text("steps: [{name: xai_step, params: {step: {name: prediction}}}]")
-    local = tmp_path / "inference.yaml"
-    local.write_text(installed.read_text())
-    entry = SimpleNamespace(name="task", load=lambda: ("Readable task", installed))
-    monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: [entry])
-    choices, errors = discovery.discover_tasks(search_root=tmp_path)
-    assert choices == [("Readable task", str(installed))]
-    assert errors == []
-    assert isolated == ["xai_step", "prediction"] * 2
+    for folder in (tmp_path, tmp_path / "build/lib", tmp_path / "configs_local"):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "inference.yaml").write_text(installed.read_text())
 
-
-def test_explicit_paths_replace_discovery_preserve_order(tmp_path, monkeypatch, isolated):
-    paths = []
-    for name in ("second", "first"):
-        path = tmp_path / f"{name}.yaml"
-        path.write_text(f"pipeline: {{name: {name}}}\nsteps: [{{name: prediction}}]")
-        paths.append(str(path))
-
+    monkeypatch.chdir(tmp_path)
+    assert discovery.discover_tasks() == ([], [])
+    spec = StudioConfig(installed, [], [], {"en": {"name": "Readable task"}})
+    entry = SimpleNamespace(name="task", load=lambda: lambda: spec)
     monkeypatch.setattr(
-        discovery, "entry_points", lambda **kwargs: pytest.fail("Explicit configs must take precedence")
+        discovery, "entry_points", lambda *, group: [entry] if group == "chimera_ml.inference_configs" else []
     )
-    choices, errors = discovery.discover_tasks(paths, search_root=tmp_path)
-    assert [path for _, path in choices] == paths
-    assert errors == []
-    assert discovery.discover_tasks([], search_root=tmp_path) == ([], [])
+    assert discovery.discover_tasks() == ([("Readable task", str(installed))], [])
+    assert isolated == ["xai_step", "prediction"]
 
 
-def test_optional_metadata_survives_local_deduplication_and_explicit_paths(tmp_path, monkeypatch, isolated):
+def test_optional_metadata_survives_discovery(tmp_path, monkeypatch, isolated):
     installed = tmp_path / "packaged.yaml"
     installed.write_text("steps: [{name: prediction}]")
-    local = tmp_path / "inference.yaml"
-    local.write_text(installed.read_text())
     tasks = [TaskSpec("score", TaskType.REGRESSION)]
     translations = {"tasks.score": "Оценка", "units.sensor score (a.u.)": "Показание датчика (усл. ед.)"}
     spec = StudioConfig(installed, tasks, [], {"en": {"name": "First"}, "ru": {**translations, "broken": 42}})
     entry = SimpleNamespace(name="first", load=lambda: spec)
     monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: [entry])
-    for paths, expected in ((None, installed), ([str(local)], local)):
-        metadata = {}
-        choices, errors = discovery.discover_tasks(paths, search_root=tmp_path, metadata=metadata)
-        assert choices == [("First", str(expected))]
-        assert errors and "invalid optional Studio translations" in errors[0]
-        assert metadata[str(expected)] == {
-            "tasks": tasks,
-            "modalities": (),
-            "translations": {"en": {"name": "First"}, "ru": translations},
-        }
+    metadata = {}
+    choices, errors = discovery.discover_tasks(metadata=metadata)
+    assert choices == [("First", str(installed))]
+    assert errors and "invalid optional Studio translations" in errors[0]
+    assert metadata[str(installed)] == {
+        "tasks": tasks,
+        "modalities": (),
+        "translations": {"en": {"name": "First"}, "ru": translations},
+    }
 
 
 @pytest.mark.parametrize(
@@ -90,24 +76,31 @@ def test_optional_metadata_survives_local_deduplication_and_explicit_paths(tmp_p
         ("[invalid", "parser"),
     ],
 )
-def test_invalid_configs_are_unavailable_with_diagnostics(tmp_path, isolated, content, message):
+def test_invalid_configs_are_unavailable_with_diagnostics(tmp_path, monkeypatch, isolated, content, message):
     path = tmp_path / "inference.yaml"
     path.write_text(content)
-    choices, errors = discovery.discover_tasks(search_root=tmp_path)
+    entry = SimpleNamespace(name="invalid", load=lambda: StudioConfig(path, [], []))
+    monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: [entry])
+    choices, errors = discovery.discover_tasks()
     assert choices == []
     assert errors and str(path) in errors[0]
     if message != "parser":
         assert message in errors[0]
 
 
-def test_broken_entrypoint_does_not_hide_valid_local_task(tmp_path, monkeypatch, isolated):
+def test_broken_entrypoint_does_not_hide_valid_installed_task(tmp_path, monkeypatch, isolated):
     def broken():
         raise ImportError("Plugin missing")
 
-    monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: [SimpleNamespace(name="broken", load=broken)])
-    (tmp_path / "inference.yaml").write_text("pipeline: {name: Local task}\nsteps: [{name: prediction}]")
-    choices, errors = discovery.discover_tasks(search_root=tmp_path)
-    assert choices[0][0] == "Local task"
+    path = tmp_path / "inference.yaml"
+    path.write_text("pipeline: {name: Installed task}\nsteps: [{name: prediction}]")
+    entries = [
+        SimpleNamespace(name="broken", load=broken),
+        SimpleNamespace(name="valid", load=lambda: StudioConfig(path, [], [])),
+    ]
+    monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: entries)
+    choices, errors = discovery.discover_tasks()
+    assert choices[0][0] == "Installed task"
     assert errors == ["broken: Plugin missing"]
 
 
@@ -115,7 +108,7 @@ def test_empty_ui_stays_disabled_after_upload(tmp_path, isolated):
     pytest.importorskip("gradio")
     from chimera_ml.studio.app import create_demo
 
-    demo = create_demo(search_root=tmp_path)
+    demo = create_demo()
     try:
         config = demo.get_config_file()
         dropdown = next(item["props"] for item in config["components"] if item["type"] == "dropdown")
@@ -152,7 +145,7 @@ def test_step_labels_use_exact_dag_ids_and_isolate_identical_plugin_configs(tmp_
 
     monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: entries)
     metadata = {}
-    choices, errors = discovery.discover_tasks(search_root=tmp_path, metadata=metadata)
+    choices, errors = discovery.discover_tasks(metadata=metadata)
     assert len(choices) == 2
     assert len(errors) == 2
     for name, path in choices:
@@ -164,7 +157,7 @@ def test_invalid_installed_declarations_are_isolated_from_valid_tasks(tmp_path, 
     config = tmp_path / "example.yaml"
     config.write_text("steps: [{name: prediction}]")
     specs = {
-        "empty-name": (" ", config),
+        "legacy-pair": ("Legacy task", config),
         "wrong-type": object(),
         "valid": StudioConfig(config, [], [], {"en": {"name": "Valid"}, "ru": None}),
     }
@@ -172,12 +165,12 @@ def test_invalid_installed_declarations_are_isolated_from_valid_tasks(tmp_path, 
     monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: entries)
 
     metadata = {}
-    choices, diagnostics = discovery.discover_tasks(search_root=tmp_path, metadata=metadata)
+    choices, diagnostics = discovery.discover_tasks(metadata=metadata)
     assert choices == [("Valid", str(config))]
     assert diagnostics == [
-        "empty-name: Task display name must be non-empty.",
+        "legacy-pair: Expected StudioConfig.",
         "valid: invalid optional Studio translations; using available labels.",
-        "wrong-type: Expected StudioConfig or an (inference name, YAML path) pair.",
+        "wrong-type: Expected StudioConfig.",
     ]
     assert metadata[str(config)]["translations"] == {"en": {"name": "Valid"}}
 
@@ -186,8 +179,8 @@ def test_repeated_discovery_of_same_resource_does_not_duplicate_choices(tmp_path
     path = tmp_path / "inference.yaml"
     path.write_text("steps: [{name: prediction}]")
     entries = [
-        SimpleNamespace(name="first", load=lambda: ("First", path)),
-        SimpleNamespace(name="second", load=lambda: ("Second", path)),
+        SimpleNamespace(name="first", load=lambda: StudioConfig(path, [], [], {"en": {"name": "First"}})),
+        SimpleNamespace(name="second", load=lambda: StudioConfig(path, [], [], {"en": {"name": "Second"}})),
     ]
     monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: entries)
-    assert discovery.discover_tasks(search_root=tmp_path, metadata={}) == ([("First", str(path))], [])
+    assert discovery.discover_tasks(metadata={}) == ([("First", str(path))], [])

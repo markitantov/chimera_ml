@@ -1,4 +1,4 @@
-"""Discover installed and local inference tasks without constructing steps."""
+"""Discover installed inference tasks without constructing steps."""
 
 from graphlib import TopologicalSorter
 from importlib.metadata import entry_points
@@ -11,7 +11,6 @@ from chimera_ml.inference.builders import _resolve_node_id
 from chimera_ml.plugins import register_all
 
 from .config import StudioConfig
-from .inference import discover_inference_configs
 
 
 def validate_step(config: dict[str, Any]) -> None:
@@ -28,114 +27,28 @@ def validate_step(config: dict[str, Any]) -> None:
         validate_step(params.get("step"))
 
 
-def discover_tasks(
-    config_paths: list[str] | None = None,
-    *,
-    search_root: str | Path = "examples",
-    metadata: dict[str, Any] | None = None,
-) -> tuple[list[tuple[str, str]], list[str]]:
-    """Return labelled available tasks and diagnostics; explicit paths replace discovery.
-
-    Entry points expose a display name, packaged YAML, and optional display
-    metadata. When requested, metadata is returned by resolved choice path.
-    Identical YAML content is deduplicated across installed and local copies.
-    """
+def discover_tasks(*, metadata: dict[str, Any] | None = None) -> tuple[list[tuple[str, str]], list[str]]:
+    """Validate installed Studio declarations and return available tasks and diagnostics."""
     register_all()
-    candidates: list[tuple[str | None, str]] = []
-    diagnostics: list[str] = []
-    installed: dict[str, tuple[str, dict]] = {}
-    installed_paths: dict[str, tuple[str, dict]] = {}
-    if config_paths is None or (config_paths and metadata is not None):
-        for entry in sorted(entry_points(group="chimera_ml.inference_configs"), key=lambda item: item.name):
-            try:
-                specification = entry.load()
-                if callable(specification):
-                    specification = specification()
-
-                display: dict[str, Any] = {}
-                if isinstance(specification, StudioConfig):
-                    resource = specification.inference_config
-                    display["tasks"] = specification.tasks
-                    display["modalities"] = tuple(item.id for item in specification.modalities)
-                    if specification.samples:
-                        display["samples"] = tuple(specification.samples)
-
-                    allowed = {"name"}
-                    for task in specification.tasks:
-                        allowed.add(f"tasks.{task.id}")
-                        allowed.update(f"tasks.{task.id}.classes.{item}" for item in task.classes)
-
-                    allowed.update(f"modalities.{item.id}" for item in specification.modalities)
-                    config = InferenceConfig.from_yaml(str(resource))
-                    step_keys = {
-                        f"steps.{_resolve_node_id(step, index=index)}" for index, step in enumerate(config.steps)
-                    }
-                    allowed.update(step_keys)
-                    translations = {}
-                    step_translations = {}
-                    invalid = not isinstance(specification.translations, dict)
-                    if not invalid:
-                        for language, words in specification.translations.items():
-                            if not isinstance(language, str) or not isinstance(words, dict):
-                                invalid = True
-                                continue
-
-                            valid = {
-                                key: value
-                                for key, value in words.items()
-                                if isinstance(key, str)
-                                and (key in allowed or (key.startswith("units.") and key[6:].strip()))
-                                and isinstance(value, str)
-                                and value.strip()
-                            }
-                            invalid |= len(valid) != len(words)
-                            translations[language] = {
-                                key: value for key, value in valid.items() if key not in step_keys
-                            }
-                            localized_steps = {key: value for key, value in valid.items() if key in step_keys}
-                            if localized_steps:
-                                step_translations[language] = localized_steps
-
-                    if invalid:
-                        diagnostics.append(
-                            f"{entry.name}: invalid optional Studio translations; using available labels."
-                        )
-
-                    display["translations"] = translations
-                    if step_translations:
-                        display["step_translations"] = step_translations
-                    label = translations.get("en", {}).get("name")
-                elif isinstance(specification, (tuple, list)) and len(specification) == 2:
-                    label, resource = specification
-                    if not isinstance(label, str) or not label.strip():
-                        raise ValueError("Task display name must be non-empty.")
-                else:
-                    raise ValueError("Expected StudioConfig or an (inference name, YAML path) pair.")
-
-                if config_paths is None:
-                    candidates.append((label, str(resource)))
-
-                if metadata is not None:
-                    content = InferenceConfig.from_yaml(str(resource)).to_yaml_text()
-                    resolved = str(Path(str(resource)).resolve())
-                    if resolved not in installed_paths:
-                        # Only an unambiguous content match can label a local copy.
-                        installed[content] = (None, {}) if content in installed else (label, display)
-                        installed_paths[resolved] = (label, display)
-            except Exception as exc:
-                diagnostics.append(f"{entry.name}: {exc}")
-
-    if config_paths is not None:
-        candidates.extend((None, path) for path in config_paths)
-    else:
-        candidates.extend((None, path) for path in discover_inference_configs(search_root))
-
     choices: list[tuple[str, str]] = []
+    diagnostics: list[str] = []
     seen: set[str] = set()
-    seen_paths: set[str] = set()
-    for label, path in candidates:
+    for entry in sorted(entry_points(group="chimera_ml.inference_configs"), key=lambda item: item.name):
+        source = entry.name
         try:
-            config = InferenceConfig.from_yaml(path)
+            specification = entry.load()
+            if callable(specification):
+                specification = specification()
+
+            if not isinstance(specification, StudioConfig):
+                raise ValueError("Expected StudioConfig.")
+
+            resolved = str(Path(str(specification.inference_config)).resolve())
+            if resolved in seen:
+                continue
+
+            source = f"{entry.name} ({resolved})"
+            config = InferenceConfig.from_yaml(resolved)
             if not config.steps:
                 raise ValueError("No inference steps configured.")
 
@@ -164,18 +77,55 @@ def discover_tasks(
                 raise ValueError(f"Unknown step dependencies: {sorted(unknown)}")
 
             tuple(TopologicalSorter(graph).static_order())
-            content = config.to_yaml_text()
-            resolved = str(Path(path).resolve())
-            if resolved in seen_paths or (content in seen and resolved not in installed_paths):
-                continue
+            display: dict[str, Any] = {}
+            display["tasks"] = specification.tasks
+            display["modalities"] = tuple(item.id for item in specification.modalities)
+            if specification.samples:
+                display["samples"] = tuple(specification.samples)
 
-            seen_paths.add(resolved)
-            seen.add(content)
-            installed_label, display = installed_paths.get(resolved, installed.get(content, (None, {})))
-            choices.append((label or installed_label or config.pipeline_name.replace("_", " "), resolved))
-            if metadata is not None and (display or step_names):
+            allowed = {"name"}
+            for task in specification.tasks:
+                allowed.add(f"tasks.{task.id}")
+                allowed.update(f"tasks.{task.id}.classes.{item}" for item in task.classes)
+
+            allowed.update(f"modalities.{item.id}" for item in specification.modalities)
+            step_keys = {f"steps.{node_id}" for node_id in graph}
+            allowed.update(step_keys)
+            translations = {}
+            step_translations = {}
+            invalid = not isinstance(specification.translations, dict)
+            if not invalid:
+                for language, words in specification.translations.items():
+                    if not isinstance(language, str) or not isinstance(words, dict):
+                        invalid = True
+                        continue
+
+                    valid = {
+                        key: value
+                        for key, value in words.items()
+                        if isinstance(key, str)
+                        and (key in allowed or (key.startswith("units.") and key[6:].strip()))
+                        and isinstance(value, str)
+                        and value.strip()
+                    }
+                    invalid |= len(valid) != len(words)
+                    translations[language] = {key: value for key, value in valid.items() if key not in step_keys}
+                    localized_steps = {key: value for key, value in valid.items() if key in step_keys}
+                    if localized_steps:
+                        step_translations[language] = localized_steps
+
+            if invalid:
+                diagnostics.append(f"{entry.name}: invalid optional Studio translations; using available labels.")
+
+            display["translations"] = translations
+            if step_translations:
+                display["step_translations"] = step_translations
+            label = translations.get("en", {}).get("name")
+            choices.append((label or config.pipeline_name.replace("_", " "), resolved))
+            seen.add(resolved)
+            if metadata is not None:
                 metadata[resolved] = {**display, **({"step_names": step_names} if step_names else {})}
         except Exception as exc:
-            diagnostics.append(f"{path}: {exc}")
+            diagnostics.append(f"{source}: {exc}")
 
     return choices, diagnostics

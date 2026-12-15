@@ -171,7 +171,7 @@ chimera-ml registry list --type inference_steps
 chimera-ml studio
 ```
 
-Группа `chimera_ml.plugins` загружает функции регистрации. Группа `chimera_ml.inference_configs` принимает фабрику `StudioConfig`, готовый объект `STUDIO_CONFIG` или прежнюю пару `INFERENCE_CONFIG = (display_name, yaml_resource)`. Имена объектов в точках входа условны. Регистрацию и конфигурацию можно разместить в разных модулях. Создавайте модели при запуске инференса.
+Группа `chimera_ml.plugins` загружает функции регистрации. Группа `chimera_ml.inference_configs` принимает фабрику `StudioConfig` или готовый объект `StudioConfig`. Имена объектов в точках входа условны. Регистрацию и конфигурацию можно разместить в разных модулях. Создавайте модели при запуске инференса.
 
 | Объявление | Параметры |
 | --- | --- |

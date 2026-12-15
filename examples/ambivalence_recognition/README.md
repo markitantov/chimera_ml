@@ -96,8 +96,8 @@ chimera-ml studio
 After package installation, Studio discovers **Ambivalence Recognition** from any
 working directory via `chimera_ml.inference_configs`. The installed YAML is built
 from the single canonical `configs/inference.yaml`; there is no second source copy.
-For a local configuration, launch Studio with `--config-path` and the absolute
-path to that YAML.
+Install the plugin in editable mode to use the checkout’s canonical YAML in Studio. Use
+`chimera-ml inference --config-path PATH` to run a standalone configuration.
 
 The result contains the final `Absence`/`Presence` probabilities (class indices
 0/1), modality availability and the full transcript. It also includes

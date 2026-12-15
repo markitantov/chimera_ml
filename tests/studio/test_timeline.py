@@ -11,7 +11,7 @@ from chimera_ml.studio.workspace import prepare_workspace, render_workspace
 
 def test_create_demo_registers_browser_sync() -> None:
     pytest.importorskip("gradio")
-    demo = create_demo(config_paths=["example.yaml"])
+    demo = create_demo()
     # State includes a server-side cleanup callback in the unfiltered config.
     serialized = json.dumps(demo.get_config_file(), default=str)
     assert "studio-timeline" in serialized

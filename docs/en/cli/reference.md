@@ -150,26 +150,23 @@ chimera-ml studio
 All Studio options are optional:
 
 ```text
-chimera-ml studio [--config-path PATH]... [--search-root DIRECTORY] [--host HOST] [--port PORT] [--share]
+chimera-ml studio [--host HOST] [--port PORT] [--share]
 ```
 
-By default, Studio discovers inference configurations from installed Python plugins through `chimera_ml.inference_configs` and recursively finds local `inference.yaml` files below `examples`. Installed tasks do not require a repository clone or a particular working directory. The dropdown shows human-readable task names; configurations with identical parsed YAML content appear once. Registered step keys, including the prediction step nested in `xai_step`, are checked without constructing models or downloading weights. Invalid or unavailable tasks are excluded with diagnostics.
+Studio discovers tasks through `chimera_ml.inference_configs` entry points from installed Python packages. Each registered resource appears once. Studio validates YAML and registered steps, including the step nested in `xai_step`, and reports diagnostics for unavailable tasks.
 
 If no available configurations are found, the dropdown shows **No inference tasks found**, **Run inference** is disabled, and Studio displays plugin installation guidance with a Quick Start link.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--config-path`, `-c` | Not set | Explicit YAML paths **replace** automatic discovery, including local scanning. Repeat for multiple tasks; their order is preserved and duplicates are removed. |
-| `--search-root` | `examples` | Directory recursively scanned for local `inference.yaml` files, in addition to installed tasks. Relative paths are resolved from the working directory. Ignored when explicit configurations are supplied. |
 | `--host` | Not set (`None`) | Server bind address; omitted values use Gradio defaults/environment settings. |
 | `--port` | Not set (`None`) | Server port; omitted values use Gradio defaults/environment settings. |
 | `--share` | `False` | Create a public Gradio share link. |
 
-Select the inference device in the Studio interface; this command has no `--device` option. For custom workflows:
+Select the inference device in the Studio interface. To set the server address:
 
 ```bash
-chimera-ml studio -c /path/to/first.yaml -c /path/to/second.yaml
-chimera-ml studio --search-root /path/to/pipelines --host 127.0.0.1 --port 7860
+chimera-ml studio --host 127.0.0.1 --port 7860
 ```
 
 See the [Studio Quick Start](../inference/studio.md#quick-start).

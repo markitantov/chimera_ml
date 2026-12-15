@@ -52,12 +52,7 @@ Studio — дополнительный интерфейс Gradio для зап�
 
 ### Пользовательские конфигурации и разработка
 
-Явные параметры `--config-path` заменяют автоматическое обнаружение и сохраняют порядок. `--search-root` добавляет рекурсивный поиск локальных `inference.yaml` к установленным задачам. Одинаковые конфигурации отображаются один раз. Для установленных примеров эти параметры не обязательны:
-
-```bash
-chimera-ml studio --config-path /absolute/path/to/custom.yaml
-chimera-ml studio --search-root /absolute/path/to/pipelines
-```
+Чтобы добавить пользовательскую задачу Studio, [зарегистрируйте точку входа `StudioConfig`](../extending/plugins.md) и установите пакет. Для отдельного YAML-файла используйте `chimera-ml inference --config-path PATH`.
 
 ## Готовые модели примеров
 

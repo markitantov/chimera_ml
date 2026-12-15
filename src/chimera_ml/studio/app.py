@@ -5,7 +5,6 @@ import sys
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from importlib.resources import as_file
-from pathlib import Path
 from queue import Empty, SimpleQueue
 from shutil import which
 from subprocess import SubprocessError
@@ -30,7 +29,7 @@ from .waveform import extract_waveform
 from .workspace import render_workspace
 
 
-def create_demo(config_paths: list[str] | None = None, *, search_root: str | Path = "examples") -> Any:
+def create_demo() -> Any:
     """Build the Studio Gradio app; Gradio is imported only when called."""
     try:
         import gradio as gr
@@ -38,7 +37,7 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
         raise RuntimeError("Studio requires Gradio. Install it with: pip install 'chimera-ml[studio]'") from exc
 
     metadata: dict[str, Any] = {}
-    choices, diagnostics = discover_tasks(config_paths, search_root=search_root, metadata=metadata)
+    choices, diagnostics = discover_tasks(metadata=metadata)
     initial_config = choices[0][1] if choices else None
 
     empty_waveform = {"peaks": [], "status": "Upload a video to inspect its audio track."}
@@ -532,15 +531,13 @@ def create_demo(config_paths: list[str] | None = None, *, search_root: str | Pat
 
 
 def launch_studio(
-    config_paths: list[str] | None = None,
     *,
-    search_root: str | Path = "examples",
     host: str | None = None,
     port: int | None = None,
     share: bool = False,
 ) -> None:
     """Build and launch the Studio app."""
-    demo = create_demo(config_paths, search_root=search_root)
+    demo = create_demo()
     kwargs: dict[str, Any] = {"share": share, "css": load_studio_css(), "head": load_studio_head()}
     if host is not None:
         kwargs["server_name"] = host

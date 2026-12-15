@@ -179,7 +179,7 @@ chimera-ml registry list --type inference_steps
 chimera-ml studio
 ```
 
-The `chimera_ml.plugins` group loads registration callables. The `chimera_ml.inference_configs` group accepts a factory returning `StudioConfig`, a direct `STUDIO_CONFIG` object, or the legacy `INFERENCE_CONFIG = (display_name, yaml_resource)` pair. These names are conventions for entry-point targets. A plugin can put registration and configuration in separate modules. Keep discovery lightweight and construct models during inference.
+The `chimera_ml.plugins` group loads registration callables. The `chimera_ml.inference_configs` group accepts a factory returning `StudioConfig` or a direct `StudioConfig` object. These names are conventions for entry-point targets. A plugin can put registration and configuration in separate modules. Keep discovery lightweight and construct models during inference.
 
 | Declaration | Inputs |
 | --- | --- |

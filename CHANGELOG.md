@@ -6,6 +6,10 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 
 ## [Unreleased]
 
+### Changed
+
+- Studio discovers tasks through installed `chimera_ml.inference_configs` entry points exposing `StudioConfig`. Standalone YAML remains supported by `chimera-ml inference`.
+
 ### Added
 
 - Added five local Ambivalence Recognition Studio demonstration clips and JPEG previews; the BAH-derived media is for the local working copy only and requires licensor approval before redistribution.

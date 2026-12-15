@@ -356,23 +356,14 @@ def inference(
 
 @app.command("studio")
 def studio(
-    config_paths: list[str] | None = typer.Option(  # noqa: B008
-        None,
-        "--config-path",
-        "-c",
-        help="Explicit inference YAML instead of automatic discovery; repeat for multiple tasks.",
-    ),
-    search_root: str = typer.Option(
-        "examples", "--search-root", help="Recursively scan local inference.yaml files in addition to installed tasks."
-    ),
     host: str | None = typer.Option(None, "--host", help="Server address; uses Gradio defaults when omitted."),
     port: int | None = typer.Option(None, "--port", help="Server port; uses Gradio defaults when omitted."),
     share: bool = typer.Option(False, "--share", help="Create a public Gradio share link."),
 ):
-    """Launch Studio with automatic discovery of installed and local inference tasks."""
+    """Launch Studio with automatic discovery of installed inference tasks."""
     from chimera_ml.studio.app import launch_studio
 
-    launch_studio(config_paths, search_root=search_root, host=host, port=port, share=share)
+    launch_studio(host=host, port=port, share=share)
 
 
 @registry_app.command("list")

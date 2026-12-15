@@ -10,18 +10,7 @@ import yaml
 import chimera_ml.studio.inference as studio_inference
 from chimera_ml.core.registry import INFERENCE_STEPS
 from chimera_ml.inference import InferenceCancelledError
-from chimera_ml.studio.inference import StudioPipeline, discover_inference_configs, run_inference
-
-
-def test_discover_inference_configs_returns_sorted_files(tmp_path: Path) -> None:
-    (tmp_path / "b" / "configs").mkdir(parents=True)
-    (tmp_path / "a" / "configs").mkdir(parents=True)
-    (tmp_path / "b" / "configs" / "inference.yaml").write_text("pipeline: {}\n", encoding="utf-8")
-    (tmp_path / "a" / "configs" / "inference.yaml").write_text("pipeline: {}\n", encoding="utf-8")
-    assert discover_inference_configs(tmp_path) == [
-        str(tmp_path / "a" / "configs" / "inference.yaml"),
-        str(tmp_path / "b" / "configs" / "inference.yaml"),
-    ]
+from chimera_ml.studio.inference import StudioPipeline, run_inference
 
 
 @pytest.mark.parametrize("device", ["cpu", "mps"])

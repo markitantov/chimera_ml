@@ -52,12 +52,7 @@ This path is for a new user who wants to run the supplied models in Studio. The 
 
 ### Custom configurations and development
 
-Explicit `--config-path` options replace automatic discovery and preserve their order. `--search-root` adds recursive local `inference.yaml` discovery to installed tasks. Studio skips local copies that duplicate an installed configuration. Distinct installed packages can expose identical YAML as separate tasks. These options are optional for installed examples:
-
-```bash
-chimera-ml studio --config-path /absolute/path/to/custom.yaml
-chimera-ml studio --search-root /absolute/path/to/pipelines
-```
+To add a custom Studio task, [register a `StudioConfig` entry point](../extending/plugins.md) and install its package. Use `chimera-ml inference --config-path PATH` for a standalone YAML file.
 
 ## Ready-to-run example models
 

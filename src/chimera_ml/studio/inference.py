@@ -44,12 +44,6 @@ class StudioPipeline:
                 gc.collect()
 
 
-def discover_inference_configs(search_root: str | Path = "examples") -> list[str]:
-    """Return inference YAML files below an examples directory."""
-    root = Path(search_root)
-    return sorted(str(path) for path in root.rglob("inference.yaml") if path.is_file()) if root.exists() else []
-
-
 def run_inference(
     input_path: str | Path,
     config_path: str | Path,

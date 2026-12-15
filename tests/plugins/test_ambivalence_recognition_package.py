@@ -75,7 +75,7 @@ from chimera_ml.core.registry import INFERENCE_STEPS, MODELS
 assert get_studio_config().translations["en"]["name"] == "Ambivalence Recognition"
 entries = {entry.name for entry in entry_points(group="chimera_ml.plugins")}
 assert "ambivalence_recognition" in entries
-choices, diagnostics = discover_tasks(search_root="nonexistent")
+choices, diagnostics = discover_tasks()
 assert any(label == "Ambivalence Recognition" for label, path in choices), diagnostics
 assert INFERENCE_STEPS.get("ambivalence_recognition_fusion_step")
 assert MODELS.get("ambivalence_recognition_fusion_model")

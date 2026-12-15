@@ -19,7 +19,7 @@ chimera-ml studio
 
 See the [installation guide](https://chimera-ml.readthedocs.io/en/latest/getting-started/installation/) and [Studio guide](https://chimera-ml.readthedocs.io/en/latest/inference/studio/).
 
-Ready inference tasks require separately installed example plugins (ORAGEN, Affective States Recognition, or Ambivalence Recognition). Their packaged configurations are discovered automatically by `chimera-ml studio`. Use `chimera-ml doctor` to check CUDA and Apple MPS availability.
+Ready inference tasks require separately installed example plugins (ORAGEN, Affective States Recognition, or Ambivalence Recognition). Studio discovers tasks exclusively through `chimera_ml.inference_configs` entry points from installed packages. Use `chimera-ml doctor` to check CUDA and Apple MPS availability.
 
 ## Documentation
 

@@ -15,7 +15,7 @@ import pytest
 
 pytestmark = pytest.mark.skipif(os.environ.get("STUDIO_BROWSER_TESTS") != "1", reason="Opt-in browser acceptance")
 TASK_LABELS = {
-    "oragen": "ORAGEN — Age & Gender",
+    "oragen": "Gender recognition and age estimation",
     "affective_states": "Affective States Recognition",
     "ambivalence": "Ambivalence Recognition",
 }
@@ -386,13 +386,13 @@ def workspace(tmp_path_factory):
         "translations": {"ru": {"name": "Другая станция", "tasks.weather": "Прогноз погоды"}},
     }
 
-    def discover(*args, metadata, **kwargs):
+    def discover(*, metadata):
         metadata.update(plugin_metadata)
         return [("Cached task" if key == str(cache_config) else TASK_LABELS.get(key, key), key) for key in results], []
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(app, "discover_tasks", discover)
-        demo = app.create_demo(list(results))
+        demo = app.create_demo()
     try:
         _, url, _ = demo.launch(
             server_name="127.0.0.1",
@@ -2773,19 +2773,23 @@ def test_discovered_task_labels_and_empty_state(tmp_path, monkeypatch, discovery
 
     from playwright.sync_api import expect, sync_playwright
 
-    from chimera_ml.studio import app, discovery
+    from chimera_ml.studio import StudioConfig, app, discovery
     from chimera_ml.studio.timeline import load_studio_css, load_studio_head
 
     resource = tmp_path / "task.yaml"
     resource.write_text("steps: [{name: print_json_predictions_step}]")
     installed = discovery_case in {"installed", "partial"}
     broken = discovery_case in {"broken", "partial"}
-    entries = [SimpleNamespace(name="example", load=lambda: ("Readable installed task", resource))] if installed else []
+    entries = []
+    if installed:
+        spec = StudioConfig(resource, [], [], {"en": {"name": "Readable installed task"}})
+        entries.append(SimpleNamespace(name="example", load=lambda: spec))
+
     if broken:
-        entries.append(SimpleNamespace(name="broken", load=lambda: ("Unavailable task", tmp_path / "missing.yaml")))
+        entries.append(SimpleNamespace(name="broken", load=lambda: StudioConfig(tmp_path / "missing.yaml", [], [])))
 
     monkeypatch.setattr(discovery, "entry_points", lambda **kwargs: entries)
-    demo = app.create_demo(search_root=tmp_path)
+    demo = app.create_demo()
     try:
         _, url, _ = demo.launch(
             server_name="127.0.0.1",

@@ -78,7 +78,7 @@ def get_studio_config() -> StudioConfig:
         ],
         translations={
             "en": {
-                "name": "ORAGEN — Age & Gender",
+                "name": "Gender recognition and age estimation",
                 "modalities.audio": "Audio",
                 "modalities.image": "Image",
                 "units.years": "years",
@@ -96,7 +96,7 @@ def get_studio_config() -> StudioConfig:
                 "steps.oragen_aggregate_windows_step": "Aggregating predictions",
             },
             "ru": {
-                "name": "ORAGEN — Возраст и пол",
+                "name": "Распознавание пола и оценивание возраста",
                 "modalities.audio": "Аудио",
                 "modalities.image": "Изображение",
                 "units.years": "лет",
