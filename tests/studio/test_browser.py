@@ -50,6 +50,8 @@ def workspace(tmp_path_factory):
     station_mixed = results["station_mixed"]
     extra_observation = copy.deepcopy(station_mixed["xai"]["samples"][0])
     extra_observation["sample_id"] = "station-2"
+    extra_observation["modalities"]["barometer"]["delta"]["weather.Ready"] = -0.3
+    extra_observation["modalities"]["antenna"]["delta"]["weather.Ready"] = -0.4
     station_mixed["xai"]["samples"].append(extra_observation)
     station_mixed["xai_sample_ranges"] = {"station-1": [(0, 4)], "station-2": [(1, 3)]}
     results["station_global"] = copy.deepcopy(results["station"])
@@ -69,6 +71,7 @@ def workspace(tmp_path_factory):
             {"sample_id": "0", "start": 0, "end": 1, "temperature": -4},
             {"sample_id": "1", "start": 2, "end": 3, "temperature": None},
             {"sample_id": "point", "start": 3.5, "end": 3.5, "temperature": 12},
+            {"sample_id": "after_gap", "start": 3.75, "end": 4, "temperature": 8},
         ],
         "output_metadata": {
             "temperature": {"task": "Temperature", "label": "Temperature", "unit": "°C", "semantics": "regression"}
@@ -935,23 +938,60 @@ def test_single_prediction_interval_with_multiple_xai_intervals_exposes_modes(br
 
     page = browser_page
     replay_result(page, workspace, "station_mixed")
+    theme = page.locator("[data-studio-theme]")
+    if page.evaluate("document.documentElement.classList.contains('dark')"):
+        theme.click()
+
     mode = page.locator("[data-studio-mode]")
     expect(mode).to_be_visible()
     expect(mode).to_have_accessible_name("Segments")
+    expect(mode).to_have_value("aggregated")
+    page.wait_for_function(
+        """() => {
+            const prediction = document.querySelector('[data-studio-plot=prediction]').data[0];
+            const xai = document.querySelector('[data-studio-plot=xai]').data[0];
+            return prediction.mode === 'lines' && xai.mode === 'lines'
+                && JSON.stringify(xai.x) === '[0,1,1,3,3,4]'
+                && xai.y[0] === xai.y[1] && xai.y[2] === xai.y[3] && xai.y[4] === xai.y[5]
+                && xai.y[1] !== xai.y[2];
+        }"""
+    )
+    capture(page, "studio-aggregated-light")
     mode.select_option("raw")
     page.wait_for_function(
         """() => {
             const prediction = document.querySelector('[data-studio-plot=prediction]').data[0];
             const xai = document.querySelector('[data-studio-plot=xai]').data[0];
-            return prediction.x.filter(x => x !== null).join(',') === '0,4'
-                && xai.x.filter(x => x !== null).join(',') === '0,4,1,3';
+            return prediction.mode === 'lines+markers' && xai.mode === 'lines+markers'
+                && JSON.stringify(prediction.x) === '[0,4,null]'
+                && JSON.stringify(xai.x) === '[0,4,null,1,3,null]';
         }"""
     )
+    capture(page, "studio-raw-light")
+    page.locator("[data-studio-language]").focus()
+    page.keyboard.press("Shift+Tab")
+    expect(theme).to_be_focused()
+    expect(theme).to_have_css("outline-color", "rgb(100, 100, 100)")
+    expect(theme).to_have_css("outline-style", "solid")
+    theme.click()
+    page.wait_for_function("document.documentElement.classList.contains('dark')")
+    assert theme.evaluate("e => getComputedStyle(e).outlineStyle") == "none"
+    page.locator("[data-studio-language]").focus()
+    page.keyboard.press("Shift+Tab")
+    expect(theme).to_be_focused()
+    expect(theme).to_have_css("outline-color", "rgb(186, 186, 186)")
+    config = page.locator("#studio-config input")
+    config.click()
+    assert config.evaluate("e => getComputedStyle(e).outlineStyle") == "none"
+    assert config.locator("..").evaluate("e => getComputedStyle(e).boxShadow") == "none"
+    config.press("Escape")
+    capture(page, "studio-raw-dark")
     mode.select_option("aggregated")
     page.wait_for_function(
         """() => document.querySelector('[data-studio-plot=xai]').data[0].x
             .filter(x => x !== null).join(',') === '0,1,1,3,3,4'"""
     )
+    capture(page, "studio-aggregated-dark")
 
 
 def test_global_plugin_predictions_do_not_create_temporal_segments(browser_page, workspace):
@@ -1662,10 +1702,11 @@ def test_gallery_motion_reverses_and_resizes_without_remounting_video(browser_pa
             const [animation] = element.nextElementSibling.getAnimations();
             const frames = animation.effect.getKeyframes();
             const {duration, easing} = animation.effect.getTiming();
-            return [frames.map(frame => Number(frame.opacity)), animation.playbackRate, duration, easing];
+            return [frames.map(frame => Number(frame.opacity)), animation.playbackRate, duration, easing,
+                element.parentElement.open, getComputedStyle(element, '::before').transform];
         }"""
     )
-    assert closing == [[1, 0], 1, 640, "cubic-bezier(0.22, 1, 0.36, 1)"]
+    assert closing == [[1, 0], 1, 640, "cubic-bezier(0.22, 1, 0.36, 1)", True, "none"]
     page.wait_for_function(
         """height => {
             const reveal = document.querySelector('.studio-gallery-motion');
@@ -1675,6 +1716,7 @@ def test_gallery_motion_reverses_and_resizes_without_remounting_video(browser_pa
         arg=initial_height,
     )
     summary.press("Enter")
+    assert summary.evaluate("e => getComputedStyle(e, '::before').transform") != "none"
     page.set_viewport_size({"width": 390, "height": 844})
     page.wait_for_function("document.querySelector('.studio-gallery-motion').getAnimations().length === 0")
     expect(gallery).to_have_js_property("open", True)
@@ -2454,6 +2496,13 @@ def test_missing_points_repeated_inference_and_replaced_media(browser_page, work
     page.locator("#studio-video video").evaluate("v => {v.currentTime=2.5}")
     assert "Already missing" in page.locator("[data-studio-current-xai]").inner_text()
     task.select_option(label="Temperature")
+    page.wait_for_function(
+        """() => {
+            const trace = document.querySelector('[data-studio-plot=prediction]').data[0];
+            return JSON.stringify(trace.x) === '[0,1,null,3.75,4,null,3.5]'
+                && JSON.stringify(trace.marker.size) === '[0,0,0,0,0,0,6]' && !trace.connectgaps;
+        }"""
+    )
     page.wait_for_function(
         "document.querySelector('[data-studio-current-predictions]').textContent.includes('Unavailable')"
     )

@@ -25,6 +25,7 @@ function createStudioGallery({shell, motion, reducedMotion}) {
       }
 
       gallery.open = true;
+      gallery.toggleAttribute('data-closing', !opening);
       clip.inert = !opening;
       const animation = reveal.animate(
         [{gridTemplateRows: fraction + 'fr', opacity: fraction, transform: 'translateY(' + (-4 * (1 - fraction)) + 'px)'},
@@ -36,6 +37,7 @@ function createStudioGallery({shell, motion, reducedMotion}) {
       galleryAnimations.set(reveal, animation);
       animation.onfinish = () => {
         gallery.open = !clip.inert;
+        gallery.removeAttribute('data-closing');
         clip.inert = false;
         galleryAnimations.delete(reveal);
         animation.onfinish = null;

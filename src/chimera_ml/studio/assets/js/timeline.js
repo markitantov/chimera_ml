@@ -2,6 +2,11 @@
   const shell = document.querySelector('.gradio-container');
   if (!shell || shell.__chimeraStudioSync) return;
 
+  shell.addEventListener('pointerdown', () => {shell.dataset.studioFocusInput = 'pointer';}, true);
+  window.addEventListener('keydown', event => {
+    if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) shell.dataset.studioFocusInput = 'keyboard';
+  }, true);
+
   const stage = shell.querySelector('.studio-viewport-stage');
   const footer = shell.querySelector('.studio-navigation-footer');
   const motion = getComputedStyle(shell);

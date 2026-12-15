@@ -33,7 +33,9 @@ function createStudioChartRenderer({
       : t('chart.influence');
     const hoverUnit = chart.kind === 'xai' ? t('chart.signed_delta') + ', ' + unit : unit;
     const entries = streams.map((stream, index) => {
-      const x = [], y = [], customdata = [];
+      const x = [], y = [], customdata = [], points = [];
+      const raw = state.mode === 'raw';
+      let previousEnd;
       stream.records.forEach((record, recordIndex) => {
         const value = record.values[stream.output];
         if (!Number.isFinite(value) || state.mode === 'raw' && record.status && record.status !== 'evaluated') return;
@@ -44,13 +46,32 @@ function createStudioChartRenderer({
         const formatted = chart.kind === 'xai' ? t('chart.influence') + ': ' + number(value)
           : probability ? t('chart.probability') + ': ' + number(value, true) : number(value) + ' ' + unit;
         const detail = [record.start, record.end, segment, escape(interval), escape(formatted)];
+        if (!raw && record.start === record.end) {
+          points.push([record.start, value, detail]);
+          return;
+        }
+
+        if (!raw && previousEnd !== undefined && previousEnd !== record.start) {
+          x.push(null); y.push(null); customdata.push(null);
+        }
+
         x.push(record.start); y.push(value); customdata.push(detail);
         if (record.end !== record.start) {x.push(record.end); y.push(value); customdata.push(detail);}
 
-        x.push(null); y.push(null); customdata.push(null);
+        if (raw) {
+          x.push(null); y.push(null); customdata.push(null);
+        }
+        previousEnd = record.end;
       });
+      // Keep isolated observations out of the step path, even on a shared boundary.
+      const markerSize = raw ? 6 : x.map(() => 0);
+      for (const [time, value, detail] of points) {
+        x.push(null, time); y.push(null, value); customdata.push(null, detail);
+        markerSize.push(0, 6);
+      }
+
       const key = (chart.kind === 'prediction' ? query('output').value : query('xai-output').value) + '-' + index;
-      return {type: 'scatter', mode: 'lines+markers', x, y, customdata, name: stream.name, uid: key, visible: chart.hidden.has(key) ? 'legendonly' : true, connectgaps: false, line: {color: color(stream.modality, index), width: 2}, marker: {size: 6, line: {color: token('surface'), width: 1}}, hovertemplate: '<b>' + escape(stream.name) + '</b><br>%{customdata[2]}<br>%{customdata[3]}<br>%{customdata[4]}<extra></extra>'};
+      return {type: 'scatter', mode: raw || points.length ? 'lines+markers' : 'lines', x, y, customdata, name: stream.name, uid: key, visible: chart.hidden.has(key) ? 'legendonly' : true, connectgaps: false, line: {color: color(stream.modality, index), width: 2, shape: raw ? 'linear' : 'hv', simplify: raw}, marker: {size: markerSize, line: {color: token('surface'), width: 1}}, hovertemplate: '<b>' + escape(stream.name) + '</b><br>%{customdata[2]}<br>%{customdata[3]}<br>%{customdata[4]}<extra></extra>'};
     });
     chart.plot.closest('.studio-chart-section').querySelector('h3').title = chart.kind === 'xai' ? hoverUnit : axisTitle;
     const empty = chart.plot.parentElement.querySelector('.studio-chart-empty');
