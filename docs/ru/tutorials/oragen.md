@@ -1,6 +1,6 @@
 # ORAGEN
 
-Для этого примера требуется Chimera ML 0.4.0 или новее.
+Для этого примера требуется Chimera ML 0.4.1 или новее.
 
 ## Задача и архитектура
 
@@ -144,6 +144,6 @@ Studio. `YOLO yolo26n.pt` разрешается отдельно. CPU испо�
 Установленный пакет поставляет inference YAML и автоматически добавляет задачу в `chimera-ml studio` из любого каталога. Установка по Git URL требует Git и доступного релизного тега. Python 3.12 рекомендуется для готовых примеров. Каждый inference Studio создаёт новый временный `work_dir`; checkpoints в постоянном кэше повторно используются между запусками, если URL и путь кэша не изменились.
 
 ```bash
-python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/oragen"
+python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.1#subdirectory=examples/oragen"
 chimera-ml studio
 ```

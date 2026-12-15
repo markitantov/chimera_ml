@@ -6,7 +6,7 @@ Studio — дополнительный интерфейс Gradio для зап�
 
 Если у выбранной задачи есть примеры, откройте **Демонстрационные видео** под плеером и выберите файл. Studio загрузит его в основной плеер и подготовит waveform. Для анализа нажмите **Запустить**. У задач без примеров галерея скрыта. Загрузка файла и веб-камера остаются доступны.
 
-Пакеты ORAGEN и Affective States Recognition включают по пять демонстрационных роликов с кадрами-превью. Галерея доступна после установки соответствующего примера. В Ambivalence Recognition демонстрационных роликов пока нет.
+Пакеты ORAGEN и Affective States Recognition включают по пять демонстрационных роликов с кадрами-превью. Галерея доступна после установки соответствующего примера. Ambivalence Recognition может показывать локальные пары видео и превью из `examples/ambivalence_recognition/samples/demo/` при editable-установке. Ролики и превью BAH исключены из Git, wheel и sdist. Для распространения требуется разрешение правообладателя датасета.
 
 Чтобы заменить ролик, замените видео и JPEG в каталоге `samples/demo/` примера на новую пару с одинаковым именем без расширения. Затем пересоберите и переустановите пакет примера. В пакет попадают MP4, MOV и JPG из этого каталога по маскам package-data. Плагин сортирует видео по имени файла и после установки находит превью через `importlib.resources`. Карточки показывают только кадры, а Studio загружает выбранный ролик. Подборка из пяти роликов относится к этим примерам.
 
@@ -32,12 +32,12 @@ Studio — дополнительный интерфейс Gradio для зап�
 
    ```bash
    python -m pip install "chimera-ml[studio]"
-   python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/oragen"
-   python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/affective_states_recognition"
-   python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/ambivalence_recognition"
+   python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.1#subdirectory=examples/oragen"
+   python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.1#subdirectory=examples/affective_states_recognition"
+   python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.1#subdirectory=examples/ambivalence_recognition"
    ```
 
-   Установка по Git URL требует Git и доступного релизного тега `v0.4.0`. Альтернатива из локального клона: `python -m pip install -e ./examples/oragen`, `python -m pip install -e ./examples/affective_states_recognition` и/или `python -m pip install -e "./examples/ambivalence_recognition"`. Editable-установка сохраняет синхронизацию плагина с checkout. Основной пакет содержит Studio; каждый пример поставляет свой Python-плагин и inference YAML без весов моделей.
+   Установка по Git URL требует Git и доступного релизного тега `v0.4.1`. Альтернатива из локального клона: `python -m pip install -e ./examples/oragen`, `python -m pip install -e ./examples/affective_states_recognition` и/или `python -m pip install -e "./examples/ambivalence_recognition"`. Editable-установка сохраняет синхронизацию плагина с checkout. Основной пакет содержит Studio; каждый пример поставляет свой Python-плагин и inference YAML без весов моделей.
 
 3. Установите системные **FFmpeg** и **ffprobe**, добавив оба исполняемых файла в `PATH`. Для Debian/Ubuntu: `sudo apt install ffmpeg`. Проверьте команды `ffmpeg -version` и `ffprobe -version`.
 
@@ -60,7 +60,7 @@ Studio — дополнительный интерфейс Gradio для зап�
 | --- | --- | --- | --- |
 | Affective States Recognition | `python -m pip install -e ./examples/affective_states_recognition`; `examples/affective_states_recognition/configs/inference.yaml` | Скачивает `emoaffectnet.pt` и `lefsa.pt` с Hugging Face в `~/.cache/chimera_ml/checkpoints/`; Whisper и Ultralytics YOLO также могут скачать свои pretrained-файлы. Нужен читаемый видеофайл; речь и видимые лица дают наиболее полезные сегменты. | Метки/вероятности эмоций и тональности по сегментам, транскрипция и доступность модальностей; signed delta XAI для логитов audio, video и text. |
 | ORAGEN | `python -m pip install -e ./examples/oragen`; `examples/oragen/configs/inference.yaml` | Скачивает `audio_model.pt`, `image_model.pt` и `multimodal_model.pt` с Hugging Face в `~/.cache/chimera_ml/checkpoints/`; Ultralytics YOLO может скачать `yolo26n.pt`. Нужен читаемый аудиовизуальный файл с речью и обнаруживаемыми лицами. | Вероятности пола, оценка возраста, окна и число лиц; signed delta XAI для gender logits audio/image и pre-sigmoid age score. |
-| Ambivalence Recognition | `python -m pip install -e './examples/ambivalence_recognition'`; `examples/ambivalence_recognition/configs/inference.yaml` | Скачивает опубликованные checkpoints TOMAR из [Hugging Face](https://huggingface.co/markitantov/TOMAR) в `~/.cache/chimera_ml/checkpoints/`. Нужен читаемый видеофайл; pipeline использует audio, face, scene и transcript признаки. | Video-level вероятности Absence/Presence, транскрипция и доступность модальностей; signed delta XAI для четырёх модальностей. |
+| Ambivalence Recognition | `python -m pip install -e './examples/ambivalence_recognition'`; `examples/ambivalence_recognition/configs/inference.yaml` | Скачивает опубликованные checkpoints TOMAR из [Hugging Face](https://huggingface.co/markitantov/TOMAR) в `~/.cache/chimera_ml/checkpoints/`. Нужен читаемый видеофайл; pipeline использует audio, face, scene и transcript признаки. | Вероятности Absence/Presence и знаковые дельты XAI четырёх модальностей по сегментам. Итог усредняет вероятности сегментов и показывает транскрипцию всей аудиодорожки. |
 | VA Estimation | `python -m pip install -e ./examples/va_estimation` | Поставляемого `inference.yaml` и готового Studio-сценария нет. Для обучения/оценки нужны данные задачи и совместимые checkpoints. | В Studio недоступен. |
 
 Studio создаёт новый временный `work_dir` для каждого inference. Канонические
@@ -78,6 +78,8 @@ checkpoint cache не удаляются. Относительный польз�
 для inference не скачиваются.
 
 ## Интерфейс
+
+Affective и Ambivalence используют eager attention в Whisper на Apple MPS, чтобы избежать NaN в логитах, наблюдавшихся с SDPA. На CPU и CUDA сохраняется прежний выбор attention.
 
 В шапке находятся конфигурация, устройство, кнопка запуска, статус, а также переключатели светлой и тёмной темы и языка EN/RU. При смене языка транскрипция и значения модели сохраняются. **Подробности** открывают полное сообщение об ошибке или диагностику обнаружения задач. Запуск доступен после выбора задачи и подготовки видеофайла.
 
@@ -113,6 +115,8 @@ Studio передаёт только карточки predictions, времен�
 Во время инференса в шапке показывается активный узел DAG. При параллельной работе подписи сменяют друг друга. Индикатор считает успешно объединённые результаты шагов и может дойти до 100%, пока Studio готовит отображение. Подпись шага обновляется при смене языка. При смене входа Studio отбрасывает устаревшие результаты и ждёт завершения предыдущего запуска. При обновлении страницы начинается новая сессия.
 
 ## Точная временная агрегация
+
+По умолчанию выбран Aggregated. Смежные валидные интервалы соединяются ступенями на общей временной границе. Пропуски остаются разрывами, а одиночные наблюдения — точками. Raw показывает исходные интервалы с маркерами на концах и сохраняет перекрытия.
 
 Studio строит границы по реальным началам и концам prediction- и XAI-окон. Между соседними границами вычисляется **невзвешенное арифметическое среднее валидных активных окон** внутри совместимой task/output-группы. Интервалы полуоткрытые `[start, end)`; последний включает правую границу. Наблюдения нулевой длительности остаются точками. Произвольная временная сетка и интерполяция не вводятся.
 

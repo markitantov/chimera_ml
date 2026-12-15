@@ -250,7 +250,7 @@ jobs:
       - name: Verify packaged configurations and demos outside checkout
         shell: bash
         working-directory: ${{ runner.temp }}
-        run: python "$GITHUB_WORKSPACE/scripts/platform_examples_smoke.py"
+        run: python "$GITHUB_WORKSPACE/tests/platform/platform_examples_smoke.py"
       - name: Install Chromium smoke tooling
         if: runner.os != 'Linux'
         run: |
@@ -258,6 +258,6 @@ jobs:
           playwright install chromium
       - name: Open Studio in Chromium
         if: runner.os != 'Linux'
-        run: python scripts/platform_studio_browser_smoke.py
+        run: python tests/platform/platform_studio_browser_smoke.py
       - name: Report platform
         run: python -c "import platform,sys; print(platform.platform()); print(platform.machine()); print(sys.version)"

@@ -14,6 +14,8 @@ The distribution is `chimera-ml-ambivalence-recognition`.
 
 ## Install
 
+This example requires Chimera ML 0.4.1 or later.
+
 From the Chimera ML checkout, using Python 3.12:
 
 ```bash
@@ -24,8 +26,8 @@ python -m pip install -e 'examples/ambivalence_recognition'
 Install FFmpeg separately and put it on PATH (or set `FFMPEG_BINARY`). The
 example package installs the reference `mamba-ssm-macos==1.0.2` implementation;
 its pure PyTorch Mamba also runs on CPU/Linux. Do not silently substitute another
-Mamba backend when comparing checkpoints. Registration and Studio discovery do
-load the feature extractors until inference runs.
+Mamba backend when comparing checkpoints. Registration and Studio discovery defer
+feature extractor loading until inference runs.
 
 The reference used torch 2.4.1, torchvision 0.19.1, transformers 4.46.3 and
 ultralytics 8.4.56. The example allows newer compatible versions so it can be
@@ -194,7 +196,7 @@ importance. Heavy extractors do not rerun during ablation.
 
 The inference configuration uses Whisper large-v3-turbo (revision
 `41f01f3fe87f28c78e2fbf8b568835947dd65ed9`) instead of the original research
-pipeline's large-v3 configuration. The original model remains available by
+pipeline's large-v3 configuration. Whisper uses eager attention on Apple MPS. The original model remains available by
 setting both `model_name: openai/whisper-large-v3` and its matching revision
 `06f233fe06e710322aca913c1bc4249a0d71fce1`; known model/revision mismatches are
 rejected. This is a runtime and prediction-stability optimization, not a

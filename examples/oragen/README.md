@@ -1,6 +1,6 @@
 # ORAGEN Example Plugin
 
-This example requires Chimera ML 0.4.0 or later.
+This example requires Chimera ML 0.4.1 or later.
 
 The inference integration uses `configs/inference.yaml` and `src/oragen/plugin.py`. The package exposes `oragen.plugin:register` and `oragen.plugin:get_studio_config` through the Chimera ML plugin entry points.
 
@@ -320,6 +320,6 @@ When building a wheel from an existing checkout, remove the example’s generate
 The installed package includes its inference YAML and automatically adds its task to `chimera-ml studio` from any directory. Git URL installation requires Git and an available release tag. Python 3.12 is recommended for ready examples. Every Studio inference creates a new temporary `work_dir`; checkpoints in the persistent cache are reused between runs when the URL and cache path are unchanged.
 
 ```bash
-python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/oragen"
+python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.1#subdirectory=examples/oragen"
 chimera-ml studio
 ```

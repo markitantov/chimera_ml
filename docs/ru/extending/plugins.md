@@ -89,7 +89,7 @@ build-backend = "setuptools.build_meta"
 name = "weather-example"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["chimera-ml>=0.4.0"]
+dependencies = ["chimera-ml>=0.4.1"]
 
 [project.entry-points."chimera_ml.plugins"]
 weather_example = "weather_example.plugin:register"
@@ -162,7 +162,7 @@ steps:
   - name: print_json_predictions_step
 ```
 
-Установите пакет из родительского каталога в окружение с Chimera ML 0.4.0 и дополнением Studio. Запустите Studio из любого каталога. Выберите **Метеостанция**, загрузите видео и запустите инференс. Для демонстрации интеграции пример возвращает фиксированную температуру.
+Установите пакет из родительского каталога в окружение с Chimera ML 0.4.1 и дополнением Studio. Запустите Studio из любого каталога. Выберите **Метеостанция**, загрузите видео и запустите инференс. Для демонстрации интеграции пример возвращает фиксированную температуру.
 
 ```bash
 python -m pip install ./weather-example

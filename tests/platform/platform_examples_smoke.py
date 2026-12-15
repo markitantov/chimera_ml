@@ -48,7 +48,7 @@ def check_plugins_and_pipelines() -> None:
         build_inference_pipeline(InferenceConfig.from_yaml(path))
 
     paths_by_label = dict(choices)
-    examples = Path(__file__).resolve().parents[1] / "examples"
+    examples = Path(__file__).resolve().parents[2] / "examples"
     for package, label, count in (
         ("affective_states_recognition", "Affective States Recognition", 5),
         ("oragen", "Gender recognition and age estimation", 5),

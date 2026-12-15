@@ -12,10 +12,10 @@ python -m pip install "chimera-ml[studio]"
 python -m pip install -e "./examples/ambivalence_recognition"
 ```
 
-After the `v0.4.0` tag is published, the plugin can be installed from GitHub:
+After the `v0.4.1` tag is published, the plugin can be installed from GitHub:
 
 ```bash
-python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/ambivalence_recognition"
+python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.1#subdirectory=examples/ambivalence_recognition"
 ```
 
 The canonical configuration uses the published [TOMAR checkpoints on Hugging

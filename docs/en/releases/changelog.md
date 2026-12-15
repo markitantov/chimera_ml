@@ -3,6 +3,8 @@
 The canonical release history is [CHANGELOG.md](https://github.com/markitantov/chimera_ml/blob/main/CHANGELOG.md)
 in the repository. It follows Keep a Changelog and Semantic Versioning.
 
+Studio 0.4.1 requires installed entry points that expose `StudioConfig`. For a standalone YAML file, use `chimera-ml inference --config-path PATH`.
+
 The `0.4.0` section covers Studio, TOMAR-based Ambivalence Recognition,
 example-package isolation, unique inference-step keys, and bilingual
 component-interaction diagrams. Use the packaged inference configurations as

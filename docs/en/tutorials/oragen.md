@@ -1,6 +1,6 @@
 # ORAGEN
 
-This example requires Chimera ML 0.4.0 or later.
+This example requires Chimera ML 0.4.1 or later.
 
 ## Task and architecture
 
@@ -147,6 +147,6 @@ The distribution name remains `chimera-ml-oragen`. Reinstall the example after u
 The installed package includes its inference YAML and automatically adds its task to `chimera-ml studio` from any directory. Git URL installation requires Git and an available release tag. Python 3.12 is recommended for ready examples. Every Studio inference creates a new temporary `work_dir`; checkpoints in the persistent cache are reused between runs when the URL and cache path are unchanged.
 
 ```bash
-python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.0#subdirectory=examples/oragen"
+python -m pip install "git+https://github.com/markitantov/chimera_ml.git@v0.4.1#subdirectory=examples/oragen"
 chimera-ml studio
 ```
